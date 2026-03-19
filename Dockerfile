@@ -1,7 +1,7 @@
 # =============================================================================
 # Stage 1: Base - System dependencies (shared by all stages)
 # =============================================================================
-FROM --platform=linux/amd64 python:3.12-slim-bookworm AS base
+FROM --platform=linux/amd64 python:3.14-slim-bookworm AS base
 
 LABEL Author="jvillegasd"
 LABEL version="2.0"
