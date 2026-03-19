@@ -1,0 +1,217 @@
+from __future__ import annotations
+
+import re
+from uuid import UUID
+
+from pydantic import ConfigDict, EmailStr, Field, field_validator, model_validator
+from src.schemas import Schema, UTCDatetime, sanitize_input
+from src.security.schemas import RoleBasicInfo
+
+STRONG_PASSWORD_PATTERN = re.compile(
+    r"^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[!@#$%^&*()_+\-=\[\]{};':\"\\|,.<>\/?])[A-Za-z\d!@#$%^&*()_+\-=\[\]{};':\"\\|,.<>\/?]{8,128}$"
+)
+
+
+# Base schemas for shared fields
+class UserBase(Schema):
+    """Base schema for user fields"""
+
+    fullname: str = Field(min_length=1, max_length=255, description="User's full name")
+    email: EmailStr = Field(description="User's email address")
+
+    @field_validator("fullname", mode="before")
+    @classmethod
+    def sanitize_fullname(cls, v):
+        if isinstance(v, str):
+            return sanitize_input(v)
+        return v
+
+
+class RefreshTokenBase(Schema):
+    """Base schema for refresh token fields"""
+
+    refresh_token: str = Field(
+        min_length=1, max_length=255, description="Refresh token string"
+    )
+    expires_at: UTCDatetime = Field(description="Token expiration datetime")
+
+
+class UserCreateIn(UserBase):
+    """Schema for user creation input"""
+
+    password: str = Field(min_length=8, max_length=128, description="User password")
+
+    @field_validator("password", mode="after")
+    @classmethod
+    def valid_password(cls, password: str) -> str:
+        if not re.match(STRONG_PASSWORD_PATTERN, password):
+            raise ValueError(
+                "La contraseña debe contener al menos "
+                "8 caracteres, incluyendo "
+                "1 letra minúscula, "
+                "1 letra mayúscula, "
+                "1 dígito y "
+                "1 carácter especial"
+            )
+        return password
+
+
+class UserCreateInvitationIn(Schema):
+    """Schema for user creation with invitation token"""
+
+    fullname: str = Field(min_length=1, max_length=255, description="User's full name")
+    password: str = Field(min_length=8, max_length=128, description="User password")
+    invitation_token: str = Field(description="Invitation token")
+
+    @field_validator("fullname", mode="before")
+    @classmethod
+    def sanitize_fullname(cls, v):
+        if isinstance(v, str):
+            return sanitize_input(v)
+        return v
+
+    @field_validator("password", mode="after")
+    @classmethod
+    def valid_password(cls, password: str) -> str:
+        if not re.match(STRONG_PASSWORD_PATTERN, password):
+            raise ValueError(
+                "La contraseña debe contener al menos "
+                "8 caracteres, incluyendo "
+                "1 letra minúscula, "
+                "1 letra mayúscula, "
+                "1 dígito y "
+                "1 carácter especial"
+            )
+        return password
+
+
+class UserUpdateIn(Schema):
+    """Schema for user update input"""
+
+    fullname: str | None = Field(
+        default=None, min_length=1, max_length=255, description="User's full name"
+    )
+    email: EmailStr | None = Field(default=None, description="User's email address")
+    role_id: int | None = Field(default=None, description="User's role ID")
+
+    @field_validator("fullname", mode="before")
+    @classmethod
+    def sanitize_fullname(cls, v):
+        if isinstance(v, str):
+            return sanitize_input(v)
+        return v
+
+
+class UserLoginIn(Schema):
+    """Schema for user login input"""
+
+    email: EmailStr = Field(description="User's email address")
+    password: str = Field(min_length=8, max_length=128, description="User's password")
+
+
+class PasswordUpdateIn(Schema):
+    """Schema for password update input"""
+
+    new_password: str = Field(min_length=8, max_length=128, description="New password")
+
+    @field_validator("new_password", mode="after")
+    @classmethod
+    def valid_password(cls, password: str) -> str:
+        if not re.match(STRONG_PASSWORD_PATTERN, password):
+            raise ValueError(
+                "La contraseña debe contener al menos "
+                "8 caracteres, incluyendo "
+                "1 letra minúscula, "
+                "1 letra mayúscula, "
+                "1 dígito y "
+                "1 carácter especial"
+            )
+        return password
+
+
+class PasswordResetRequestIn(Schema):
+    """Schema for password reset request input"""
+
+    email: EmailStr = Field(description="User's email address")
+
+
+class PasswordResetConfirmIn(Schema):
+    """Schema for password reset confirmation input"""
+
+    token: str = Field(description="Reset token")
+    password: str = Field(min_length=8, max_length=128, description="New password")
+    confirm_password: str = Field(description="Password confirmation")
+
+    @field_validator("password", mode="after")
+    def valid_password(cls, password: str) -> str:
+        if not re.match(STRONG_PASSWORD_PATTERN, password):
+            raise ValueError(
+                "La contraseña debe contener al menos "
+                "8 caracteres, incluyendo "
+                "1 letra minúscula, "
+                "1 letra mayúscula, "
+                "1 dígito y "
+                "1 carácter especial"
+            )
+        return password
+
+    @model_validator(mode="after")
+    def passwords_match(self) -> "PasswordResetConfirmIn":
+        if self.password != self.confirm_password:
+            raise ValueError("Las contraseñas no coinciden")
+        return self
+
+
+class RefreshTokenCreateIn(RefreshTokenBase):
+    """Schema for refresh token creation input"""
+
+    user_id: int = Field(description="ID of the user this token belongs to")
+    uuid: UUID = Field(description="Unique identifier for the refresh token")
+
+
+class UserOut(UserBase):
+    """Schema for user output (public user information)"""
+
+    model_config = ConfigDict(**UserBase.model_config, from_attributes=True)
+
+    id: int = Field(description="User ID")
+    role: RoleBasicInfo | None = Field(
+        default=None, description="User's role information"
+    )
+    tenant_id: int | None = Field(default=None, description="Tenant ID")
+
+
+class UserWithPasswordOut(UserOut):
+    """Schema for user output with password (for authentication)"""
+
+    model_config = ConfigDict(**UserOut.model_config)
+
+    password: bytes = Field(description="User's hashed password")
+
+
+class RefreshTokenOut(RefreshTokenBase):
+    """Schema for refresh token output"""
+
+    model_config = ConfigDict(**RefreshTokenBase.model_config, from_attributes=True)
+
+    uuid: UUID = Field(description="Unique identifier for the refresh token")
+    user_id: int = Field(description="ID of the user this token belongs to")
+
+
+class AccessTokenOut(Schema):
+    """Schema for access token output"""
+
+    access_token: str = Field(description="JWT access token")
+    refresh_token: str = Field(description="Refresh token")
+
+
+class JWTData(Schema):
+    """Schema for JWT token data"""
+
+    user_id: int = Field(alias="sub", description="User ID from JWT subject")
+
+
+class JWTDataWithPassword(JWTData):
+    """Schema for JWT data with password (for password reset)"""
+
+    password: str = Field(description="New password")

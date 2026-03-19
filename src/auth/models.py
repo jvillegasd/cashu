@@ -1,0 +1,63 @@
+from typing import TYPE_CHECKING, List, Optional
+
+from sqlalchemy import BigInteger, DateTime, ForeignKey, LargeBinary, String
+from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+from src.auth.security import check_password
+from src.models import Base
+
+if TYPE_CHECKING:
+    from src.security.models import SecurityRole
+    from src.tenant.models import Tenant
+
+
+class AuthUser(Base):
+    """Auth user model representing system users."""
+
+    __tablename__ = "auth_user"
+
+    fullname: Mapped[str] = mapped_column(String, nullable=False)
+    email: Mapped[str] = mapped_column(String, nullable=False, unique=True)
+    password: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    role_id: Mapped[int] = mapped_column(
+        ForeignKey("security_role.id", ondelete="SET NULL")
+    )
+    tenant_id: Mapped[Optional[int]] = mapped_column(
+        BigInteger,
+        ForeignKey("tenant.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+
+    # Relationships
+    role: Mapped["SecurityRole"] = relationship("SecurityRole", back_populates="users")
+    tenant: Mapped[Optional["Tenant"]] = relationship("Tenant")
+    refresh_tokens: Mapped[List["AuthRefreshToken"]] = relationship(
+        "AuthRefreshToken", back_populates="user"
+    )
+
+    def check_password(self, password: str) -> bool:
+        """Check if the provided password matches the user's hashed password."""
+        return check_password(password, self.password)
+
+    def __repr__(self) -> str:
+        return f"AuthUser(id={self.id!r}, fullname={self.fullname!r}, email={self.email!r}, tenant_id={self.tenant_id!r})"
+
+
+class AuthRefreshToken(Base):
+    """Auth refresh token model for JWT refresh tokens."""
+
+    __tablename__ = "auth_refresh_token"
+
+    uuid: Mapped[str] = mapped_column(UUID, primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("auth_user.id", ondelete="CASCADE"), nullable=False
+    )
+    refresh_token: Mapped[str] = mapped_column(String, nullable=False)
+    expires_at: Mapped[DateTime] = mapped_column(DateTime, nullable=False)
+
+    # Relationships
+    user: Mapped["AuthUser"] = relationship("AuthUser", back_populates="refresh_tokens")
+
+    def __repr__(self) -> str:
+        return f"AuthRefreshToken(uuid={self.uuid!r}, user_id={self.user_id!r})"

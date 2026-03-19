@@ -1,0 +1,154 @@
+"""
+Interfaces for the application.
+
+This module defines abstract interfaces that provide contracts for
+implementations, ensuring consistent behavior across the codebase.
+"""
+
+from abc import ABC, abstractmethod
+
+from src.auth.repositories import AuthRefreshTokenRepository, AuthUserRepository
+from src.security.repositories import (
+    SecurityPermissionRepository,
+    SecurityRolePermissionRepository,
+    SecurityRoleRepository,
+)
+from src.tenant.repositories import (
+    GlobalTenantInvitationRepository,
+    TenantInvitationRepository,
+    TenantRepository,
+)
+
+
+class IUnitOfWork(ABC):
+    """
+    Abstract interface for Unit of Work pattern.
+
+    This interface defines the contract for managing database transactions
+    and providing access to repositories within a single transaction context.
+    Similar to C#'s DbContext, it maintains a single session for all operations
+    and provides transaction management capabilities.
+
+    Repository Management:
+    - General repositories are initialized directly when begin() is called,
+      providing immediate access to all standard repositories
+    - Tenant-specific repositories (tenant_invitations) are lazy-loaded properties
+      that only initialize when accessed, allowing non-tenant endpoints to work
+      without tenant context
+    - Tenant repositories will raise TenantNotFound if accessed without a valid
+      tenant_id
+
+    Usage Examples:
+        # Non-tenant endpoint (registration, login)
+        async with UnitOfWork() as uow:
+            user = await uow.auth_users.create(name="John", email="john@example.com")
+            role = await uow.security_roles.create(name="admin", description="Administrator")
+            # tenant_invitations not accessed, no tenant context needed
+
+        # Tenant-aware endpoint
+        async with UnitOfWork(tenant_id=123) as uow:
+            user = await uow.auth_users.create(name="Jane", email="jane@example.com")
+            invitation = await uow.tenant_invitations.create(...)  # Lazy-loaded
+            # All operations are in the same transaction
+
+        # Manual session management
+        uow = UnitOfWork(tenant_id=456)
+        await uow.begin()
+        try:
+            user = await uow.auth_users.create(name="Bob", email="bob@example.com")
+            await uow.commit()
+        except Exception:
+            await uow.rollback()
+            raise
+        finally:
+            await uow.close()
+
+    Transaction Management:
+    - All operations within a context are part of a single transaction
+    - Automatic commit on successful completion, rollback on exceptions
+    - Manual transaction control available via commit()/rollback() methods
+    - Repositories should never commit changes themselves - they only flush
+      changes to the session, and the UnitOfWork handles the actual commit
+    """
+
+    # Repository attributes - these are initialized directly as instance attributes
+    # when begin() is called, providing direct access to repository instances
+    auth_users: AuthUserRepository
+    auth_refresh_tokens: AuthRefreshTokenRepository
+    security_roles: SecurityRoleRepository
+    security_permissions: SecurityPermissionRepository
+    security_role_permissions: SecurityRolePermissionRepository
+    tenants: TenantRepository
+    global_tenant_invitations: GlobalTenantInvitationRepository
+
+    @abstractmethod
+    async def begin(self) -> None:
+        """
+        Begin a new database session and transaction.
+
+        This method should create a new database session and start a transaction.
+        All subsequent operations will be part of this transaction until
+        commit() or rollback() is called.
+
+        Repository attributes are initialized during this call, making them
+        immediately available for use. Tenant-specific repositories will raise
+        TenantNotFound if no valid tenant_id is provided.
+        """
+        pass
+
+    @abstractmethod
+    async def commit(self) -> None:
+        """
+        Commit the current transaction.
+
+        This method should commit all pending changes to the database.
+        After committing, the session should remain active for further operations.
+        """
+        pass
+
+    @abstractmethod
+    async def rollback(self) -> None:
+        """
+        Rollback the current transaction.
+
+        This method should roll back all pending changes in the current transaction.
+        After rollback, the session should remain active for further operations.
+        """
+        pass
+
+    @abstractmethod
+    async def close(self) -> None:
+        """
+        Close the current session.
+
+        This method should close the database session and clean up resources.
+        After closing, a new session must be started with begin().
+        """
+        pass
+
+    @abstractmethod
+    async def __aenter__(self) -> "IUnitOfWork":
+        """
+        Async context manager entry point.
+
+        Returns:
+            Self for use in async with statement
+        """
+        pass
+
+    @abstractmethod
+    async def __aexit__(self, exc_type, exc_val, exc_tb) -> None:
+        """
+        Async context manager exit point.
+
+        This method should handle cleanup when exiting the context manager.
+        If an exception occurred, it should roll back the transaction.
+        Otherwise, it should commit the transaction.
+        """
+        pass
+
+    @property
+    @abstractmethod
+    def tenant_invitations(self) -> TenantInvitationRepository:
+        """Lazy-loaded repository for tenant invitations."""
+        pass

@@ -1,0 +1,125 @@
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: Build and Test
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_DB: backend_test
+          POSTGRES_USER: backend_user
+          POSTGRES_PASSWORD: backend_password
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5432:5432
+
+    steps:
+      # Step 1: Check out the repository code
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          clean: "false"
+
+      # Step 2: Set .env
+      - name: Set .env
+        run: cp .env.example .env
+
+      # Step 3: Modify .env file for CI environment
+      - name: Change DATABASE_NAME variable inside .env file
+        run: sed -i 's/^DATABASE_NAME=.*/DATABASE_NAME=backend_test/' .env
+
+      - name: Change DATABASE_USER variable inside .env file
+        run: sed -i 's/^DATABASE_USER=.*/DATABASE_USER=backend_user/' .env
+
+      - name: Change DATABASE_PASSWORD variable inside .env file
+        run: sed -i 's/^DATABASE_PASSWORD=.*/DATABASE_PASSWORD=backend_password/' .env
+
+      - name: Change DATABASE_HOST variable inside .env file
+        run: sed -i 's/^DATABASE_HOST=.*/DATABASE_HOST=localhost/' .env
+
+      - name: Change DATABASE_PORT variable inside .env file
+        run: sed -i 's/^DATABASE_PORT=.*/DATABASE_PORT=5432/' .env
+
+      - name: Change API_ENV variable inside .env file
+        run: sed -i 's/^API_ENV=.*/API_ENV=TEST/' .env
+
+      # Step 4: Export environment variables from .env file
+      - uses: cardinalby/export-env-action@v2
+        with:
+          envFile: ".env"
+          expand: "true"
+
+      # Step 5: Install uv and dependencies
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+
+      - name: Install dependencies
+        run: uv sync --locked
+
+      # Step 6: Run linting
+      - name: Run linting
+        run: uv run ruff check .
+
+      # Step 7: Run tests
+      - name: Run tests
+        run: uv run pytest
+
+      # Step 8: Build production image
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build production image
+        run: docker build --target production -t backend-image:latest .
+
+  # security-scan:
+  #   name: Security Scan
+  #   runs-on: ubuntu-latest
+  #   needs: test
+  #   permissions:
+  #     contents: read
+  #     packages: read
+  #     security-events: write
+  #     actions: read
+  #
+  #   steps:
+  #     - name: Checkout code
+  #       uses: actions/checkout@v4
+  #
+  #     - name: Set up Docker Buildx
+  #       uses: docker/setup-buildx-action@v3
+  #
+  #     - name: Build image for scanning
+  #       run: docker build --target production -t backend-image:latest .
+  #
+  #     - name: Run Trivy vulnerability scanner in repo mode
+  #       uses: aquasecurity/trivy-action@0.33.0
+  #       with:
+  #         scan-type: "fs"
+  #         format: "table"
+  #         output: "trivy-results.txt"
+  #         severity: "CRITICAL,HIGH,MEDIUM,LOW"
+  #
+  #     - name: Display Trivy scan results as summary
+  #       if: always()
+  #       run: |
+  #         {
+  #           echo "### Security Output"
+  #           echo ""
+  #           echo '```'
+  #           cat trivy-results.txt
+  #           echo '```'
+  #         } >> $GITHUB_STEP_SUMMARY

@@ -1,0 +1,52 @@
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from src.auth.router import router as auth_router
+from src.middlewares import (
+    ResponseTimeMiddleware,
+    SecurityHeadersMiddleware,
+)
+from src.settings import app_configs, settings
+from src.tenant.router import router as tenant_router
+from starlette.middleware import Middleware
+from starlette.middleware.cors import CORSMiddleware
+from starlette_context import plugins
+from starlette_context.middleware import RawContextMiddleware
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
+    # At the begining of request
+    yield
+    # At the end of request
+
+
+app = FastAPI(
+    **app_configs,
+    middleware=[
+        Middleware(
+            CORSMiddleware,
+            allow_origins=settings.CORS_ORIGINS,
+            allow_credentials=True,
+            allow_methods=("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"),
+            allow_headers=settings.CORS_HEADERS,
+        ),
+        Middleware(SecurityHeadersMiddleware),
+        Middleware(ResponseTimeMiddleware),
+        Middleware(
+            RawContextMiddleware,
+            plugins=(plugins.RequestIdPlugin(), plugins.CorrelationIdPlugin()),
+        ),
+    ],
+    lifespan=lifespan,
+)
+
+
+app.include_router(auth_router)
+app.include_router(tenant_router)
+
+
+@app.get("/healthcheck", include_in_schema=False)
+async def healthcheck() -> dict[str, str]:
+    return {"status": "ok"}

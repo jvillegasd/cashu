@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Invitación a {{ tenant_name }} - {{ site_name }}</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f4f4f4;
+            margin: 0;
+            padding: 0;
+        }
+        .container {
+            width: 100%;
+            max-width: 600px;
+            margin: 0 auto;
+            background-color: #ffffff;
+            padding: 20px;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+        }
+        h1 {
+            color: #333333;
+        }
+        p {
+            color: #666666;
+            line-height: 1.5;
+        }
+        .invitation-container {
+            background-color: #f8f9fa;
+            border: 2px solid #e9ecef;
+            border-radius: 8px;
+            padding: 20px;
+            margin: 20px 0;
+            text-align: center;
+        }
+        .tenant-name {
+            font-size: 24px;
+            font-weight: bold;
+            color: #007bff;
+            margin-bottom: 10px;
+        }
+        .link-container {
+            margin-top: 20px;
+            text-align: center;
+        }
+        .link-container a {
+            display: inline-block;
+            padding: 12px 24px;
+            background-color: #28a745;
+            color: #ffffff;
+            text-decoration: none;
+            border-radius: 5px;
+            font-weight: bold;
+        }
+        .link-container a:hover {
+            background-color: #218838;
+        }
+        .info-box {
+            background-color: #d1ecf1;
+            border: 1px solid #bee5eb;
+            border-radius: 5px;
+            padding: 15px;
+            margin: 20px 0;
+            color: #0c5460;
+        }
+        .warning {
+            background-color: #fff3cd;
+            border: 1px solid #ffeaa7;
+            border-radius: 5px;
+            padding: 10px;
+            margin-top: 20px;
+            color: #856404;
+        }
+        .footer {
+            margin-top: 30px;
+            padding-top: 20px;
+            border-top: 1px solid #dddddd;
+            font-size: 12px;
+            color: #888888;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Invitación a {{ tenant_name }}</h1>
+        <p>Hola,</p>
+        <p>Has sido invitado(a) a unirte a <strong>{{ tenant_name }}</strong> en {{ site_name }}.</p>
+
+        <div class="invitation-container">
+            <div class="tenant-name">{{ tenant_name }}</div>
+            <p>Te invitamos a formar parte de nuestro equipo</p>
+        </div>
+
+        <p>Para aceptar esta invitación y crear tu cuenta, haz clic en el botón de abajo:</p>
+
+        <div class="link-container">
+            <a href="{{ invitation_link }}" target="_blank">Aceptar Invitación</a>
+        </div>
+
+        <div class="info-box">
+            <p><strong>¿Qué sigue?</strong></p>
+            <ul>
+                <li>Haz clic en el enlace de arriba</li>
+                <li>Crea tu cuenta con una contraseña segura</li>
+                <li>Comienza a colaborar con el equipo</li>
+            </ul>
+        </div>
+
+        <div class="warning">
+            <p><strong>Importante:</strong> Este enlace de invitación expirará en 7 días. Si no puedes acceder al enlace o tienes alguna pregunta, contacta al administrador de {{ tenant_name }}.</p>
+        </div>
+
+        <p>Si no esperabas esta invitación o no deseas unirte a {{ tenant_name }}, puedes ignorar este correo de forma segura.</p>
+
+        <div class="footer">
+            <p>Saludos,</p>
+            <p>El equipo de {{ site_name }}</p>
+        </div>
+    </div>
+</body>
+</html>

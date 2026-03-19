@@ -1,0 +1,212 @@
+from datetime import timedelta
+
+from fastapi import APIRouter, BackgroundTasks, Depends, Response, status
+from src.auth import jwt_utils, service, utils
+from src.auth.dependencies import (
+    valid_refresh_token,
+    valid_refresh_token_user,
+    valid_tenant_with_user_create,
+    valid_user,
+    valid_user_request_password_reset,
+    valid_user_reset_password_confirmation,
+)
+from src.auth.schemas import (
+    AccessTokenOut,
+    JWTDataWithPassword,
+    RefreshTokenOut,
+    UserCreateInvitationIn,
+    UserLoginIn,
+    UserOut,
+)
+from src.auth.settings import auth_settings
+from src.dependencies import UnitOfWorkDependency
+from src.schemas import GenericResponse
+from src.tenant.schemas import TenantWithUserCreateIn, TenantWithUserOut
+
+router = APIRouter(
+    prefix="/auth",
+    tags=["Auth"],
+)
+
+
+@router.post(
+    "/",
+    status_code=status.HTTP_201_CREATED,
+    response_model=TenantWithUserOut,
+    description="""Registro de nuevos usuarios con inquilino.
+    Se crea primero el inquilino y luego el usuario que será el propietario
+    con el rol 'Tenant Owner'. Se envía un correo de bienvenida.""",
+)
+async def register_user(
+    worker: BackgroundTasks,
+    uow: UnitOfWorkDependency,
+    tenant_user_data: TenantWithUserCreateIn = Depends(valid_tenant_with_user_create),
+) -> TenantWithUserOut:
+    """
+    Register a new user with tenant.
+
+    This is the main registration endpoint that creates a tenant first,
+    then creates a user who becomes the owner of that tenant with the "Tenant Owner" role.
+    """
+    result = await service.create_tenant_with_owner(tenant_user_data, uow)
+
+    if auth_settings.FEATURE_FLAG_WELCOME_EMAIL:
+        # Send welcome email with only necessary fields
+        worker.add_task(
+            service.send_welcome_email,
+            tenant_user_data.user_fullname,
+            tenant_user_data.user_email,
+        )
+
+    return result
+
+
+@router.post(
+    "/register-invitation",
+    status_code=status.HTTP_201_CREATED,
+    response_model=UserOut,
+    description="""Registro de usuario mediante invitación.
+    Permite a usuarios invitados registrarse usando un token de invitación válido.""",
+)
+async def register_user_with_invitation(
+    worker: BackgroundTasks,
+    user_data: UserCreateInvitationIn,
+    uow: UnitOfWorkDependency,
+) -> UserOut:
+    """
+    Register a new user with an invitation token.
+
+    This endpoint allows users to register when they have been invited
+    to join a tenant. The invitation token contains the tenant information
+    and email validation.
+    """
+    result = await service.create_user_from_invitation(user_data, uow)
+
+    if auth_settings.FEATURE_FLAG_WELCOME_EMAIL:
+        # Send welcome email with only necessary fields
+        worker.add_task(
+            service.send_welcome_email,
+            user_data.fullname,
+            result.email,  # Use email from the created user
+        )
+
+    return result
+
+
+@router.get(
+    "/me",
+    status_code=status.HTTP_200_OK,
+    response_model=UserOut,
+    description="Información basica del usuario.",
+)
+async def get_my_account(
+    user: UserOut = Depends(valid_user),
+) -> UserOut:
+    return user
+
+
+@router.post(
+    "/tokens",
+    status_code=status.HTTP_200_OK,
+    response_model=AccessTokenOut,
+    description="Autenticación del usuario, inicio de sesión.",
+)
+async def auth_user(
+    auth_data: UserLoginIn, response: Response, uow: UnitOfWorkDependency
+) -> AccessTokenOut:
+    user = await service.authenticate_user(auth_data, uow)
+    refresh_token_value = await service.create_refresh_token(user_id=user.id, uow=uow)
+
+    response.set_cookie(**utils.get_refresh_token_cookie_settings(refresh_token_value))
+
+    return AccessTokenOut(
+        access_token=jwt_utils.create_access_token(user=user),
+        refresh_token=refresh_token_value,
+    )
+
+
+@router.put(
+    "/tokens",
+    status_code=status.HTTP_201_CREATED,
+    response_model=AccessTokenOut,
+    description="Refrescar el token para mantener la sesión del usuario activa.",
+)
+async def refresh_tokens(
+    worker: BackgroundTasks,
+    response: Response,
+    uow: UnitOfWorkDependency,
+    refresh_token: RefreshTokenOut = Depends(valid_refresh_token),
+    user: UserOut = Depends(valid_refresh_token_user),
+) -> AccessTokenOut:
+    refresh_token_value = await service.create_refresh_token(
+        user_id=refresh_token.user_id, uow=uow
+    )
+    response.set_cookie(**utils.get_refresh_token_cookie_settings(refresh_token_value))
+
+    worker.add_task(service.expire_refresh_token_background, refresh_token.uuid)
+    return AccessTokenOut(
+        access_token=jwt_utils.create_access_token(user=user),
+        refresh_token=refresh_token_value,
+    )
+
+
+@router.delete(
+    "/tokens",
+    status_code=status.HTTP_204_NO_CONTENT,
+    description="Cierre de sesión del usuario, el token se expira.",
+)
+async def logout_user(
+    response: Response,
+    uow: UnitOfWorkDependency,
+    refresh_token: RefreshTokenOut = Depends(valid_refresh_token),
+) -> None:
+    await service.expire_refresh_token(refresh_token.uuid, uow)
+
+    response.delete_cookie(
+        **utils.get_refresh_token_cookie_settings(
+            refresh_token.refresh_token, expired=True
+        )
+    )
+
+
+@router.post(
+    "/password-reset",
+    status_code=status.HTTP_202_ACCEPTED,
+    description="""Petición para reinicio de contraseña,
+    si el usuario existe, se envia enlace para continuar con el proceso.""",
+)
+async def request_password_reset(
+    worker: BackgroundTasks,
+    user: UserOut | None = Depends(valid_user_request_password_reset),
+) -> GenericResponse:
+    if user:
+        reset_token = jwt_utils.create_access_token(
+            user=user,
+            expires_delta=timedelta(seconds=auth_settings.RESET_PASSWORD_TOKEN_EXP),
+        )
+        worker.add_task(
+            service.send_request_password_reset_email,
+            user,
+            reset_token,
+        )
+
+    return GenericResponse(
+        message="Si el correo electrónico existe en nuestra base de datos, "
+        "recibirás un enlace para restablecer tu contraseña."
+    )
+
+
+@router.put(
+    "/password-reset/confirm",
+    status_code=status.HTTP_200_OK,
+    description="""Continua el proceso de reinicio de contraseña, si el token es valido
+    y la contraseña cumple con los requisitios, se actualiza la contraseña del usuario.""",
+)
+async def confirm_password_reset(
+    uow: UnitOfWorkDependency,
+    jwt_data: JWTDataWithPassword = Depends(valid_user_reset_password_confirmation),
+) -> GenericResponse:
+    await service.update_password(jwt_data.user_id, jwt_data.password, uow)
+    await service.expire_all_refresh_token_of_user(jwt_data.user_id, uow)
+
+    return GenericResponse(message="Contraseña actualizada exitosamente.")
