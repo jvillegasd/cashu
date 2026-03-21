@@ -505,14 +505,12 @@ export function UpdateTransactionSheet({ open, onOpenChange, transaction }: Upda
     setView("edit");
   }
 
-  if (!transaction) return null;
-
   return (
-    <Sheet open={open} onOpenChange={(v) => { if (!v) handleClose(); else onOpenChange(v); }}>
+    <Sheet open={open && !!transaction} onOpenChange={(v) => { if (!v) handleClose(); else onOpenChange(v); }}>
       <SheetContent side="right" showCloseButton={false} className="w-full max-w-md bg-surface-container-lowest p-0 flex flex-col border-l border-outline-variant/15">
 
         {/* ─── Recurrence Options View ─── */}
-        {view === "recurrence-options" && (
+        {transaction && view === "recurrence-options" && (
           <RecurrenceOptionsView
             onBack={() => setView("edit")}
             onCreateNew={() => setView("create-recurrent")}
@@ -521,7 +519,7 @@ export function UpdateTransactionSheet({ open, onOpenChange, transaction }: Upda
         )}
 
         {/* ─── Create Recurrent View ─── */}
-        {view === "create-recurrent" && (
+        {transaction && view === "create-recurrent" && (
           <CreateRecurrentView
             onBack={() => setView("recurrence-options")}
             onClose={handleClose}
@@ -530,7 +528,7 @@ export function UpdateTransactionSheet({ open, onOpenChange, transaction }: Upda
         )}
 
         {/* ─── Edit Transaction View ─── */}
-        {view === "edit" && (
+        {transaction && view === "edit" && (
           <>
             <SheetHeader className="p-8 pb-4 flex flex-row justify-between items-center space-y-0">
               <SheetTitle className="text-2xl font-light tracking-tight text-on-surface">
