@@ -13,28 +13,28 @@ export default function AccountsPage() {
       <PageHeader title="Accounts" />
       <div className="grid grid-cols-12 gap-8">
         {/* Main table */}
-        <div className="col-span-12 lg:col-span-9">
+        <div className="col-span-12 lg:col-span-8">
           <div className="space-y-8">
             {accountGroups.map((group) => (
               <section key={group.label}>
                 <h3 className="text-xs font-bold uppercase tracking-widest text-on-surface-variant mb-4">
                   {group.label}
                 </h3>
-                <div className="bg-surface-container-lowest shadow-ambient rounded overflow-hidden">
+                <div className="bg-surface-container-lowest shadow-ambient overflow-hidden">
                   {/* Header */}
-                  <div className="grid grid-cols-12 gap-4 px-6 py-3 text-[10px] font-black uppercase tracking-widest text-on-surface-variant border-b border-outline-variant/15">
-                    <div className="col-span-4">Account</div>
+                  <div className="grid grid-cols-12 gap-4 px-6 py-3 text-[10px] font-bold uppercase tracking-widest text-on-surface-variant border-b border-outline-variant/10 bg-surface-container-low/30">
+                    <div className="col-span-4">Account Name</div>
                     <div className="col-span-3 text-right">Balance</div>
-                    <div className="col-span-2 text-center">Status</div>
-                    <div className="col-span-3 text-right">Last Updated</div>
+                    <div className="col-span-3">Last Updated</div>
+                    <div className="col-span-2 text-right">Status</div>
                   </div>
                   {/* Rows */}
                   {group.accounts.map((account) => (
                     <div
                       key={account.id}
-                      className="grid grid-cols-12 gap-4 px-6 py-4 items-center hover:bg-surface-container-high rounded-xl cursor-pointer transition-colors"
+                      className="grid grid-cols-12 gap-4 px-6 py-5 items-center hover:bg-surface-container-high/30 cursor-pointer transition-colors"
                     >
-                      <div className="col-span-4 text-sm font-medium">
+                      <div className="col-span-4 text-sm font-semibold text-on-surface">
                         {account.name}
                       </div>
                       <div
@@ -44,19 +44,19 @@ export default function AccountsPage() {
                       >
                         {formatCurrency(account.balance)}
                       </div>
-                      <div className="col-span-2 text-center">
-                        <span
-                          className={`text-[10px] font-bold uppercase px-2 py-1 rounded ${
-                            account.status === "active"
-                              ? "bg-tertiary-fixed/20 text-on-tertiary-fixed-variant"
-                              : "bg-surface-container-high text-on-surface-variant"
-                          }`}
-                        >
-                          {account.status}
-                        </span>
-                      </div>
-                      <div className="col-span-3 text-sm text-on-surface-variant text-right">
+                      <div className="col-span-3 text-sm text-on-surface-variant">
                         {account.lastUpdated}
+                      </div>
+                      <div className="col-span-2 text-right">
+                        <span
+                          className="material-symbols-outlined"
+                          style={{
+                            fontVariationSettings: "'FILL' 1",
+                            color: account.status === "active" ? "#4edea3" : "#c6c6cd",
+                          }}
+                        >
+                          {account.status === "active" ? "check_circle" : "cancel"}
+                        </span>
                       </div>
                     </div>
                   ))}
@@ -67,8 +67,8 @@ export default function AccountsPage() {
         </div>
 
         {/* Sidebar: Net Worth */}
-        <div className="col-span-12 lg:col-span-3">
-          <div className="bg-primary rounded p-6 text-on-primary sticky top-24">
+        <div className="col-span-12 lg:col-span-4">
+          <div className="bg-primary rounded-lg p-6 text-on-primary sticky top-24 shadow-ambient">
             <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-on-primary/60 mb-2">
               Est. Net Worth
             </p>

@@ -39,15 +39,59 @@ export const expenseBreakdown: SpendingBreakdown[] = [
   { category: "Transport", actual: 400, budgeted: 450, percentTotal: 8 },
 ];
 
+// Generate dates relative to current month
+function d(day: number): string {
+  const now = new Date();
+  const date = new Date(now.getFullYear(), now.getMonth(), day);
+  return date.toISOString().split("T")[0];
+}
+
 export const transactions: Transaction[] = [
-  { id: 1, date: "2023-10-15", category: "Groceries", categoryGroup: "Lifestyle", payee: "Whole Foods", amount: -124.50, currency: "USD", account: "Checking", notes: "Weekly groceries", isIncome: false },
-  { id: 2, date: "2023-10-14", category: "Salary", categoryGroup: "Income", payee: "Employer Inc.", amount: 6200, currency: "USD", account: "Checking", notes: "Monthly salary", isIncome: true },
-  { id: 3, date: "2023-10-13", category: "Rent", categoryGroup: "Housing", payee: "Landlord", amount: -2400, currency: "USD", account: "Checking", notes: "October rent", isIncome: false },
-  { id: 4, date: "2023-10-12", category: "Netflix", categoryGroup: "Subscriptions", payee: "Netflix", amount: -15.99, currency: "USD", account: "Credit Card", notes: "", isIncome: false },
-  { id: 5, date: "2023-10-11", category: "Gas", categoryGroup: "Transport", payee: "Shell Station", amount: -45.20, currency: "USD", account: "Credit Card", notes: "Fill up", isIncome: false },
-  { id: 6, date: "2023-10-10", category: "Dining", categoryGroup: "Lifestyle", payee: "Olive Garden", amount: -62.30, currency: "USD", account: "Credit Card", notes: "Dinner with friends", isIncome: false },
-  { id: 7, date: "2023-10-09", category: "Freelance", categoryGroup: "Income", payee: "Client ABC", amount: 2250, currency: "USD", account: "Savings", notes: "Web project", isIncome: true },
-  { id: 8, date: "2023-10-08", category: "Electricity", categoryGroup: "Housing", payee: "Power Co.", amount: -150, currency: "USD", account: "Checking", notes: "Monthly bill", isIncome: false },
+  // Day 1
+  { id: 1, date: d(1), category: "Salary", categoryGroup: "Income", payee: "Employer Inc.", amount: 6200, currency: "USD", account: "Checking", notes: "Monthly salary", isIncome: true },
+  { id: 2, date: d(1), category: "Internet", categoryGroup: "Housing", payee: "Comcast", amount: -79.99, currency: "USD", account: "Checking", notes: "Monthly internet", isIncome: false },
+  // Day 2
+  { id: 3, date: d(2), category: "Groceries", categoryGroup: "Lifestyle", payee: "Trader Joe's", amount: -87.30, currency: "USD", account: "Credit Card", notes: "Weekly groceries", isIncome: false },
+  // Day 3
+  { id: 4, date: d(3), category: "Dining", categoryGroup: "Lifestyle", payee: "Blue Bottle Coffee", amount: -12.50, currency: "USD", account: "Credit Card", notes: "Morning coffee", isIncome: false },
+  { id: 5, date: d(3), category: "Gas", categoryGroup: "Transport", payee: "Shell Station", amount: -52.40, currency: "USD", account: "Credit Card", notes: "Fill up", isIncome: false },
+  // Day 4
+  { id: 6, date: d(4), category: "Freelance", categoryGroup: "Income", payee: "Client ABC", amount: 2250, currency: "USD", account: "Savings", notes: "Web project milestone", isIncome: true },
+  // Day 5
+  { id: 7, date: d(5), category: "Dining", categoryGroup: "Lifestyle", payee: "Chipotle", amount: -14.85, currency: "USD", account: "Credit Card", notes: "Lunch", isIncome: false },
+  { id: 8, date: d(5), category: "Spotify", categoryGroup: "Subscriptions", payee: "Spotify", amount: -9.99, currency: "USD", account: "Credit Card", notes: "", isIncome: false },
+  // Day 7
+  { id: 9, date: d(7), category: "Rent", categoryGroup: "Housing", payee: "Landlord", amount: -2400, currency: "USD", account: "Checking", notes: "Monthly rent", isIncome: false },
+  // Day 8
+  { id: 10, date: d(8), category: "Electricity", categoryGroup: "Housing", payee: "Power Co.", amount: -150, currency: "USD", account: "Checking", notes: "Monthly bill", isIncome: false },
+  { id: 11, date: d(8), category: "Groceries", categoryGroup: "Lifestyle", payee: "Whole Foods", amount: -124.50, currency: "USD", account: "Checking", notes: "Weekly groceries", isIncome: false },
+  // Day 10
+  { id: 12, date: d(10), category: "Dining", categoryGroup: "Lifestyle", payee: "Olive Garden", amount: -62.30, currency: "USD", account: "Credit Card", notes: "Dinner with friends", isIncome: false },
+  { id: 13, date: d(10), category: "Gas", categoryGroup: "Transport", payee: "BP Station", amount: -38.70, currency: "USD", account: "Credit Card", notes: "", isIncome: false },
+  // Day 12
+  { id: 14, date: d(12), category: "Netflix", categoryGroup: "Subscriptions", payee: "Netflix", amount: -15.99, currency: "USD", account: "Credit Card", notes: "", isIncome: false },
+  { id: 15, date: d(12), category: "Gym", categoryGroup: "Subscriptions", payee: "Planet Fitness", amount: -24.99, currency: "USD", account: "Credit Card", notes: "Monthly membership", isIncome: false },
+  // Day 14
+  { id: 16, date: d(14), category: "Groceries", categoryGroup: "Lifestyle", payee: "Costco", amount: -215.60, currency: "USD", account: "Checking", notes: "Bulk shopping", isIncome: false },
+  // Day 15
+  { id: 17, date: d(15), category: "Freelance", categoryGroup: "Income", payee: "Client XYZ", amount: 1800, currency: "USD", account: "Checking", notes: "Design project", isIncome: true },
+  { id: 18, date: d(15), category: "Dining", categoryGroup: "Lifestyle", payee: "Sushi Zen", amount: -48.00, currency: "USD", account: "Credit Card", notes: "Celebration dinner", isIncome: false },
+  // Day 17
+  { id: 19, date: d(17), category: "Transport", categoryGroup: "Transport", payee: "Uber", amount: -22.50, currency: "USD", account: "Credit Card", notes: "Airport ride", isIncome: false },
+  // Day 19
+  { id: 20, date: d(19), category: "Groceries", categoryGroup: "Lifestyle", payee: "Trader Joe's", amount: -95.20, currency: "USD", account: "Credit Card", notes: "Weekly groceries", isIncome: false },
+  { id: 21, date: d(19), category: "Dining", categoryGroup: "Lifestyle", payee: "Starbucks", amount: -7.45, currency: "USD", account: "Credit Card", notes: "Latte", isIncome: false },
+  { id: 22, date: d(19), category: "Health", categoryGroup: "Subscriptions", payee: "Headspace", amount: -12.99, currency: "USD", account: "Credit Card", notes: "Annual plan", isIncome: false },
+  // Day 21
+  { id: 23, date: d(21), category: "Dividends", categoryGroup: "Income", payee: "Vanguard", amount: 450, currency: "USD", account: "Brokerage", notes: "Quarterly dividends", isIncome: true },
+  // Day 23
+  { id: 24, date: d(23), category: "Dining", categoryGroup: "Lifestyle", payee: "Thai Kitchen", amount: -35.20, currency: "USD", account: "Credit Card", notes: "Takeout", isIncome: false },
+  { id: 25, date: d(23), category: "Gas", categoryGroup: "Transport", payee: "Chevron", amount: -48.90, currency: "USD", account: "Credit Card", notes: "", isIncome: false },
+  // Day 25
+  { id: 26, date: d(25), category: "Groceries", categoryGroup: "Lifestyle", payee: "Whole Foods", amount: -132.80, currency: "USD", account: "Checking", notes: "Weekly groceries", isIncome: false },
+  { id: 27, date: d(25), category: "Electricity", categoryGroup: "Housing", payee: "Water Utility", amount: -45.00, currency: "USD", account: "Checking", notes: "Water bill", isIncome: false },
+  // Day 27
+  { id: 28, date: d(27), category: "Cloud", categoryGroup: "Subscriptions", payee: "AWS", amount: -49.00, currency: "USD", account: "Checking", notes: "Hosting", isIncome: false },
 ];
 
 export const accountGroups: AccountGroup[] = [

@@ -1,0 +1,307 @@
+"use client";
+
+import { useState } from "react";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { toast } from "sonner";
+import { cn } from "@/lib/utils";
+import { formatCurrency } from "@/lib/currency";
+import { categoryGroups, accountGroups } from "@/lib/mock-data";
+
+interface AddTransactionSheetProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}
+
+interface FormErrors {
+  amount?: string;
+  payee?: string;
+  date?: string;
+}
+
+function showSuccessToast(amount: string, payee: string) {
+  toast.custom(() => (
+    <div className="flex items-center gap-4 bg-surface-container-lowest shadow-ambient p-4 pr-6 rounded-xl border-l-4 border-[#4edea3]">
+      <div className="w-10 h-10 bg-tertiary-fixed rounded-lg flex items-center justify-center shrink-0">
+        <span className="material-symbols-outlined text-on-tertiary-fixed font-bold">check</span>
+      </div>
+      <div className="flex flex-col">
+        <p className="text-on-surface font-bold text-sm tracking-tight">Transaction Saved</p>
+        <p className="text-on-surface-variant text-xs font-medium">
+          {amount} to {payee}
+        </p>
+      </div>
+    </div>
+  ), { position: "bottom-left", duration: 4000 });
+}
+
+function showErrorToast(message: string) {
+  toast.custom(() => (
+    <div className="flex items-center gap-4 bg-surface-container-lowest shadow-ambient p-4 pr-6 rounded-xl border-l-4 border-error">
+      <div className="w-10 h-10 bg-error-container rounded-lg flex items-center justify-center shrink-0">
+        <span className="material-symbols-outlined text-on-error-container font-bold">error</span>
+      </div>
+      <div className="flex flex-col">
+        <p className="text-on-surface font-bold text-sm tracking-tight">Validation Error</p>
+        <p className="text-on-surface-variant text-xs font-medium">{message}</p>
+      </div>
+    </div>
+  ), { position: "bottom-left", duration: 4000 });
+}
+
+export function AddTransactionSheet({ open, onOpenChange }: AddTransactionSheetProps) {
+  const [type, setType] = useState<"expense" | "income">("expense");
+  const [amount, setAmount] = useState("");
+  const [date, setDate] = useState("");
+  const [payee, setPayee] = useState("");
+  const [category, setCategory] = useState("");
+  const [account, setAccount] = useState("");
+  const [notes, setNotes] = useState("");
+  const [errors, setErrors] = useState<FormErrors>({});
+
+  const allCategories = categoryGroups.flatMap((g) => g.categories);
+  const allAccounts = accountGroups.flatMap((g) => g.accounts);
+
+  function resetForm() {
+    setAmount("");
+    setDate("");
+    setPayee("");
+    setCategory("");
+    setAccount("");
+    setNotes("");
+    setErrors({});
+    setType("expense");
+  }
+
+  function validate(): boolean {
+    const newErrors: FormErrors = {};
+
+    const parsed = parseFloat(amount);
+    if (!amount || isNaN(parsed) || parsed <= 0) {
+      newErrors.amount = "Enter a valid amount";
+    }
+    if (!payee.trim()) {
+      newErrors.payee = "Payee is required";
+    }
+    if (!date) {
+      newErrors.date = "Date is required";
+    }
+
+    setErrors(newErrors);
+
+    if (Object.keys(newErrors).length > 0) {
+      const firstError = Object.values(newErrors)[0];
+      showErrorToast(firstError);
+      return false;
+    }
+    return true;
+  }
+
+  function handleSave() {
+    if (!validate()) return;
+
+    const formatted = formatCurrency(parseFloat(amount));
+    onOpenChange(false);
+    showSuccessToast(formatted, payee);
+    resetForm();
+  }
+
+  function handleClose() {
+    onOpenChange(false);
+    resetForm();
+  }
+
+  return (
+    <Sheet open={open} onOpenChange={(v) => { if (!v) handleClose(); else onOpenChange(v); }}>
+      <SheetContent side="right" showCloseButton={false} className="w-full max-w-md bg-surface-container-lowest p-0 flex flex-col border-l border-outline-variant/15">
+        {/* Header */}
+        <SheetHeader className="p-8 pb-4 flex flex-row justify-between items-center space-y-0">
+          <SheetTitle className="text-2xl font-light tracking-tight text-on-surface">
+            New Transaction
+          </SheetTitle>
+          <button
+            onClick={handleClose}
+            className="w-10 h-10 rounded-full hover:bg-surface-container-low transition-colors flex items-center justify-center"
+          >
+            <span className="material-symbols-outlined text-on-surface-variant">close</span>
+          </button>
+        </SheetHeader>
+
+        {/* Form Content */}
+        <div className="flex-1 overflow-y-auto p-8 pt-4 space-y-8">
+          {/* Amount */}
+          <div className="space-y-4">
+            <div className="flex justify-between items-center">
+              <label className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant">
+                Amount
+              </label>
+              <div className="flex items-center gap-2">
+                <div className="flex bg-surface-container-low rounded-lg p-1">
+                  <button
+                    onClick={() => setType("expense")}
+                    className={cn(
+                      "px-3 py-1 rounded text-xs font-medium transition-all",
+                      type === "expense"
+                        ? "bg-surface-container-lowest shadow-sm text-on-surface"
+                        : "text-on-surface-variant hover:text-on-surface"
+                    )}
+                  >
+                    Expense
+                  </button>
+                  <button
+                    onClick={() => setType("income")}
+                    className={cn(
+                      "px-3 py-1 rounded text-xs font-medium transition-all",
+                      type === "income"
+                        ? "bg-surface-container-lowest shadow-sm text-on-surface"
+                        : "text-on-surface-variant hover:text-on-surface"
+                    )}
+                  >
+                    Income
+                  </button>
+                </div>
+                <select className="bg-surface-container-low border-none rounded-lg py-1 px-3 text-xs font-medium text-on-surface outline-none">
+                  <option>USD</option>
+                  <option>EUR</option>
+                  <option>COP</option>
+                </select>
+              </div>
+            </div>
+            <div className="relative group">
+              <div className="absolute left-4 top-1/2 -translate-y-1/2 text-2xl font-light text-on-surface-variant group-focus-within:text-on-surface transition-colors">
+                $
+              </div>
+              <input
+                value={amount}
+                onChange={(e) => { setAmount(e.target.value); setErrors((p) => ({ ...p, amount: undefined })); }}
+                className={cn(
+                  "w-full bg-surface-container-low border-none rounded-lg py-6 pl-10 pr-6 text-3xl font-light tracking-tighter text-on-surface focus:ring-2 focus:ring-primary-container/5 transition-all placeholder:text-surface-dim outline-none",
+                  errors.amount && "ring-2 ring-error/30"
+                )}
+                placeholder="0.00"
+                type="text"
+                inputMode="decimal"
+              />
+            </div>
+            {errors.amount && (
+              <p className="text-xs font-medium text-error">{errors.amount}</p>
+            )}
+          </div>
+
+          {/* Date & Payee */}
+          <div className="space-y-6">
+            <div className="space-y-2">
+              <label className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant">
+                Date
+              </label>
+              <div className="relative">
+                <input
+                  value={date}
+                  onChange={(e) => { setDate(e.target.value); setErrors((p) => ({ ...p, date: undefined })); }}
+                  className={cn(
+                    "w-full bg-surface-container-low border-none rounded-lg p-4 text-on-surface focus:ring-2 focus:ring-primary-container/10 transition-shadow outline-none",
+                    errors.date && "ring-2 ring-error/30"
+                  )}
+                  type="date"
+                />
+                <span className="material-symbols-outlined absolute right-4 top-1/2 -translate-y-1/2 text-on-surface-variant pointer-events-none">
+                  calendar_today
+                </span>
+              </div>
+              {errors.date && (
+                <p className="text-xs font-medium text-error">{errors.date}</p>
+              )}
+            </div>
+            <div className="space-y-2">
+              <label className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant">
+                Payee
+              </label>
+              <div className="relative">
+                <input
+                  value={payee}
+                  onChange={(e) => { setPayee(e.target.value); setErrors((p) => ({ ...p, payee: undefined })); }}
+                  className={cn(
+                    "w-full bg-surface-container-low border-none rounded-lg p-4 text-on-surface focus:ring-2 focus:ring-primary-container/10 transition-shadow placeholder:text-surface-dim outline-none",
+                    errors.payee && "ring-2 ring-error/30"
+                  )}
+                  placeholder="Where did it go?"
+                  type="text"
+                />
+                <span className="material-symbols-outlined absolute right-4 top-1/2 -translate-y-1/2 text-on-surface-variant pointer-events-none">
+                  store
+                </span>
+              </div>
+              {errors.payee && (
+                <p className="text-xs font-medium text-error">{errors.payee}</p>
+              )}
+            </div>
+          </div>
+
+          {/* Category & Account */}
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <label className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant">
+                Category
+              </label>
+              <select
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+                className="w-full bg-surface-container-low border-none rounded-lg p-4 text-on-surface focus:ring-2 focus:ring-primary-container/10 appearance-none outline-none"
+              >
+                <option value="">Select...</option>
+                {allCategories.map((c) => (
+                  <option key={c.id} value={c.name}>{c.name}</option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-2">
+              <label className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant">
+                Account
+              </label>
+              <select
+                value={account}
+                onChange={(e) => setAccount(e.target.value)}
+                className="w-full bg-surface-container-low border-none rounded-lg p-4 text-on-surface focus:ring-2 focus:ring-primary-container/10 appearance-none outline-none"
+              >
+                <option value="">Select...</option>
+                {allAccounts.map((a) => (
+                  <option key={a.id} value={a.name}>{a.name}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          {/* Notes */}
+          <div className="space-y-2">
+            <label className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant">
+              Notes
+            </label>
+            <textarea
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              className="w-full bg-surface-container-low border-none rounded-lg p-4 text-on-surface focus:ring-2 focus:ring-primary-container/10 transition-shadow resize-none placeholder:text-surface-dim outline-none"
+              placeholder="Add some context to this transaction..."
+              rows={4}
+            />
+          </div>
+        </div>
+
+        {/* Footer */}
+        <div className="p-8 border-t border-outline-variant/15 glass-nav flex flex-col gap-3">
+          <button
+            onClick={handleSave}
+            className="w-full py-4 bg-primary-container text-on-primary font-medium rounded-lg hover:shadow-lg transition-all flex items-center justify-center gap-2"
+          >
+            <span className="material-symbols-outlined text-sm">save</span>
+            Save Transaction
+          </button>
+          <button
+            onClick={handleClose}
+            className="w-full py-4 bg-secondary-container text-on-secondary-container font-medium rounded-lg hover:bg-surface-container-high transition-all"
+          >
+            Cancel
+          </button>
+        </div>
+      </SheetContent>
+    </Sheet>
+  );
+}

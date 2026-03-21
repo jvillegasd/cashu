@@ -6,7 +6,7 @@ export function PeriodSummaryCard() {
 
   return (
     <section className="bg-surface-container-lowest shadow-ambient rounded p-6">
-      <h2 className="text-xs font-bold uppercase tracking-widest text-on-surface-variant mb-6 pb-2 border-b border-outline-variant/15">
+      <h2 className="text-xs font-bold uppercase tracking-widest text-on-surface-variant mb-6 pb-2 border-b border-outline-variant/50">
         Period Summary
       </h2>
       <div className="space-y-6">
@@ -68,7 +68,7 @@ export function PeriodSummaryCard() {
         </div>
       </div>
       {/* Net */}
-      <div className="mt-8 pt-6 border-t border-outline-variant/15 space-y-3">
+      <div className="mt-8 pt-6 border-t border-outline-variant/50 space-y-3">
         <div className="flex justify-between items-center">
           <span className="text-xs font-bold uppercase text-on-surface-variant">
             Current Net

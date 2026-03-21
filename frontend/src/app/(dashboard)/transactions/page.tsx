@@ -1,9 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useCallback } from "react";
+import { addMonths, subMonths, startOfMonth, isSameMonth } from "date-fns";
 import { PageHeader } from "@/components/layout/page-header";
+import { MonthNavigator } from "@/components/shared/month-navigator";
 import { FinancialCalendar } from "@/components/transactions/financial-calendar";
+import { AddTransactionSheet } from "@/components/transactions/add-transaction-sheet";
+import { FilterSheet } from "@/components/transactions/filter-sheet";
+import { ImportDialog } from "@/components/transactions/import-dialog";
+import { ExportDialog } from "@/components/transactions/export-dialog";
+import { UpdateTransactionSheet } from "@/components/transactions/update-transaction-sheet";
 import { transactions, upcomingPayments } from "@/lib/mock-data";
+import type { Transaction } from "@/types";
 import { formatCurrency } from "@/lib/currency";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
@@ -12,14 +20,21 @@ type View = "table" | "calendar";
 
 function ViewToggle({ view, onChange }: { view: View; onChange: (v: View) => void }) {
   return (
-    <div className="flex items-center bg-surface-container-low rounded-lg p-1 shadow-ambient">
+    <div className="relative grid grid-cols-2 bg-surface-container-low rounded-lg p-1 shadow-ambient">
+      {/* Sliding indicator */}
+      <div
+        className={cn(
+          "absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] bg-primary-container rounded-lg shadow-sm transition-all duration-300 ease-in-out",
+          view === "calendar" && "translate-x-[calc(100%+4px)]"
+        )}
+      />
       <button
         onClick={() => onChange("table")}
         className={cn(
-          "flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-wider transition-all duration-200",
+          "relative z-10 flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-wider transition-colors duration-200",
           view === "table"
-            ? "bg-primary-container text-on-primary-container shadow-sm"
-            : "text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high"
+            ? "text-on-primary-container"
+            : "text-on-surface-variant hover:text-on-surface"
         )}
       >
         <span className="material-symbols-outlined text-[16px]">table_rows</span>
@@ -28,10 +43,10 @@ function ViewToggle({ view, onChange }: { view: View; onChange: (v: View) => voi
       <button
         onClick={() => onChange("calendar")}
         className={cn(
-          "flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-wider transition-all duration-200",
+          "relative z-10 flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-wider transition-colors duration-200",
           view === "calendar"
-            ? "bg-primary-container text-on-primary-container shadow-sm"
-            : "text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high"
+            ? "text-on-primary-container"
+            : "text-on-surface-variant hover:text-on-surface"
         )}
       >
         <span className="material-symbols-outlined text-[16px]">calendar_month</span>
@@ -41,42 +56,49 @@ function ViewToggle({ view, onChange }: { view: View; onChange: (v: View) => voi
   );
 }
 
-function MonthNavigator() {
-  return (
-    <div className="flex items-center justify-between bg-surface-container-lowest rounded-lg p-1 shadow-ambient">
-      <button className="w-8 h-8 flex items-center justify-center text-on-surface-variant hover:bg-surface-container-high rounded-lg transition-all">
-        <span className="material-symbols-outlined text-[18px]">chevron_left</span>
-      </button>
-      <div className="flex items-center gap-2 px-4 py-1.5 font-bold text-xs uppercase tracking-[0.15em] text-on-surface">
-        <span className="material-symbols-outlined text-[18px]">calendar_month</span>
-        October 2023
-      </div>
-      <button className="w-8 h-8 flex items-center justify-center text-on-surface-variant hover:bg-surface-container-high rounded-lg transition-all">
-        <span className="material-symbols-outlined text-[18px]">chevron_right</span>
-      </button>
-    </div>
-  );
-}
 
-function TableControls() {
+function TableControls({
+  onAdd,
+  onImport,
+  onFilter,
+  onExport,
+}: {
+  onAdd: () => void;
+  onImport: () => void;
+  onFilter: () => void;
+  onExport: () => void;
+}) {
   return (
     <div className="flex items-center justify-between mb-4">
       <div className="flex items-center gap-3">
-        <button className="px-5 py-2.5 bg-primary-container text-on-primary-container rounded-lg text-xs font-bold uppercase tracking-wider hover:opacity-95 active:scale-[0.98] transition-all flex items-center gap-2 shadow-ambient">
+        <button
+          onClick={onAdd}
+          className="px-5 py-2.5 bg-primary-container text-on-primary-container rounded-lg text-xs font-bold uppercase tracking-wider hover:opacity-95 active:scale-[0.98] transition-all flex items-center gap-2 shadow-ambient"
+        >
           <span className="material-symbols-outlined text-sm">add</span>
           Add Transaction
         </button>
-        <button className="px-5 py-2.5 bg-secondary-container text-on-secondary-container rounded-lg text-xs font-bold uppercase tracking-wider hover:opacity-90 transition-all flex items-center gap-2">
+        <button
+          onClick={onImport}
+          className="px-5 py-2.5 bg-secondary-container text-on-secondary-container rounded-lg text-xs font-bold uppercase tracking-wider hover:opacity-90 transition-all flex items-center gap-2"
+        >
           <span className="material-symbols-outlined text-sm">upload</span>
           Import
         </button>
       </div>
       <div className="flex items-center gap-3">
-        <button className="px-5 py-2.5 bg-surface-container-lowest rounded-lg text-xs font-bold uppercase tracking-wider text-on-surface-variant hover:bg-surface-container-high transition-all flex items-center gap-2 shadow-ambient">
+        <button
+          onClick={onFilter}
+          className="px-5 py-2.5 bg-surface-container-lowest rounded-lg text-xs font-bold uppercase tracking-wider text-on-surface-variant hover:bg-surface-container-high transition-all flex items-center gap-2 shadow-ambient"
+        >
           <span className="material-symbols-outlined text-lg">filter_list</span>
           Filter
         </button>
-        <button className="p-2.5 bg-surface-container-lowest rounded-lg text-on-surface-variant hover:bg-surface-container-high transition-all flex items-center justify-center shadow-ambient" title="Export">
+        <button
+          onClick={onExport}
+          className="p-2.5 bg-surface-container-lowest rounded-lg text-on-surface-variant hover:bg-surface-container-high transition-all flex items-center justify-center shadow-ambient"
+          title="Export"
+        >
           <span className="material-symbols-outlined text-lg">download</span>
         </button>
       </div>
@@ -84,10 +106,22 @@ function TableControls() {
   );
 }
 
-function TransactionTable() {
+function TransactionTable({
+  onAdd,
+  onImport,
+  onFilter,
+  onExport,
+  onRowClick,
+}: {
+  onAdd: () => void;
+  onImport: () => void;
+  onFilter: () => void;
+  onExport: () => void;
+  onRowClick: (tx: Transaction) => void;
+}) {
   return (
     <div>
-      <TableControls />
+      <TableControls onAdd={onAdd} onImport={onImport} onFilter={onFilter} onExport={onExport} />
       <div className="bg-surface-container-lowest shadow-ambient rounded overflow-hidden border border-outline-variant/10">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
@@ -105,6 +139,7 @@ function TransactionTable() {
               {transactions.map((tx) => (
                 <tr
                   key={tx.id}
+                  onClick={() => onRowClick(tx)}
                   className="group hover:bg-surface-container-high transition-all duration-200 cursor-pointer"
                 >
                   <td className="px-6 py-6 text-on-surface-variant">
@@ -160,7 +195,7 @@ function TransactionTable() {
   );
 }
 
-function TableSidebar() {
+function TableSidebar({ month, onPrev, onNext, onSelect }: { month: Date; onPrev: () => void; onNext: () => void; onSelect: (m: Date) => void }) {
   const totalIncome = transactions
     .filter((t) => t.isIncome)
     .reduce((sum, t) => sum + t.amount, 0);
@@ -180,7 +215,7 @@ function TableSidebar() {
 
   return (
     <div className="flex flex-col gap-4">
-      <MonthNavigator />
+      <MonthNavigator month={month} onPrev={onPrev} onNext={onNext} onSelect={onSelect} />
 
       {/* Financial Overview Card */}
       <div className="bg-surface-container-lowest rounded-lg flex flex-col overflow-hidden shadow-ambient">
@@ -251,7 +286,7 @@ function TableSidebar() {
   );
 }
 
-function CalendarSidebar() {
+function CalendarSidebar({ month, onPrev, onNext, onSelect }: { month: Date; onPrev: () => void; onNext: () => void; onSelect: (m: Date) => void }) {
   const totalIncome = transactions
     .filter((t) => t.isIncome)
     .reduce((sum, t) => sum + t.amount, 0);
@@ -263,6 +298,7 @@ function CalendarSidebar() {
 
   return (
     <div className="space-y-6">
+      <MonthNavigator month={month} onPrev={onPrev} onNext={onNext} onSelect={onSelect} />
       {/* Total Savings Card */}
       <div className="bg-primary rounded p-6 text-on-primary">
         <p className="text-on-primary/60 text-[10px] font-bold uppercase tracking-widest mb-1">
@@ -320,6 +356,16 @@ function CalendarSidebar() {
 
 export default function TransactionsPage() {
   const [view, setView] = useState<View>("table");
+  const [month, setMonth] = useState(() => startOfMonth(new Date()));
+  const [addOpen, setAddOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [editTx, setEditTx] = useState<Transaction | null>(null);
+
+  const prevMonth = useCallback(() => setMonth((m) => subMonths(m, 1)), []);
+  const nextMonth = useCallback(() => setMonth((m) => addMonths(m, 1)), []);
+  const monthLabel = format(month, "MMMM yyyy");
 
   return (
     <div className="max-w-[1600px] mx-auto">
@@ -328,13 +374,10 @@ export default function TransactionsPage() {
         subtitle={
           view === "table"
             ? "Manage and audit your financial movement records."
-            : "Reviewing activity for October 2023"
+            : `Reviewing activity for ${monthLabel}`
         }
         actions={
-          <div className="flex items-center gap-3">
-            {view === "calendar" && <MonthNavigator />}
-            <ViewToggle view={view} onChange={setView} />
-          </div>
+          <ViewToggle view={view} onChange={setView} />
         }
       />
 
@@ -342,20 +385,36 @@ export default function TransactionsPage() {
         {/* Main content */}
         <div className="col-span-12 lg:col-span-9">
           {view === "table" ? (
-            <TransactionTable />
+            <TransactionTable
+              onAdd={() => setAddOpen(true)}
+              onImport={() => setImportOpen(true)}
+              onFilter={() => setFilterOpen(true)}
+              onExport={() => setExportOpen(true)}
+              onRowClick={(tx) => setEditTx(tx)}
+            />
           ) : (
             <FinancialCalendar
               transactions={transactions}
-              month={new Date(2023, 9)}
+              month={month}
             />
           )}
         </div>
 
         {/* Sidebar */}
         <div className="col-span-12 lg:col-span-3">
-          {view === "table" ? <TableSidebar /> : <CalendarSidebar />}
+          {view === "table"
+            ? <TableSidebar month={month} onPrev={prevMonth} onNext={nextMonth} onSelect={setMonth} />
+            : <CalendarSidebar month={month} onPrev={prevMonth} onNext={nextMonth} onSelect={setMonth} />
+          }
         </div>
       </div>
+
+      {/* Modals */}
+      <AddTransactionSheet open={addOpen} onOpenChange={setAddOpen} />
+      <UpdateTransactionSheet open={!!editTx} onOpenChange={(v) => { if (!v) setEditTx(null); }} transaction={editTx} />
+      <ImportDialog open={importOpen} onOpenChange={setImportOpen} />
+      <FilterSheet open={filterOpen} onOpenChange={setFilterOpen} />
+      <ExportDialog open={exportOpen} onOpenChange={setExportOpen} />
     </div>
   );
 }
