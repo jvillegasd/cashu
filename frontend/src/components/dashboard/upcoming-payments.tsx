@@ -48,7 +48,7 @@ export function UpcomingPayments() {
                   </span>
                   <span
                     className={`text-sm font-black ${
-                      payment.isIncome ? "text-tertiary-fixed" : "text-error"
+                      payment.isIncome ? "text-on-tertiary-fixed-variant" : "text-error"
                     }`}
                   >
                     {payment.isIncome ? "" : "-"}

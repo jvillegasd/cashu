@@ -16,7 +16,7 @@ export function PeriodSummaryCard() {
             <span className="text-xs font-bold uppercase text-on-surface">
               Income
             </span>
-            <span className="text-xs font-bold text-tertiary-fixed">
+            <span className="text-xs font-bold text-on-tertiary-fixed-variant">
               {formatCurrency(data.incomeProjected)}
             </span>
           </div>
@@ -73,7 +73,7 @@ export function PeriodSummaryCard() {
           <span className="text-xs font-bold uppercase text-on-surface-variant">
             Current Net
           </span>
-          <span className="text-lg font-black text-tertiary-fixed">
+          <span className="text-lg font-black text-on-tertiary-fixed-variant">
             +{formatCurrency(data.currentNet)}
           </span>
         </div>

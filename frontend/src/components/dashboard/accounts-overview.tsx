@@ -106,9 +106,10 @@ export function AccountsOverview() {
           <span className="text-2xl font-black tracking-tight">
             {formatCurrency(netWorth)}
           </span>
-          <span className="text-[10px] font-bold text-tertiary-fixed">
-            +2.4%
-          </span>
+          <div className="bg-[#059669]/20 text-[#34d399] px-2 py-1 text-[10px] font-bold flex items-center gap-1 rounded">
+            <span className="material-symbols-outlined text-xs">trending_up</span>
+            2.4%
+          </div>
         </div>
       </div>
     </section>

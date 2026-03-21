@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, Fragment } from "react";
 import { addMonths, subMonths, startOfMonth, isSameMonth } from "date-fns";
 import { PageHeader } from "@/components/layout/page-header";
 import { MonthNavigator } from "@/components/shared/month-navigator";
@@ -106,6 +106,8 @@ function TableControls({
   );
 }
 
+const PAGE_SIZE_OPTIONS = [10, 20, 50];
+
 function TransactionTable({
   onAdd,
   onImport,
@@ -119,76 +121,124 @@ function TransactionTable({
   onExport: () => void;
   onRowClick: (tx: Transaction) => void;
 }) {
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+
+  const total = transactions.length;
+  const totalPages = Math.ceil(total / pageSize);
+  const start = (page - 1) * pageSize;
+  const end = Math.min(start + pageSize, total);
+  const visible = transactions.slice(start, end);
+  const hasPrev = page > 1;
+  const hasNext = page < totalPages;
+
+  function handlePageSizeChange(newSize: number) {
+    setPageSize(newSize);
+    setPage(1);
+  }
+
   return (
     <div>
       <TableControls onAdd={onAdd} onImport={onImport} onFilter={onFilter} onExport={onExport} />
-      <div className="bg-surface-container-lowest shadow-ambient rounded overflow-hidden border border-outline-variant/10">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="text-on-surface-variant/60 uppercase tracking-widest border-b border-outline-variant/15 bg-surface-container-low/30">
-                <th className="px-6 py-4 font-bold text-[10px]">Date</th>
-                <th className="px-6 py-4 font-bold text-[10px]">Category</th>
-                <th className="px-6 py-4 font-bold text-[10px]">Payee</th>
-                <th className="px-6 py-4 font-bold text-[10px] text-right">Amount</th>
-                <th className="px-6 py-4 font-bold text-[10px]">Account</th>
-                <th className="px-6 py-4 font-bold text-[10px]">Notes</th>
+      <section className="bg-surface-container-lowest rounded-xl shadow-ambient overflow-hidden">
+        <table className="w-full text-left border-separate border-spacing-y-0 px-6 pb-6 table-fixed">
+          <thead className="text-on-surface-variant text-xs font-semibold uppercase tracking-widest bg-surface-container-low/30">
+            <tr>
+              <th className="py-4 pl-4 w-[14%]">Date</th>
+              <th className="py-4 w-[14%]">Category</th>
+              <th className="py-4 w-[22%]">Payee</th>
+              <th className="py-4 w-[14%] text-right pr-6">Amount</th>
+              <th className="py-4 w-[16%] pl-6">Account</th>
+              <th className="py-4 pr-4 w-[20%]">Notes</th>
+            </tr>
+          </thead>
+          <tbody className="text-sm">
+            {visible.map((tx) => (
+              <tr
+                key={tx.id}
+                onClick={() => onRowClick(tx)}
+                className="hover:bg-surface-container-high transition-all cursor-pointer"
+              >
+                <td className="py-4 pl-4 text-on-surface-variant">
+                  {format(new Date(tx.date), "MMM dd, yyyy")}
+                </td>
+                <td className="py-4">
+                  <span className="px-2 py-1 bg-surface-container-high text-on-surface-variant text-[10px] font-bold uppercase tracking-wider rounded">
+                    {tx.categoryGroup}
+                  </span>
+                </td>
+                <td className="py-4 font-semibold text-on-surface">
+                  {tx.payee}
+                </td>
+                <td className="py-4 text-right pr-6">
+                  <span
+                    className={
+                      tx.isIncome
+                        ? "text-on-tertiary-fixed-variant font-bold"
+                        : "text-on-surface font-medium"
+                    }
+                  >
+                    {tx.isIncome ? "+ " : "- "}
+                    {formatCurrency(Math.abs(tx.amount))}
+                  </span>
+                </td>
+                <td className="py-4 text-on-surface-variant pl-6">
+                  {tx.account}
+                </td>
+                <td className="py-4 pr-4 text-on-surface-variant">
+                  {tx.notes}
+                </td>
               </tr>
-            </thead>
-            <tbody className="text-sm">
-              {transactions.map((tx) => (
-                <tr
-                  key={tx.id}
-                  onClick={() => onRowClick(tx)}
-                  className="group hover:bg-surface-container-high transition-all duration-200 cursor-pointer"
-                >
-                  <td className="px-6 py-6 text-on-surface-variant">
-                    {format(new Date(tx.date), "MMM dd, yyyy")}
-                  </td>
-                  <td className="px-6 py-6">
-                    <span className="px-2 py-1 bg-surface-container-high text-on-surface-variant text-[10px] font-bold uppercase tracking-wider">
-                      {tx.categoryGroup}
-                    </span>
-                  </td>
-                  <td className="px-6 py-6 font-semibold text-on-surface">
-                    {tx.payee}
-                  </td>
-                  <td className="px-6 py-6 text-right">
-                    <span
-                      className={
-                        tx.isIncome
-                          ? "text-[#059669] font-bold"
-                          : "text-on-surface font-medium"
-                      }
-                    >
-                      {tx.isIncome ? "+ " : "- "}
-                      {formatCurrency(Math.abs(tx.amount))}
-                    </span>
-                  </td>
-                  <td className="px-6 py-6 text-on-surface-variant">
-                    {tx.account}
-                  </td>
-                  <td className="px-6 py-6 text-on-surface-variant">
-                    {tx.notes}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
+            ))}
+          </tbody>
+        </table>
+      </section>
       {/* Pagination */}
-      <div className="mt-6 flex items-center justify-between text-sm text-on-surface-variant">
-        <span className="text-xs font-medium">
-          Showing 1-{transactions.length} of {transactions.length} transactions
-        </span>
-        <div className="flex gap-2">
-          <button className="p-2 bg-surface-container-lowest rounded-lg hover:bg-surface-container-high transition-all shadow-ambient disabled:bg-surface-dim disabled:text-on-surface-variant/40 disabled:shadow-none" disabled>
-            <span className="material-symbols-outlined text-[18px]">chevron_left</span>
-          </button>
-          <button className="p-2 bg-surface-container-lowest rounded-lg hover:bg-surface-container-high transition-all shadow-ambient disabled:bg-surface-dim disabled:text-on-surface-variant/40 disabled:shadow-none" disabled>
-            <span className="material-symbols-outlined text-[18px]">chevron_right</span>
-          </button>
+      <div className="mt-6 flex items-center justify-between text-on-surface-variant">
+        <div className="flex items-center gap-4">
+          <span className="text-xs font-medium">
+            Showing {start + 1}-{end} of {total}
+          </span>
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-on-surface-variant">Rows</span>
+            <div className="flex items-center bg-surface-container-lowest rounded-lg shadow-ambient">
+              {PAGE_SIZE_OPTIONS.map((size) => (
+                <button
+                  key={size}
+                  onClick={() => handlePageSizeChange(size)}
+                  className={cn(
+                    "px-3 py-1.5 text-xs font-medium rounded-lg transition-all",
+                    pageSize === size
+                      ? "bg-primary-container text-on-primary"
+                      : "text-on-surface-variant hover:text-on-surface"
+                  )}
+                >
+                  {size}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+        <div className="flex items-center gap-3">
+          <span className="text-xs font-medium">
+            Page {page} of {totalPages}
+          </span>
+          <div className="flex gap-2">
+            <button
+              onClick={() => setPage((p) => p - 1)}
+              disabled={!hasPrev}
+              className="p-2 bg-surface-container-lowest rounded-lg hover:bg-surface-container-high transition-all shadow-ambient disabled:bg-surface-dim disabled:text-on-surface-variant/40 disabled:shadow-none"
+            >
+              <span className="material-symbols-outlined text-[18px]">chevron_left</span>
+            </button>
+            <button
+              onClick={() => setPage((p) => p + 1)}
+              disabled={!hasNext}
+              className="p-2 bg-surface-container-lowest rounded-lg hover:bg-surface-container-high transition-all shadow-ambient disabled:bg-surface-dim disabled:text-on-surface-variant/40 disabled:shadow-none"
+            >
+              <span className="material-symbols-outlined text-[18px]">chevron_right</span>
+            </button>
+          </div>
         </div>
       </div>
     </div>

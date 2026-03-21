@@ -1,3 +1,4 @@
+import { format, startOfMonth, endOfMonth } from "date-fns";
 import { PageHeader } from "@/components/layout/page-header";
 import { PeriodSummaryCard } from "@/components/dashboard/period-summary";
 import { AccountsOverview } from "@/components/dashboard/accounts-overview";
@@ -5,11 +6,15 @@ import { SpendingBreakdown } from "@/components/dashboard/spending-breakdown";
 import { UpcomingPayments } from "@/components/dashboard/upcoming-payments";
 
 export default function DashboardPage() {
+  const now = new Date();
+  const monthStart = format(startOfMonth(now), "MMMM d");
+  const monthEnd = format(endOfMonth(now), "MMMM d, yyyy");
+
   return (
     <div className="max-w-[1600px] mx-auto">
       <PageHeader
         title="Portfolio Analysis"
-        subtitle="October 1 - October 31, 2023"
+        subtitle={`${monthStart} - ${monthEnd}`}
       />
       <div className="grid grid-cols-12 gap-8">
         {/* Left column: Summary & Accounts */}

@@ -30,7 +30,7 @@ export function SpendingBreakdown() {
         {/* Income bar */}
         <div>
           <div className="flex justify-between items-end mb-3">
-            <span className="text-xs font-black uppercase text-tertiary-fixed">
+            <span className="text-xs font-black uppercase text-on-tertiary-fixed-variant">
               Income
             </span>
             <div className="text-right">
