@@ -8,6 +8,7 @@ import { formatCurrency } from "@/lib/currency";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { MonthNavigator } from "@/components/shared/month-navigator";
+import { MonthPicker } from "@/components/shared/month-picker";
 
 function showSuccessToast(title: string, subtitle: string) {
   toast.custom(() => (
@@ -25,18 +26,14 @@ function showSuccessToast(title: string, subtitle: string) {
 
 /* ─── Copy Budget Dialog ─── */
 function CopyBudgetDialog({ open, onOpenChange, currentMonth }: { open: boolean; onOpenChange: (v: boolean) => void; currentMonth: Date }) {
-  const [sourceMonth, setSourceMonth] = useState("");
+  const [sourceMonth, setSourceMonth] = useState<Date | null>(null);
   const [overwriteAll, setOverwriteAll] = useState(false);
-
-  const prevMonths = Array.from({ length: 3 }, (_, i) =>
-    format(subMonths(currentMonth, i + 1), "yyyy-MM")
-  );
 
   function handleCopy() {
     if (!sourceMonth) return;
     onOpenChange(false);
-    showSuccessToast("Budget Copied Successfully", "Added to active drafts");
-    setSourceMonth("");
+    showSuccessToast("Budget Copied Successfully", `Copied from ${format(sourceMonth, "MMMM yyyy")}`);
+    setSourceMonth(null);
     setOverwriteAll(false);
   }
 
@@ -53,31 +50,24 @@ function CopyBudgetDialog({ open, onOpenChange, currentMonth }: { open: boolean;
             </button>
           </div>
 
-          {/* Month Selector */}
-          <div className="relative">
-            <div className="absolute inset-y-0 left-3 flex items-center pointer-events-none">
-              <span className="material-symbols-outlined text-on-surface-variant text-lg">calendar_month</span>
-            </div>
-            <select
-              value={sourceMonth}
-              onChange={(e) => setSourceMonth(e.target.value)}
-              className="w-full pl-10 pr-10 py-3 bg-surface-container-low border-none rounded-lg text-sm font-medium text-on-surface focus:ring-2 focus:ring-primary-container/10 appearance-none cursor-pointer outline-none"
-            >
-              <option value="" disabled>Select time period</option>
-              {prevMonths.map((m) => (
-                <option key={m} value={m}>{format(new Date(m + "-01"), "MMMM yyyy")}</option>
-              ))}
-            </select>
-            <div className="absolute inset-y-0 right-3 flex items-center pointer-events-none">
-              <span className="material-symbols-outlined text-on-surface-variant">expand_more</span>
-            </div>
-          </div>
+          {/* Month Picker */}
+          <MonthPicker
+            value={sourceMonth}
+            onChange={setSourceMonth}
+            placeholder="Select time period"
+          />
 
           {/* Overwrite Toggle */}
           <div className="flex items-center justify-between py-1">
             <div className="flex items-center gap-2">
               <span className="text-sm font-medium text-on-surface-variant">Overwrite all</span>
-              <span className="material-symbols-outlined text-on-surface-variant/60 text-[16px] cursor-help" title="Current values will be replaced by source month data.">info</span>
+              <div className="relative group/tip">
+                <span className="material-symbols-outlined text-on-surface-variant/60 text-[16px] cursor-help">info</span>
+                <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-3 py-2 bg-primary-container text-on-primary text-[11px] rounded-lg leading-relaxed w-48 opacity-0 invisible group-hover/tip:opacity-100 group-hover/tip:visible transition-all duration-200 shadow-ambient pointer-events-none">
+                  Current values will be replaced by source month data.
+                  <div className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-primary-container" />
+                </div>
+              </div>
             </div>
             <button
               onClick={() => setOverwriteAll(!overwriteAll)}
