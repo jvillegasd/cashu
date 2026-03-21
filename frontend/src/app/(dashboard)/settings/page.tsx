@@ -30,7 +30,7 @@ export default function SettingsPage() {
               Details
             </h3>
           </div>
-          <div className="bg-surface-container-lowest rounded shadow-ambient p-8 space-y-8 border border-outline-variant/10">
+          <div className="bg-surface-container-lowest rounded-xl shadow-ambient p-8 space-y-8">
             {/* Budget Name */}
             <div className="space-y-3">
               <label className="block text-[10px] font-bold text-on-surface-variant uppercase tracking-widest">
