@@ -1,16 +1,26 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
 import { accountGroups } from "@/lib/mock-data";
 import { formatCurrency } from "@/lib/currency";
 
 export function AccountsOverview() {
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+
+  const toggle = (label: string) => {
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      if (next.has(label)) next.delete(label);
+      else next.add(label);
+      return next;
+    });
+  };
+
   const netWorth = accountGroups.reduce(
     (sum, group) => sum + group.accounts.reduce((s, a) => s + a.balance, 0),
     0
   );
-
-  const groupTotals = accountGroups.map((group) => ({
-    label: group.label,
-    total: group.accounts.reduce((s, a) => s + a.balance, 0),
-  }));
 
   return (
     <section className="bg-surface-container-lowest shadow-ambient rounded overflow-hidden">
@@ -19,35 +29,72 @@ export function AccountsOverview() {
           <h2 className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">
             Accounts
           </h2>
-          <button className="text-[10px] font-bold uppercase text-primary">
+          <Link href="/accounts" className="text-[10px] font-bold uppercase text-primary">
             Manage
-          </button>
+          </Link>
         </div>
         <div className="space-y-1">
-          {groupTotals.map((group, i) => (
-            <div
-              key={group.label}
-              className={`flex justify-between items-center py-2.5 ${
-                i < groupTotals.length - 1
-                  ? "border-b border-outline-variant/15"
-                  : ""
-              }`}
-            >
-              <div className="flex items-center gap-2">
-                <span className="material-symbols-outlined text-on-surface-variant text-sm">
-                  arrow_right
-                </span>
-                <span className="text-sm font-medium">{group.label}</span>
+          {accountGroups.map((group, i) => {
+            const groupTotal = group.accounts.reduce((s, a) => s + a.balance, 0);
+            const isExpanded = expanded.has(group.label);
+
+            return (
+              <div key={group.label}>
+                {/* Group row */}
+                <div
+                  onClick={() => toggle(group.label)}
+                  className={`flex justify-between items-center py-2.5 cursor-pointer ${
+                    i < accountGroups.length - 1 && !isExpanded
+                      ? "border-b border-outline-variant/15"
+                      : ""
+                  }`}
+                >
+                  <div className="flex items-center gap-2">
+                    <span className="material-symbols-outlined text-on-surface-variant text-sm transition-transform duration-200"
+                      style={{ transform: isExpanded ? "rotate(90deg)" : "rotate(0deg)" }}
+                    >
+                      arrow_right
+                    </span>
+                    <span className="text-sm font-medium">{group.label}</span>
+                  </div>
+                  <span
+                    className={`text-sm font-bold ${
+                      groupTotal < 0 ? "text-error" : ""
+                    }`}
+                  >
+                    {formatCurrency(groupTotal)}
+                  </span>
+                </div>
+
+                {/* Expanded accounts */}
+                {isExpanded && (
+                  <div className={`pl-7 pb-2 space-y-1 ${
+                    i < accountGroups.length - 1
+                      ? "border-b border-outline-variant/15"
+                      : ""
+                  }`}>
+                    {group.accounts.map((account) => (
+                      <div
+                        key={account.id}
+                        className="flex justify-between items-center py-1.5"
+                      >
+                        <span className="text-xs text-on-surface-variant">
+                          {account.name}
+                        </span>
+                        <span
+                          className={`text-xs font-semibold ${
+                            account.balance < 0 ? "text-error" : ""
+                          }`}
+                        >
+                          {formatCurrency(account.balance)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
-              <span
-                className={`text-sm font-bold ${
-                  group.total < 0 ? "text-error" : ""
-                }`}
-              >
-                {formatCurrency(group.total)}
-              </span>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
       {/* Net Worth footer */}

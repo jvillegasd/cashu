@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { upcomingPayments } from "@/lib/mock-data";
 import { formatCurrency } from "@/lib/currency";
 import { format } from "date-fns";
@@ -59,9 +60,12 @@ export function UpcomingPayments() {
           );
         })}
       </div>
-      <button className="w-full mt-10 py-3 text-[10px] font-black uppercase tracking-widest border border-primary text-primary hover:bg-primary hover:text-on-primary transition-all rounded">
+      <Link
+        href="/transactions"
+        className="block w-full mt-10 py-3 text-[10px] font-black uppercase tracking-widest border border-primary text-primary hover:bg-primary hover:text-on-primary transition-all rounded text-center"
+      >
         Full Schedule
-      </button>
+      </Link>
     </section>
   );
 }

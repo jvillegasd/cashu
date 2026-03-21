@@ -26,8 +26,10 @@ export const upcomingPayments: UpcomingPayment[] = [
 ];
 
 export const incomeBreakdown: SpendingBreakdown[] = [
-  { category: "Salary", actual: 8450, budgeted: 9500, percentTotal: 79 },
-  { category: "Passive Income", actual: 0, budgeted: 2500, percentTotal: 21 },
+  { category: "Salary", actual: 8450, budgeted: 9500, percentTotal: 58 },
+  { category: "Freelance", actual: 2250, budgeted: 3000, percentTotal: 21 },
+  { category: "Passive Income", actual: 850, budgeted: 2500, percentTotal: 14 },
+  { category: "Dividends", actual: 450, budgeted: 500, percentTotal: 7 },
 ];
 
 export const expenseBreakdown: SpendingBreakdown[] = [
