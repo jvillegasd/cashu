@@ -185,6 +185,10 @@ export const recurrentTransactions: RecurrentTransaction[] = [
   { id: 15, merchant: "Figma", cadence: "monthly", nextBillingDate: "2023-11-14", amount: 15, currency: "USD", status: "active", category: "Design Tools", categoryGroup: "Retainers & Payouts", account: "Credit Card" },
   { id: 16, merchant: "Vercel", cadence: "monthly", nextBillingDate: "2023-11-01", amount: 20, currency: "USD", status: "active", category: "Hosting", categoryGroup: "Retainers & Payouts", account: "Credit Card" },
   { id: 17, merchant: "Linear", cadence: "monthly", nextBillingDate: "2023-11-07", amount: 8, currency: "USD", status: "pending", category: "Project Management", categoryGroup: "Retainers & Payouts", account: "Credit Card" },
+  // Income
+  { id: 18, merchant: "Employer Inc.", cadence: "monthly", nextBillingDate: "2023-11-01", amount: -6200, currency: "USD", status: "active", category: "Salary", categoryGroup: "Income", account: "Checking" },
+  { id: 19, merchant: "Client ABC", cadence: "monthly", nextBillingDate: "2023-11-15", amount: -2250, currency: "USD", status: "active", category: "Freelance", categoryGroup: "Income", account: "Savings" },
+  { id: 20, merchant: "Rental Property", cadence: "monthly", nextBillingDate: "2023-11-01", amount: -850, currency: "USD", status: "active", category: "Rental Income", categoryGroup: "Income", account: "Savings" },
 ];
 
 export const categoryGroups: CategoryGroup[] = [

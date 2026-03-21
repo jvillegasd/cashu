@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, Fragment } from "react";
+import { PageHeader } from "@/components/layout/page-header";
 import { recurrentTransactions } from "@/lib/mock-data";
 import { formatCurrency } from "@/lib/currency";
 import { cn } from "@/lib/utils";
@@ -9,6 +10,70 @@ import { RecurrentFilterSheet } from "@/components/recurrent/recurrent-filter-sh
 import type { RecurrentTransaction } from "@/types";
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
+
+function BurnIndicator({ monthlyBurn }: { monthlyBurn: number }) {
+  const [open, setOpen] = useState(false);
+
+  const totalIncome = recurrentTransactions
+    .filter((t) => t.amount < 0)
+    .reduce((s, t) => s + Math.abs(t.amount), 0);
+  const net = totalIncome - monthlyBurn;
+
+  return (
+    <div className="relative">
+      <button
+        onClick={() => setOpen(!open)}
+        className={cn(
+          "w-10 h-10 rounded-xl bg-error-container flex items-center justify-center hover:scale-105 active:scale-95 transition-all duration-200",
+          open && "scale-110 ring-2 ring-error/20"
+        )}
+      >
+        <span className="material-symbols-outlined text-on-error-container text-xl">local_fire_department</span>
+      </button>
+
+      {open && (
+        <>
+          <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
+          <div className="absolute top-full right-0 mt-2 z-50 w-72 bg-surface-container-lowest rounded-xl shadow-[0px_12px_32px_rgba(11,28,48,0.15)] border border-outline-variant/10 overflow-hidden font-normal tracking-normal animate-in fade-in slide-in-from-top-2 duration-200">
+            <div className="p-5 space-y-4">
+              <div className="flex items-center gap-2">
+                <div className="w-7 h-7 rounded-lg bg-error-container flex items-center justify-center">
+                  <span className="material-symbols-outlined text-on-error-container text-sm">local_fire_department</span>
+                </div>
+                <span className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Monthly Burn</span>
+              </div>
+
+              <div className="space-y-3">
+                <div className="flex justify-between items-baseline">
+                  <span className="text-xs text-on-surface-variant">Expenses</span>
+                  <span className="text-lg font-black text-error">-{formatCurrency(monthlyBurn)}</span>
+                </div>
+                <div className="flex justify-between items-baseline">
+                  <span className="text-xs text-on-surface-variant">Income</span>
+                  <span className="text-lg font-black text-on-tertiary-fixed-variant">+{formatCurrency(totalIncome)}</span>
+                </div>
+                <div className="border-t border-outline-variant/15 pt-3 flex justify-between items-baseline">
+                  <span className="text-xs font-bold text-on-surface">Net</span>
+                  <span className={cn("text-lg font-black", net >= 0 ? "text-on-tertiary-fixed-variant" : "text-error")}>
+                    {net >= 0 ? "+" : ""}{formatCurrency(net)}
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <div className="bg-error/10 text-error px-2 py-0.5 text-[10px] font-bold flex items-center gap-1 rounded">
+                  <span className="material-symbols-outlined text-[12px]">trending_up</span>
+                  3.2%
+                </div>
+                <span className="text-[10px] text-on-surface-variant">vs last month</span>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
 
 export default function RecurrentPage() {
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(
@@ -50,7 +115,7 @@ export default function RecurrentPage() {
     {} as Record<string, typeof recurrentTransactions>
   );
 
-  const monthlyBurn = recurrentTransactions.reduce((s, t) => s + t.amount, 0);
+  const monthlyBurn = recurrentTransactions.filter((t) => t.amount > 0).reduce((s, t) => s + t.amount, 0);
 
   function handlePageSizeChange(newSize: number) {
     setPageSize(newSize);
@@ -59,41 +124,15 @@ export default function RecurrentPage() {
 
   return (
     <div className="max-w-7xl mx-auto">
-      {/* Header & Summary */}
-      <div className="flex flex-col md:flex-row justify-between items-end mb-12 gap-8">
-        <div>
-          <span className="text-on-surface-variant font-medium tracking-widest uppercase text-xs">
-            Automated Finances
+      <PageHeader
+        title={
+          <span className="flex items-center gap-3">
+            Recurrent
+            <BurnIndicator monthlyBurn={monthlyBurn} />
           </span>
-          <h1 className="text-5xl font-bold tracking-tight mt-2 mb-4">Recurrent</h1>
-          <p className="text-on-surface-variant max-w-md">
-            Manage your subscriptions and recurring commitments in one view.
-          </p>
-        </div>
-        <div className="w-full md:w-auto">
-          <div className="bg-surface-container-lowest p-6 rounded-xl shadow-ambient min-w-[200px] relative overflow-hidden">
-            <div className="absolute -top-4 -right-4 w-20 h-20 bg-error/5 rounded-full blur-2xl" />
-            <div className="relative">
-              <div className="flex items-center gap-2 mb-3">
-                <div className="w-8 h-8 rounded-lg bg-error-container flex items-center justify-center">
-                  <span className="material-symbols-outlined text-on-error-container text-base">local_fire_department</span>
-                </div>
-                <span className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Monthly Burn</span>
-              </div>
-              <span className="text-3xl font-black tracking-tight text-error">
-                -{formatCurrency(monthlyBurn)}
-              </span>
-              <div className="mt-3 flex items-center gap-1.5">
-                <div className="bg-error/10 text-error px-2 py-0.5 text-[10px] font-bold flex items-center gap-1 rounded">
-                  <span className="material-symbols-outlined text-[12px]">trending_up</span>
-                  3.2%
-                </div>
-                <span className="text-[10px] text-on-surface-variant">vs last month</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
+        }
+        subtitle="Manage your subscriptions and recurring commitments."
+      />
 
       {/* Actions */}
       <div className="flex flex-wrap items-center gap-4 mb-6 justify-end">
@@ -154,8 +193,8 @@ export default function RecurrentPage() {
                         </span>
                       </div>
                     </td>
-                    <td className="px-6 py-3 font-bold text-sm text-on-surface-variant text-right" colSpan={2}>
-                      -{formatCurrency(groupTotal)} Total
+                    <td className={cn("px-6 py-3 font-bold text-sm text-right", groupTotal < 0 ? "text-on-tertiary-fixed-variant" : "text-on-surface-variant")} colSpan={2}>
+                      {groupTotal < 0 ? "+" : "-"}{formatCurrency(Math.abs(groupTotal))} Total
                     </td>
                   </tr>
                   {/* Group Items */}
@@ -179,13 +218,8 @@ export default function RecurrentPage() {
                       <td className="px-6 py-5 text-on-surface-variant">
                         {tx.nextBillingDate}
                       </td>
-                      <td className="px-6 py-5 font-semibold">
-                        <div className="flex items-center gap-1 text-on-surface">
-                          - {formatCurrency(tx.amount)}
-                          <span className="material-symbols-outlined text-sm text-outline">
-                            arrow_forward
-                          </span>
-                        </div>
+                      <td className={cn("px-6 py-5 font-semibold", tx.amount < 0 ? "text-on-tertiary-fixed-variant" : "text-on-surface")}>
+                        {tx.amount < 0 ? "+ " : "- "}{formatCurrency(Math.abs(tx.amount))}
                       </td>
                       <td className="px-6 py-5">
                         <span

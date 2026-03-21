@@ -1,17 +1,161 @@
 "use client";
 
-import { Fragment } from "react";
+import { Fragment, useState, useCallback } from "react";
+import { addMonths, subMonths, startOfMonth, format } from "date-fns";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { budgetInflow, budgetOutflow } from "@/lib/mock-data";
 import { formatCurrency } from "@/lib/currency";
+import { cn } from "@/lib/utils";
+import { toast } from "sonner";
+import { MonthNavigator } from "@/components/shared/month-navigator";
 
+function showSuccessToast(title: string, subtitle: string) {
+  toast.custom(() => (
+    <div className="flex items-center gap-4 bg-surface-container-lowest shadow-ambient p-4 pr-6 rounded-xl border-l-4 border-[#4edea3]">
+      <div className="w-10 h-10 bg-tertiary-fixed rounded-lg flex items-center justify-center shrink-0">
+        <span className="material-symbols-outlined text-on-tertiary-fixed font-bold">check</span>
+      </div>
+      <div className="flex flex-col">
+        <p className="text-on-surface font-bold text-sm tracking-tight">{title}</p>
+        <p className="text-on-surface-variant text-xs font-medium">{subtitle}</p>
+      </div>
+    </div>
+  ), { position: "bottom-left", duration: 4000 });
+}
+
+/* ─── Copy Budget Dialog ─── */
+function CopyBudgetDialog({ open, onOpenChange, currentMonth }: { open: boolean; onOpenChange: (v: boolean) => void; currentMonth: Date }) {
+  const [sourceMonth, setSourceMonth] = useState("");
+  const [overwriteAll, setOverwriteAll] = useState(false);
+
+  const prevMonths = Array.from({ length: 3 }, (_, i) =>
+    format(subMonths(currentMonth, i + 1), "yyyy-MM")
+  );
+
+  function handleCopy() {
+    if (!sourceMonth) return;
+    onOpenChange(false);
+    showSuccessToast("Budget Copied Successfully", "Added to active drafts");
+    setSourceMonth("");
+    setOverwriteAll(false);
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="bg-surface-container-lowest rounded-xl max-w-md p-0 border-none shadow-ambient">
+        <div className="p-8 space-y-6">
+          <div className="flex justify-between items-start">
+            <label className="block text-sm font-semibold text-on-surface tracking-tight">
+              Copy budgeted values from
+            </label>
+            <button onClick={() => onOpenChange(false)} className="p-1 hover:bg-surface-container-low rounded-md transition-colors text-on-surface-variant">
+              <span className="material-symbols-outlined text-[18px]">close</span>
+            </button>
+          </div>
+
+          {/* Month Selector */}
+          <div className="relative">
+            <div className="absolute inset-y-0 left-3 flex items-center pointer-events-none">
+              <span className="material-symbols-outlined text-on-surface-variant text-lg">calendar_month</span>
+            </div>
+            <select
+              value={sourceMonth}
+              onChange={(e) => setSourceMonth(e.target.value)}
+              className="w-full pl-10 pr-10 py-3 bg-surface-container-low border-none rounded-lg text-sm font-medium text-on-surface focus:ring-2 focus:ring-primary-container/10 appearance-none cursor-pointer outline-none"
+            >
+              <option value="" disabled>Select time period</option>
+              {prevMonths.map((m) => (
+                <option key={m} value={m}>{format(new Date(m + "-01"), "MMMM yyyy")}</option>
+              ))}
+            </select>
+            <div className="absolute inset-y-0 right-3 flex items-center pointer-events-none">
+              <span className="material-symbols-outlined text-on-surface-variant">expand_more</span>
+            </div>
+          </div>
+
+          {/* Overwrite Toggle */}
+          <div className="flex items-center justify-between py-1">
+            <div className="flex items-center gap-2">
+              <span className="text-sm font-medium text-on-surface-variant">Overwrite all</span>
+              <span className="material-symbols-outlined text-on-surface-variant/60 text-[16px] cursor-help" title="Current values will be replaced by source month data.">info</span>
+            </div>
+            <button
+              onClick={() => setOverwriteAll(!overwriteAll)}
+              className={cn("w-12 h-6 rounded-full relative transition-colors duration-200", overwriteAll ? "bg-tertiary-fixed" : "bg-surface-dim")}
+            >
+              <div className={cn("absolute top-1 left-1 w-4 h-4 rounded-full transition-transform duration-200 ease-in-out", overwriteAll ? "translate-x-6 bg-on-tertiary-fixed" : "translate-x-0 bg-on-surface-variant")} />
+            </button>
+          </div>
+
+          <button
+            onClick={handleCopy}
+            disabled={!sourceMonth}
+            className={cn(
+              "w-full py-3 text-sm font-bold rounded-lg transition-all active:scale-[0.98]",
+              sourceMonth
+                ? "bg-primary-container text-on-primary hover:opacity-90 shadow-sm"
+                : "bg-surface-dim text-on-surface-variant/40 cursor-not-allowed"
+            )}
+          >
+            Copy Values
+          </button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/* ─── Clear Period Dialog ─── */
+function ClearPeriodDialog({ open, onOpenChange, currentMonth }: { open: boolean; onOpenChange: (v: boolean) => void; currentMonth: Date }) {
+  const monthLabel = format(currentMonth, "MMMM yyyy");
+
+  function handleClear() {
+    onOpenChange(false);
+    showSuccessToast("Period Cleared", `All values for ${monthLabel} have been reset`);
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="bg-surface-container-lowest rounded-xl max-w-md p-0 border-none shadow-ambient">
+        <div className="p-8 flex flex-col items-center text-center">
+          <div className="w-16 h-16 bg-error-container flex items-center justify-center mb-6 rounded-lg">
+            <span className="material-symbols-outlined text-error text-4xl">warning</span>
+          </div>
+          <h2 className="text-2xl font-bold text-on-surface mb-3">Clear This Period?</h2>
+          <p className="text-on-surface-variant leading-relaxed mb-8 px-2">
+            You are about to clear all budgeted values for <span className="font-semibold text-on-surface">{monthLabel}</span>. This will reset every category to $0.00. This action cannot be undone.
+          </p>
+          <div className="w-full grid grid-cols-2 gap-3">
+            <button
+              onClick={() => onOpenChange(false)}
+              className="w-full py-3 px-6 rounded-lg text-sm font-semibold text-on-surface-variant bg-surface-container-low hover:bg-surface-container-high transition-colors"
+            >
+              Cancel
+            </button>
+            <button
+              onClick={handleClear}
+              className="w-full py-3 px-6 rounded-lg text-sm font-semibold text-on-primary bg-error hover:opacity-90 transition-opacity"
+            >
+              Clear Period
+            </button>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/* ─── Budget Table Section ─── */
 function BudgetSection({
   title,
   groups,
   columnLabels,
+  editable,
 }: {
   title: string;
   groups: typeof budgetInflow;
   columnLabels: { budgeted: string; activity: string; available: string };
+  editable?: boolean;
 }) {
   return (
     <section className="bg-surface-container-lowest rounded-xl shadow-ambient overflow-hidden">
@@ -35,7 +179,6 @@ function BudgetSection({
 
             return (
               <Fragment key={group.label}>
-                {/* Group header */}
                 <tr className="bg-surface-container-low/50 cursor-pointer hover:bg-surface-container-low transition-colors">
                   <td className="py-3 pl-4" colSpan={1}>
                     <div className="flex items-center gap-3">
@@ -58,17 +201,21 @@ function BudgetSection({
                     {formatCurrency(groupAvailable)}
                   </td>
                 </tr>
-                {/* Rows */}
                 {group.rows.map((row) => (
-                  <tr
-                    key={row.id}
-                    className="hover:bg-surface-container-high transition-all cursor-default"
-                  >
+                  <tr key={row.id} className="hover:bg-surface-container-high transition-all cursor-default">
                     <td className="py-4 pl-12">
                       <span className="font-semibold truncate">{row.category}</span>
                     </td>
-                    <td className="py-4 text-right text-on-surface-variant">
-                      {formatCurrency(row.budgeted)}
+                    <td className="py-4 text-right">
+                      {editable ? (
+                        <input
+                          type="text"
+                          defaultValue={formatCurrency(row.budgeted)}
+                          className="bg-transparent border border-transparent rounded py-0.5 px-2 w-24 text-right font-medium text-on-surface hover:border-outline-variant hover:bg-surface-container-high/20 focus:border-on-surface-variant focus:bg-surface-container-lowest focus:shadow-[0_0_0_2px_rgba(86,94,116,0.1)] outline-none transition-all"
+                        />
+                      ) : (
+                        <span className="text-on-surface-variant">{formatCurrency(row.budgeted)}</span>
+                      )}
                     </td>
                     <td className="py-4 text-right">
                       {formatCurrency(row.activity)}
@@ -88,18 +235,29 @@ function BudgetSection({
   );
 }
 
+/* ─── Main Page ─── */
 export default function BudgetsPage() {
+  const [month, setMonth] = useState(() => startOfMonth(new Date()));
+  const [copyOpen, setCopyOpen] = useState(false);
+  const [clearOpen, setClearOpen] = useState(false);
+
+  const prevMonth = useCallback(() => setMonth((m) => subMonths(m, 1)), []);
+  const nextMonth = useCallback(() => setMonth((m) => addMonths(m, 1)), []);
+
   const totalInflow = budgetInflow.reduce(
     (s, g) => s + g.rows.reduce((r, row) => r + row.activity, 0), 0
   );
   const totalOutflow = budgetOutflow.reduce(
     (s, g) => s + g.rows.reduce((r, row) => r + row.activity, 0), 0
   );
+  const totalBudgetedInflow = budgetInflow.reduce(
+    (s, g) => s + g.rows.reduce((r, row) => r + row.budgeted, 0), 0
+  );
   const totalBudgetedOutflow = budgetOutflow.reduce(
     (s, g) => s + g.rows.reduce((r, row) => r + row.budgeted, 0), 0
   );
   const remaining = totalInflow - totalOutflow;
-  const utilization = totalInflow > 0 ? Math.round((totalBudgetedOutflow / totalInflow) * 100) : 0;
+  const utilization = totalBudgetedInflow > 0 ? Math.round((totalBudgetedOutflow / totalBudgetedInflow) * 100) : 0;
 
   return (
     <div className="max-w-[1440px] mx-auto">
@@ -125,40 +283,25 @@ export default function BudgetsPage() {
             title="Outflow"
             groups={budgetOutflow}
             columnLabels={{ budgeted: "Budgeted", activity: "Activity", available: "Available" }}
+            editable
           />
         </div>
 
         {/* Sidebar */}
         <aside className="col-span-12 lg:col-span-4 flex flex-col gap-6">
           {/* Period Selector */}
-          <div className="flex items-center justify-between bg-surface-container-low rounded-xl p-1.5 shadow-sm">
-            <button className="w-10 h-10 flex items-center justify-center hover:bg-surface-container-high rounded-lg transition-colors text-on-surface-variant">
-              <span className="material-symbols-outlined text-[20px]">chevron_left</span>
-            </button>
-            <div className="flex items-center gap-2 cursor-pointer hover:bg-surface-container-high rounded-lg py-2 px-5 transition-colors">
-              <span className="material-symbols-outlined text-base text-primary-container">calendar_today</span>
-              <span className="text-base font-bold text-on-surface">October 2023</span>
-            </div>
-            <button className="w-10 h-10 flex items-center justify-center hover:bg-surface-container-high rounded-lg transition-colors text-on-surface-variant">
-              <span className="material-symbols-outlined text-[20px]">chevron_right</span>
-            </button>
-          </div>
+          <MonthNavigator month={month} onPrev={prevMonth} onNext={nextMonth} onSelect={setMonth} />
 
           {/* Budget Overview Card */}
           <div className="bg-primary-container p-8 rounded-xl text-on-primary shadow-ambient relative overflow-hidden">
             <div className="relative z-10 flex flex-col gap-6">
-              <div className="flex justify-between items-start">
-                <div>
-                  <p className="text-on-primary/50 text-xs font-bold uppercase tracking-widest mb-1">
-                    Remaining to Assign
-                  </p>
-                  <h3 className="text-4xl font-bold tracking-tighter">
-                    {formatCurrency(remaining)}
-                  </h3>
-                </div>
-                <span className="material-symbols-outlined text-on-primary/30">
-                  account_balance_wallet
-                </span>
+              <div>
+                <p className="text-on-primary/50 text-xs font-bold uppercase tracking-widest mb-1">
+                  Remaining to Assign
+                </p>
+                <h3 className="text-4xl font-bold tracking-tighter">
+                  {formatCurrency(remaining)}
+                </h3>
               </div>
               <div className="grid grid-cols-2 gap-4 pt-2">
                 <div className="flex flex-col">
@@ -166,12 +309,14 @@ export default function BudgetsPage() {
                     Total Inflow
                   </span>
                   <span className="text-lg font-bold">{formatCurrency(totalInflow)}</span>
+                  <span className="text-[10px] text-on-primary/50">Budgeted: {formatCurrency(totalBudgetedInflow)}</span>
                 </div>
                 <div className="flex flex-col border-l border-on-primary/10 pl-4">
                   <span className="text-[10px] uppercase tracking-wider text-on-primary/60">
                     Total Outflow
                   </span>
                   <span className="text-lg font-bold">{formatCurrency(totalOutflow)}</span>
+                  <span className="text-[10px] text-on-primary/50">Budgeted: {formatCurrency(totalBudgetedOutflow)}</span>
                 </div>
               </div>
               <div className="flex flex-col gap-3">
@@ -184,21 +329,32 @@ export default function BudgetsPage() {
                 </div>
               </div>
             </div>
+            <div className="absolute -bottom-10 -right-10 w-40 h-40 bg-on-primary/5 rounded-full blur-3xl" />
           </div>
 
           {/* Action Buttons */}
           <div className="flex flex-col gap-3">
-            <button className="flex items-center justify-center gap-2 px-4 py-3 rounded-lg bg-surface-container-lowest text-on-surface-variant font-semibold text-sm hover:bg-surface-container-low transition-colors shadow-ambient">
+            <button
+              onClick={() => setCopyOpen(true)}
+              className="flex items-center justify-center gap-2 px-4 py-3 rounded-lg bg-surface-container-lowest text-on-surface font-semibold text-sm hover:bg-surface-container-low transition-colors shadow-ambient"
+            >
               <span className="material-symbols-outlined text-lg">content_copy</span>
               Copy budget
             </button>
-            <button className="flex items-center justify-center gap-2 px-4 py-3 rounded-lg bg-surface-container-lowest text-error font-semibold text-sm hover:bg-error-container/20 transition-colors shadow-ambient">
+            <button
+              onClick={() => setClearOpen(true)}
+              className="flex items-center justify-center gap-2 px-4 py-3 rounded-lg bg-surface-container-lowest text-error font-semibold text-sm hover:bg-error-container/20 transition-colors shadow-ambient"
+            >
               <span className="material-symbols-outlined text-lg">layers_clear</span>
               Clear this period
             </button>
           </div>
         </aside>
       </div>
+
+      {/* Modals */}
+      <CopyBudgetDialog open={copyOpen} onOpenChange={setCopyOpen} currentMonth={month} />
+      <ClearPeriodDialog open={clearOpen} onOpenChange={setClearOpen} currentMonth={month} />
     </div>
   );
 }
