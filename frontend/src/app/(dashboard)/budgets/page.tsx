@@ -135,6 +135,147 @@ function ClearPeriodDialog({ open, onOpenChange, currentMonth }: { open: boolean
   );
 }
 
+/* ─── Budget Group Row ─── */
+function BudgetGroupRow({
+  group,
+  editable,
+}: {
+  group: typeof budgetInflow[0];
+  editable?: boolean;
+}) {
+  const initialChildBudgets = Object.fromEntries(group.rows.map((r) => [r.id, r.budgeted]));
+  const [childBudgets, setChildBudgets] = useState<Record<number, number>>(initialChildBudgets);
+  const childSum = Object.values(childBudgets).reduce((s, v) => s + v, 0);
+
+  const [groupBudgetStr, setGroupBudgetStr] = useState(String(childSum));
+  const [error, setError] = useState<string | null>(null);
+
+  const groupBudgeted = parseFloat(groupBudgetStr) || 0;
+  const groupActivity = group.rows.reduce((s, r) => s + r.activity, 0);
+  const groupAvailable = groupBudgeted - groupActivity;
+
+  function handleGroupBudgetChange(val: string) {
+    const clean = val.replace(/[^0-9.]/g, "");
+    setGroupBudgetStr(clean);
+    const parsed = parseFloat(clean);
+    if (!clean || isNaN(parsed)) {
+      setError(null);
+    } else if (parsed < childSum) {
+      setError(`Must be ≥ ${formatCurrency(childSum)} (sum of categories)`);
+    } else {
+      setError(null);
+    }
+  }
+
+  function handleGroupBudgetBlur() {
+    const parsed = parseFloat(groupBudgetStr);
+    if (isNaN(parsed) || parsed < childSum) {
+      setGroupBudgetStr(String(childSum));
+      setError(null);
+    }
+  }
+
+  function handleChildBudgetBlur(rowId: number, val: string) {
+    const clean = val.replace(/[^0-9.]/g, "");
+    const parsed = parseFloat(clean) || 0;
+    const newChildBudgets = { ...childBudgets, [rowId]: parsed };
+    setChildBudgets(newChildBudgets);
+
+    const newChildSum = Object.values(newChildBudgets).reduce((s, v) => s + v, 0);
+    const currentGroup = parseFloat(groupBudgetStr) || 0;
+
+    // Auto-bump group budget if child sum exceeds it
+    if (newChildSum > currentGroup) {
+      setGroupBudgetStr(String(newChildSum));
+      setError(null);
+    }
+  }
+
+  const inputClass = "bg-transparent border border-transparent rounded py-0.5 px-2 w-24 text-right font-medium text-on-surface hover:border-outline-variant hover:bg-surface-container-high/20 focus:border-on-surface-variant focus:bg-surface-container-lowest focus:shadow-[0_0_0_2px_rgba(86,94,116,0.1)] outline-none transition-all";
+
+  return (
+    <Fragment>
+      <tr className="bg-surface-container-low/50 cursor-pointer hover:bg-surface-container-low transition-colors">
+        <td className="py-3 pl-4" colSpan={1}>
+          <div className="flex items-center gap-3">
+            <span className="material-symbols-outlined text-on-surface-variant">expand_more</span>
+            <span className="font-bold text-on-surface uppercase tracking-wider text-xs">
+              {group.label}
+            </span>
+            <span className="text-[10px] text-on-surface-variant/60 ml-1">
+              {group.rows.length} categories
+            </span>
+          </div>
+        </td>
+        <td className="py-3 text-right font-bold text-on-surface">
+          {editable ? (
+            <div className="flex items-center justify-end gap-2">
+              <div className="relative group/tip">
+                <span className="material-symbols-outlined text-[16px] text-on-surface-variant/40 cursor-help">info</span>
+                <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-3 py-2 bg-primary-container text-on-primary text-[11px] rounded-lg leading-relaxed w-48 opacity-0 invisible group-hover/tip:opacity-100 group-hover/tip:visible transition-all duration-200 shadow-ambient pointer-events-none z-10">
+                  Group budget must be ≥ sum of categories ({formatCurrency(childSum)})
+                  <div className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-primary-container" />
+                </div>
+              </div>
+              <input
+                type="text"
+                value={groupBudgetStr}
+                onChange={(e) => handleGroupBudgetChange(e.target.value)}
+                onBlur={handleGroupBudgetBlur}
+                className={cn(inputClass, "font-bold", error && "!border-error text-error")}
+              />
+            </div>
+          ) : (
+            formatCurrency(groupBudgeted)
+          )}
+        </td>
+        <td className="py-3 text-right font-bold text-on-surface">
+          {formatCurrency(groupActivity)}
+        </td>
+        <td className={cn("py-3 pr-4 text-right font-bold", groupAvailable > 0 ? "text-on-tertiary-fixed-variant" : error ? "text-error" : "text-on-surface-variant")}>
+          {formatCurrency(groupAvailable)}
+        </td>
+      </tr>
+      {error && (
+        <tr>
+          <td colSpan={4} className="px-4 pb-1">
+            <div className="flex items-center gap-1.5 justify-end">
+              <span className="material-symbols-outlined text-error text-[14px]">warning</span>
+              <span className="text-[11px] font-medium text-error">{error}</span>
+            </div>
+          </td>
+        </tr>
+      )}
+      {group.rows.map((row) => (
+        <tr key={row.id} className="hover:bg-surface-container-high transition-all cursor-default">
+          <td className="py-4 pl-12">
+            <span className="font-semibold truncate">{row.category}</span>
+          </td>
+          <td className="py-4 text-right">
+            {editable ? (
+              <input
+                type="text"
+                defaultValue={formatCurrency(row.budgeted)}
+                onBlur={(e) => handleChildBudgetBlur(row.id, e.target.value)}
+                className={inputClass}
+              />
+            ) : (
+              <span className="text-on-surface-variant">{formatCurrency(row.budgeted)}</span>
+            )}
+          </td>
+          <td className="py-4 text-right">
+            {formatCurrency(row.activity)}
+          </td>
+          <td className={`py-4 pr-4 text-right font-bold ${row.available > 0 ? "text-on-tertiary-fixed-variant" : "text-on-surface-variant"}`}>
+            {row.available > 0 ? "+" : ""}
+            {formatCurrency(row.available)}
+          </td>
+        </tr>
+      ))}
+    </Fragment>
+  );
+}
+
 /* ─── Budget Table Section ─── */
 function BudgetSection({
   title,
@@ -162,63 +303,9 @@ function BudgetSection({
           </tr>
         </thead>
         <tbody className="text-sm">
-          {groups.map((group) => {
-            const groupBudgeted = group.rows.reduce((s, r) => s + r.budgeted, 0);
-            const groupActivity = group.rows.reduce((s, r) => s + r.activity, 0);
-            const groupAvailable = group.rows.reduce((s, r) => s + r.available, 0);
-
-            return (
-              <Fragment key={group.label}>
-                <tr className="bg-surface-container-low/50 cursor-pointer hover:bg-surface-container-low transition-colors">
-                  <td className="py-3 pl-4" colSpan={1}>
-                    <div className="flex items-center gap-3">
-                      <span className="material-symbols-outlined text-on-surface-variant">expand_more</span>
-                      <span className="font-bold text-on-surface uppercase tracking-wider text-xs">
-                        {group.label}
-                      </span>
-                      <span className="text-[10px] text-on-surface-variant/60 ml-1">
-                        {group.rows.length} categories
-                      </span>
-                    </div>
-                  </td>
-                  <td className="py-3 text-right font-bold text-on-surface">
-                    {formatCurrency(groupBudgeted)}
-                  </td>
-                  <td className="py-3 text-right font-bold text-on-surface">
-                    {formatCurrency(groupActivity)}
-                  </td>
-                  <td className="py-3 pr-4 text-right font-bold text-on-tertiary-fixed-variant">
-                    {formatCurrency(groupAvailable)}
-                  </td>
-                </tr>
-                {group.rows.map((row) => (
-                  <tr key={row.id} className="hover:bg-surface-container-high transition-all cursor-default">
-                    <td className="py-4 pl-12">
-                      <span className="font-semibold truncate">{row.category}</span>
-                    </td>
-                    <td className="py-4 text-right">
-                      {editable ? (
-                        <input
-                          type="text"
-                          defaultValue={formatCurrency(row.budgeted)}
-                          className="bg-transparent border border-transparent rounded py-0.5 px-2 w-24 text-right font-medium text-on-surface hover:border-outline-variant hover:bg-surface-container-high/20 focus:border-on-surface-variant focus:bg-surface-container-lowest focus:shadow-[0_0_0_2px_rgba(86,94,116,0.1)] outline-none transition-all"
-                        />
-                      ) : (
-                        <span className="text-on-surface-variant">{formatCurrency(row.budgeted)}</span>
-                      )}
-                    </td>
-                    <td className="py-4 text-right">
-                      {formatCurrency(row.activity)}
-                    </td>
-                    <td className={`py-4 pr-4 text-right font-bold ${row.available > 0 ? "text-on-tertiary-fixed-variant" : "text-on-surface-variant"}`}>
-                      {row.available > 0 ? "+" : ""}
-                      {formatCurrency(row.available)}
-                    </td>
-                  </tr>
-                ))}
-              </Fragment>
-            );
-          })}
+          {groups.map((group) => (
+            <BudgetGroupRow key={group.label} group={group} editable={editable} />
+          ))}
         </tbody>
       </table>
     </section>
