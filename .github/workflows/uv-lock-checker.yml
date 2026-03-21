@@ -3,11 +3,15 @@ name: uv lock checker
 on:
   pull_request:
     branches: [main]
+    paths: ['backend/**']
 
 jobs:
   uv-lock:
     name: Run uv.lock checker
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
 
     steps:
       - name: Checkout code

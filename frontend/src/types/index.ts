@@ -1,0 +1,95 @@
+export interface Transaction {
+  id: number;
+  date: string;
+  category: string;
+  categoryGroup: string;
+  payee: string;
+  amount: number;
+  currency: string;
+  account: string;
+  notes: string;
+  isIncome: boolean;
+}
+
+export interface Account {
+  id: number;
+  name: string;
+  type: "cash" | "credit" | "investment" | "loan";
+  balance: number;
+  currency: string;
+  status: "active" | "closed";
+  lastUpdated: string;
+}
+
+export interface AccountGroup {
+  label: string;
+  type: Account["type"];
+  accounts: Account[];
+}
+
+export interface BudgetRow {
+  id: number;
+  category: string;
+  budgeted: number;
+  activity: number;
+  available: number;
+}
+
+export interface BudgetGroup {
+  label: string;
+  rows: BudgetRow[];
+}
+
+export interface RecurrentTransaction {
+  id: number;
+  merchant: string;
+  cadence: "weekly" | "monthly" | "quarterly" | "yearly";
+  nextBillingDate: string;
+  amount: number;
+  currency: string;
+  status: "active" | "pending";
+  category: string;
+  categoryGroup: string;
+  account: string;
+}
+
+export interface Category {
+  id: number;
+  name: string;
+  description: string;
+  treatAsIncome: boolean;
+}
+
+export interface CategoryGroup {
+  id: number;
+  name: string;
+  description: string;
+  treatAsIncome: boolean;
+  categories: Category[];
+}
+
+export interface PeriodSummary {
+  incomeEarned: number;
+  incomeProjected: number;
+  incomeRemaining: number;
+  expensesRecurring: number;
+  expensesOther: number;
+  currentNet: number;
+  projectedNet: number;
+}
+
+export interface UpcomingPayment {
+  id: number;
+  name: string;
+  date: string;
+  amount: number;
+  isIncome: boolean;
+  label: string;
+}
+
+export interface SpendingBreakdown {
+  category: string;
+  actual: number;
+  budgeted: number;
+  percentTotal: number;
+}

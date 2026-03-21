@@ -1,0 +1,156 @@
+import { periodSummary, incomeBreakdown, expenseBreakdown } from "@/lib/mock-data";
+import { formatCurrency } from "@/lib/currency";
+
+function ProgressBar({ percent, color }: { percent: number; color: string }) {
+  return (
+    <div className="flex-1 h-1.5 bg-surface-container-low rounded-full overflow-hidden">
+      <div
+        className={`h-full rounded-full ${color}`}
+        style={{ width: `${Math.min(percent, 100)}%` }}
+      />
+    </div>
+  );
+}
+
+export function SpendingBreakdown() {
+  const data = periodSummary;
+  const incomePercent = (data.incomeEarned / data.incomeProjected) * 100;
+  const totalExpenses = data.expensesRecurring + data.expensesOther;
+
+  return (
+    <section className="bg-surface-container-lowest shadow-ambient rounded p-8 h-full">
+      <div className="flex items-center justify-between mb-10">
+        <h2 className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">
+          Spending Breakdown
+        </h2>
+        <span className="material-symbols-outlined text-on-surface-variant">
+          settings
+        </span>
+      </div>
+
+      {/* Main stacked bars */}
+      <div className="space-y-8 mb-12">
+        {/* Income bar */}
+        <div>
+          <div className="flex justify-between items-end mb-3">
+            <span className="text-xs font-black uppercase text-tertiary-fixed">
+              Income
+            </span>
+            <div className="text-right">
+              <span className="text-xl font-black">
+                {formatCurrency(data.incomeEarned)}
+              </span>
+              <span className="text-xs font-bold text-on-surface-variant">
+                {" "}
+                / {formatCurrency(data.incomeProjected)}
+              </span>
+            </div>
+          </div>
+          <div className="w-full h-8 bg-surface-container-low rounded-sm flex overflow-hidden">
+            <div
+              className="h-full bg-tertiary-fixed"
+              style={{ width: `${incomePercent}%` }}
+            />
+            <div
+              className="h-full bg-tertiary-fixed/30"
+              style={{ width: `${100 - incomePercent}%` }}
+            />
+          </div>
+        </div>
+
+        {/* Expenses bar */}
+        <div>
+          <div className="flex justify-between items-end mb-3">
+            <span className="text-xs font-black uppercase text-error">
+              Expenses
+            </span>
+            <div className="text-right">
+              <span className="text-xl font-black">
+                {formatCurrency(totalExpenses)}
+              </span>
+            </div>
+          </div>
+          <div className="w-full h-8 bg-surface-container-low rounded-sm flex overflow-hidden">
+            <div className="h-full bg-primary" style={{ width: "55%" }} />
+            <div className="h-full bg-secondary" style={{ width: "25%" }} />
+            <div
+              className="h-full bg-surface-container-high"
+              style={{ width: "20%" }}
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Hierarchical breakdown */}
+      <div className="space-y-10">
+        {/* Income categories */}
+        <div>
+          <div className="grid grid-cols-12 gap-4 text-[10px] font-black uppercase tracking-widest text-on-surface-variant mb-4 pb-2 border-b border-outline-variant/15">
+            <div className="col-span-6">Income Category</div>
+            <div className="col-span-2 text-right">Actual</div>
+            <div className="col-span-2 text-right">Projected</div>
+            <div className="col-span-2 text-right">% Total</div>
+          </div>
+          <div className="space-y-6">
+            {incomeBreakdown.map((item) => (
+              <div key={item.category} className="grid grid-cols-12 gap-4 items-center">
+                <div className="col-span-6">
+                  <div className="flex items-center gap-3">
+                    <span className="text-xs font-bold">{item.category}</span>
+                    <ProgressBar
+                      percent={(item.actual / item.budgeted) * 100}
+                      color="bg-tertiary-fixed"
+                    />
+                  </div>
+                </div>
+                <div className="col-span-2 text-right text-xs font-bold">
+                  {formatCurrency(item.actual)}
+                </div>
+                <div className="col-span-2 text-right text-xs font-medium text-on-surface-variant">
+                  {formatCurrency(item.budgeted)}
+                </div>
+                <div className="col-span-2 text-right text-xs font-medium text-on-surface-variant">
+                  {item.percentTotal}%
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Expense categories */}
+        <div>
+          <div className="grid grid-cols-12 gap-4 text-[10px] font-black uppercase tracking-widest text-on-surface-variant mb-4 pb-2 border-b border-outline-variant/15">
+            <div className="col-span-6">Expense Category</div>
+            <div className="col-span-2 text-right">Actual</div>
+            <div className="col-span-2 text-right">Budget</div>
+            <div className="col-span-2 text-right">% Total</div>
+          </div>
+          <div className="space-y-6">
+            {expenseBreakdown.map((item) => (
+              <div key={item.category} className="grid grid-cols-12 gap-4 items-center">
+                <div className="col-span-6">
+                  <div className="flex items-center gap-3">
+                    <span className="text-xs font-bold">{item.category}</span>
+                    <ProgressBar
+                      percent={(item.actual / item.budgeted) * 100}
+                      color="bg-primary"
+                    />
+                  </div>
+                </div>
+                <div className="col-span-2 text-right text-xs font-bold">
+                  {formatCurrency(item.actual)}
+                </div>
+                <div className="col-span-2 text-right text-xs font-medium text-on-surface-variant">
+                  {formatCurrency(item.budgeted)}
+                </div>
+                <div className="col-span-2 text-right text-xs font-medium text-on-surface-variant">
+                  {item.percentTotal}%
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}

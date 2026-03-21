@@ -1,38 +1,53 @@
 services:
-  app:
+  backend:
     build:
-      context: .
+      context: ./backend
       dockerfile: Dockerfile
       target: development
     ports:
       - "8000:8000"
     env_file:
-      - .env
+      - ./backend/.env
     volumes:
-      - .:/backend
+      - ./backend:/backend
     depends_on:
       - db
     networks:
-      - backend-network
+      - app-network
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+      - /app/.next
+    environment:
+      - NEXT_PUBLIC_API_URL=http://localhost:8000
+    depends_on:
+      - backend
+    networks:
+      - app-network
 
   db:
     image: postgres:15-alpine
     environment:
-      POSTGRES_DB: ${DATABASE_NAME}
-      POSTGRES_USER: ${DATABASE_USER}
-      POSTGRES_PASSWORD: ${DATABASE_PASSWORD}
-    env_file:
-      - .env
+      POSTGRES_DB: ${DATABASE_NAME:-template_db}
+      POSTGRES_USER: ${DATABASE_USER:-username}
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:-password}
     ports:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     networks:
-      - backend-network
+      - app-network
 
 volumes:
   postgres_data:
 
 networks:
-  backend-network:
+  app-network:
     driver: bridge
