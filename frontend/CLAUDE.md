@@ -4,7 +4,7 @@ Next.js 15 frontend for the Cashu budget and expense tracker.
 
 **Scope**: This agent works exclusively in `frontend/`. Do not modify backend files.
 
-@AGENTS.md
+**Next.js version note**: This project uses Next.js 16. APIs, conventions, and file structure may differ from training data. Read `node_modules/next/dist/docs/` before writing unfamiliar patterns. Heed deprecation notices.
 
 ## Tech Stack
 
@@ -64,20 +64,81 @@ pnpm build        # Production build (verifies TypeScript + all routes)
 pnpm lint         # ESLint
 ```
 
-## Design System
+## Design System — "The Architectural Ledger"
 
-Based on the DESIGN.md spec ("The Architectural Ledger"). Tokens are defined in `src/app/globals.css`.
+Tokens are defined in `src/app/globals.css`. The philosophy rejects cluttered fintech aesthetics in favor of structural integrity, intentional negative space, and tonal depth.
 
-### Key Principles
+### Creative North Star
 
-- **No-line rule**: Separate sections via background color shifts, NOT borders
-- **Surface hierarchy**: `surface` (#f8f9ff) → `surface-container-low` (#eff4ff) → `surface-container` (#e5eeff) → `surface-container-lowest` (#ffffff for cards)
-- **Ambient shadows**: `shadow-ambient` class — `0px 12px 32px rgba(11, 28, 48, 0.06)`
-- **Glass nav**: `glass-nav` class — 80% opacity + 20px backdrop-blur
-- **Ghost borders**: Use `border-outline-variant/15` only when contrast is needed
-- **No pure black**: Always use `text-on-surface` (#0b1c30), never `text-black`
-- **Rounded corners**: 4px default (`rounded`), 12px for large cards (`rounded-xl`)
-- **Typography**: Inter variable weight; dramatic scale shifts (`text-4xl font-extrabold` for headlines, `text-xs font-bold uppercase tracking-widest` for labels)
+Use **Asymmetric Information Density** — balance heavy data visualizations against expansive white space. A wide 8-column chart next to a narrow 4-column sidebar creates a rhythmic "breathing" effect that guides the eye without cognitive overload.
+
+### No-Line Rule
+
+**Explicit rule: Do not use 1px borders to section the UI.** Separation must be achieved through background shifts:
+- `surface` (#f8f9ff) — page foundation
+- `surface-container-low` (#eff4ff) — sidebars, secondary zones, input backgrounds
+- `surface-container` (#e5eeff) — main content sections
+- `surface-container-lowest` (#ffffff) — cards and interactive modules
+- `surface-container-high` (#dce9ff) — hover states, accent backgrounds
+- `surface-dim` (#cbdbf5) — disabled/inactive states
+
+If contrast testing requires a boundary, use a **Ghost Border**: `border-outline-variant/15` (a suggestion of a line, not a hard stop).
+
+### Card Surfaces
+
+Always: `bg-surface-container-lowest rounded-xl shadow-ambient` — no exceptions. No `rounded` without `-xl` on cards.
+
+### Ambient Shadows
+
+Shadows must be invisible until noticed: `0px 12px 32px rgba(11, 28, 48, 0.06)`. Tinted with `on-surface` (Deep Blue) so it looks like natural light occlusion, not a gray smudge. Use the `shadow-ambient` utility class.
+
+### Glass & Signature Textures
+
+- **Glassmorphism (nav)**: `glass-nav` class — `surface` at 80% opacity + `backdrop-blur-[20px]`
+- **Signature gradient (hero cards)**: `primary-container` (#131b2e) to `on-surface` (#0b1c30) at 135°. Provides a "matte silk" finish.
+
+### Typography
+
+Inter used as an editorial typeface with dramatic scale shifts:
+- **Display Large** (`text-4xl`/`text-5xl font-extrabold tracking-tighter`): Reserved for singular high-impact numbers (Total Balance, Net Worth)
+- **Headlines** (`text-xl`/`text-2xl font-bold`): Section titles with generous spacing above
+- **Labels** (`text-xs font-bold uppercase tracking-widest`): Table headers, form labels, section markers
+- **Body**: `text-sm` for table data. Use `on-tertiary-fixed-variant` (dark green) for positive metrics
+- **No pure black**: Always `text-on-surface` (#0b1c30), never `text-black`
+
+### Buttons
+
+- **Primary**: `bg-primary-container text-on-primary rounded-lg shadow-ambient hover:opacity-95 active:scale-[0.98]`
+- **Secondary**: `bg-secondary-container text-on-secondary-container rounded-lg hover:opacity-80`
+- **Shape**: Use `rounded-lg` (0.5rem). No "pill" shapes — maintain the architectural feel.
+
+### Financial Cards & Lists
+
+- **Forbid dividers** between rows. Use `border-separate border-spacing-y-0`
+- **Hover**: `hover:bg-surface-container-high transition-all cursor-pointer`
+- **Row separation**: Achieved through vertical spacing, not lines
+
+### Input Fields
+
+- **Background**: `bg-surface-container-low border-none rounded-lg`
+- **Focus**: `focus:ring-2 focus:ring-primary-container/10` — ring, not just border color change
+
+### Data Chips
+
+- **Positive (income)**: `bg-tertiary-fixed/10 text-on-tertiary-fixed-variant` on light backgrounds
+- **Negative (expenses)**: `bg-error-container text-on-error-container` for critical; `bg-surface-container-high text-on-surface-variant` for neutral
+
+### Do's and Don'ts
+
+**Do:**
+- Use asymmetrical grid layouts (8+4, 9+3, 3+6+3)
+- Use `display-lg` typography for the most important financial figure on each page
+- Use `surface-dim` for disabled states to maintain blue-gray harmony
+
+**Don't:**
+- Use pure black (#000000) — always `on-surface` (#0b1c30)
+- Use "Alert Red" for everything negative — reserve `error` for critical warnings/overdrafts, use `secondary` for neutral expenses
+- Use `rounded` (0.25rem) for large cards — always `rounded-xl`
 
 ### Color Tokens (use as Tailwind classes)
 
@@ -94,9 +155,9 @@ Based on the DESIGN.md spec ("The Architectural Ledger"). Tokens are defined in 
 | `on-surface-variant` | #45464d | Secondary text, labels |
 | `secondary` | #515f74 | Muted text |
 | `outline-variant` | #c6c6cd | Ghost borders (use at /15 opacity) |
-| `error` | #ba1a1a | Errors, negative amounts |
-| `tertiary-fixed` | #6ffbbe | Positive values, income |
-| `on-tertiary-fixed-variant` | #005236 | Text on green backgrounds |
+| `error` | #ba1a1a | Errors, negative amounts, monthly burn |
+| `tertiary-fixed` | #6ffbbe | Progress bars, badges on dark backgrounds |
+| `on-tertiary-fixed-variant` | #005236 | Income text on light backgrounds (tables, dashboard, cards) |
 
 ### Icons
 
@@ -107,11 +168,18 @@ Material Symbols Outlined loaded via Google Fonts in root layout. Usage:
 
 ### Component Patterns
 
-- **Side drawers** (right modals): Use shadcn `Sheet` component (`side="right"`)
+- **Side drawers** (right modals): Use shadcn `Sheet` component (`side="right"`, `showCloseButton={false}`, custom close button in header)
 - **Confirmation modals**: Use shadcn `Dialog` component
-- **Toasts**: Use `sonner` (via shadcn Sonner component)
-- **Tables**: Use the grid layout pattern (`grid grid-cols-12`) from mockups, NOT the shadcn Table
-- **Hover states**: `hover:bg-surface-container-high rounded-xl transition-colors`
+- **Toasts**: Custom via `sonner` — green left border + check icon for success, red left border + error icon for errors, positioned `bottom-left`
+- **Tables**: Use `<table>` with `border-separate border-spacing-y-0 table-fixed`. Header: `text-on-surface-variant text-xs font-semibold uppercase tracking-widest bg-surface-container-low/30`
+- **Hover states**: `hover:bg-surface-container-high transition-all cursor-pointer`
+- **Buttons (primary)**: `bg-primary-container text-on-primary rounded-lg shadow-ambient hover:opacity-95 active:scale-[0.98]`
+- **Buttons (secondary)**: `bg-secondary-container text-on-secondary-container rounded-lg hover:opacity-80`
+- **Toggle switches**: `w-12 h-6 rounded-full` with `translate-x` animation (`duration-200 ease-in-out`)
+- **Month navigator**: Reusable `MonthNavigator` from `components/shared/month-navigator.tsx` — chevrons + month/year picker
+- **Trending badge**: `bg-[#059669]/20 text-[#34d399]` with `trending_up` icon (used on dark `bg-primary` cards)
+- **Income amounts**: Always use `text-on-tertiary-fixed-variant` on light backgrounds
+- **Expense amounts**: `text-on-surface font-medium` for regular, `text-error` for negative totals/burn rates
 
 ## Data Fetching Pattern
 
@@ -134,13 +202,17 @@ export function useTransactions(filters) {
 
 ## Design Mockups
 
-HTML reference designs are in `../stitch_budget_expense_tracker/` (27 mockups). The design system doc is at `../stitch_budget_expense_tracker/equinox_ledger/DESIGN.md`. These are reference only — not part of the build.
+HTML reference designs are in `../stitch_budget_expense_tracker/` (27 mockups). These are reference only — not part of the build. The design system is fully documented above.
 
 ## Coding Conventions
 
 - Prefer server components for static content; use `"use client"` only when state/interactivity is needed
 - Co-locate components with their domain (e.g., `components/transactions/` for transaction-related components)
+- Reusable cross-domain components go in `components/shared/` (e.g., `MonthNavigator`)
 - Types go in `types/index.ts`; add new types there as the domain grows
 - Keep pages thin — delegate to components
 - Use the `cn()` helper from `lib/utils.ts` for conditional class names
 - Use `formatCurrency()` from `lib/currency.ts` for all money display
+- Mock data dates use `d(day)` helper in `lib/mock-data.ts` to generate current-month dates
+- Form validation: inline error messages (`text-xs font-medium text-error`) + red ring on field (`ring-2 ring-error/30`) + toast for first error
+- Pagination: default page size 10, options [10, 20, 50], styled toggle matching the view toggle pattern
