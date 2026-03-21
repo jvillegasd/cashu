@@ -350,7 +350,7 @@ function CalendarSidebar({ month, onPrev, onNext, onSelect }: { month: Date; onP
     <div className="space-y-6">
       <MonthNavigator month={month} onPrev={onPrev} onNext={onNext} onSelect={onSelect} />
       {/* Total Savings Card */}
-      <div className="bg-primary rounded p-6 text-on-primary">
+      <div className="bg-primary rounded-xl p-6 text-on-primary">
         <p className="text-on-primary/60 text-[10px] font-bold uppercase tracking-widest mb-1">
           Total Savings
         </p>
@@ -372,7 +372,7 @@ function CalendarSidebar({ month, onPrev, onNext, onSelect }: { month: Date; onP
       </div>
 
       {/* Upcoming Payments */}
-      <div className="bg-surface-container-lowest shadow-ambient rounded p-6">
+      <div className="bg-surface-container-lowest shadow-ambient rounded-xl p-6">
         <h3 className="font-bold text-sm text-on-surface mb-6 uppercase tracking-wider">
           Upcoming Payments
         </h3>

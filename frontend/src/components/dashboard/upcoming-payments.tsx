@@ -5,7 +5,7 @@ import { format } from "date-fns";
 
 export function UpcomingPayments() {
   return (
-    <section className="bg-surface-container-lowest shadow-ambient rounded p-6">
+    <section className="bg-surface-container-lowest shadow-ambient rounded-xl p-6">
       <div className="flex items-center justify-between mb-8">
         <h2 className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">
           Upcoming

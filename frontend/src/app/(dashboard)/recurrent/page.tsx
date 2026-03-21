@@ -47,13 +47,13 @@ export default function RecurrentPage() {
           </p>
         </div>
         <div className="grid grid-cols-2 gap-4 w-full md:w-auto">
-          <div className="bg-surface-container-lowest p-6 shadow-ambient min-w-[180px]">
+          <div className="bg-surface-container-lowest p-6 rounded-xl shadow-ambient min-w-[180px]">
             <span className="text-sm text-on-surface-variant block mb-1">Monthly Burn</span>
-            <span className="text-2xl font-bold text-on-surface">
+            <span className="text-2xl font-bold text-error">
               -{formatCurrency(monthlyBurn)}
             </span>
           </div>
-          <div className="bg-primary p-6 shadow-ambient min-w-[180px] text-on-primary">
+          <div className="bg-primary p-6 rounded-xl shadow-ambient min-w-[180px] text-on-primary">
             <span className="text-sm text-on-primary/70 block mb-1">Active Plans</span>
             <span className="text-2xl font-bold">{activePlans}</span>
           </div>
@@ -73,7 +73,7 @@ export default function RecurrentPage() {
       </div>
 
       {/* Table */}
-      <div className="bg-surface-container-lowest shadow-ambient overflow-hidden">
+      <div className="bg-surface-container-lowest rounded-xl shadow-ambient overflow-hidden">
         <table className="w-full text-left border-collapse">
           <thead>
             <tr className="border-b border-outline-variant/10 bg-surface-container-low/30">

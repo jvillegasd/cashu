@@ -23,7 +23,7 @@ export function AccountsOverview() {
   );
 
   return (
-    <section className="bg-surface-container-lowest shadow-ambient rounded overflow-hidden">
+    <section className="bg-surface-container-lowest shadow-ambient rounded-xl overflow-hidden">
       <div className="p-6">
         <div className="flex justify-between items-center mb-6">
           <h2 className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">

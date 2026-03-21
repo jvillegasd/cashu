@@ -11,7 +11,7 @@ export default function RegisterPage() {
           Start tracking your finances with Cashu
         </p>
       </div>
-      <div className="bg-surface-container-lowest shadow-ambient rounded p-8 space-y-6">
+      <div className="bg-surface-container-lowest shadow-ambient rounded-xl p-8 space-y-6">
         <div className="space-y-2">
           <label className="block text-[10px] font-bold text-on-surface-variant uppercase tracking-widest">
             Full Name

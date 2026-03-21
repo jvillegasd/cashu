@@ -5,7 +5,7 @@ export function PeriodSummaryCard() {
   const data = periodSummary;
 
   return (
-    <section className="bg-surface-container-lowest shadow-ambient rounded p-6">
+    <section className="bg-surface-container-lowest shadow-ambient rounded-xl p-6">
       <h2 className="text-xs font-bold uppercase tracking-widest text-on-surface-variant mb-6 pb-2 border-b border-outline-variant/50">
         Period Summary
       </h2>

@@ -148,7 +148,7 @@ export function FinancialCalendar({ transactions, month }: FinancialCalendarProp
   const dayHeaders = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
   return (
-    <div className="bg-surface-container-lowest shadow-ambient rounded overflow-visible">
+    <div className="bg-surface-container-lowest shadow-ambient rounded-xl overflow-visible">
       {/* Day headers */}
       <div className="grid grid-cols-7 border-b border-outline-variant/15 bg-surface-container-low/50">
         {dayHeaders.map((day) => (

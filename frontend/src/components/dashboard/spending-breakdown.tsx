@@ -18,7 +18,7 @@ export function SpendingBreakdown() {
   const totalExpenses = data.expensesRecurring + data.expensesOther;
 
   return (
-    <section className="bg-surface-container-lowest shadow-ambient rounded p-8 h-full">
+    <section className="bg-surface-container-lowest shadow-ambient rounded-xl p-8 h-full">
       <div className="mb-10">
         <h2 className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">
           Spending Breakdown
