@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
 interface FilterSheetProps {
@@ -155,7 +156,20 @@ export function FilterSheet({ open, onOpenChange }: FilterSheetProps) {
             Reset
           </button>
           <button
-            onClick={() => onOpenChange(false)}
+            onClick={() => {
+              onOpenChange(false);
+              toast.custom(() => (
+                <div className="flex items-center gap-4 bg-surface-container-lowest shadow-ambient p-4 pr-6 rounded-xl border-l-4 border-[#4edea3]">
+                  <div className="w-10 h-10 bg-tertiary-fixed rounded-lg flex items-center justify-center shrink-0">
+                    <span className="material-symbols-outlined text-on-tertiary-fixed font-bold">check</span>
+                  </div>
+                  <div className="flex flex-col">
+                    <p className="text-on-surface font-bold text-sm tracking-tight">Filters Applied</p>
+                    <p className="text-on-surface-variant text-xs font-medium">Results updated</p>
+                  </div>
+                </div>
+              ), { position: "bottom-left", duration: 4000 });
+            }}
             className="py-3 px-4 rounded-lg bg-primary-container text-on-primary font-semibold text-sm shadow-lg shadow-primary-container/20 hover:scale-[1.02] transition-transform"
           >
             Apply Filters

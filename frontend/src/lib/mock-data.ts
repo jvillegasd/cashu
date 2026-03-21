@@ -164,12 +164,27 @@ export const budgetOutflow: BudgetGroup[] = [
 ];
 
 export const recurrentTransactions: RecurrentTransaction[] = [
+  // Housing
   { id: 1, merchant: "Landlord", cadence: "monthly", nextBillingDate: "2023-11-01", amount: 2400, currency: "USD", status: "active", category: "Rent", categoryGroup: "Housing", account: "Checking" },
-  { id: 2, merchant: "Netflix", cadence: "monthly", nextBillingDate: "2023-11-12", amount: 15.99, currency: "USD", status: "active", category: "Streaming", categoryGroup: "Subscriptions", account: "Credit Card" },
-  { id: 3, merchant: "Spotify", cadence: "monthly", nextBillingDate: "2023-11-05", amount: 9.99, currency: "USD", status: "active", category: "Music", categoryGroup: "Subscriptions", account: "Credit Card" },
-  { id: 4, merchant: "Power Co.", cadence: "monthly", nextBillingDate: "2023-11-08", amount: 150, currency: "USD", status: "active", category: "Electricity", categoryGroup: "Fixed Expenses", account: "Checking" },
-  { id: 5, merchant: "Gym Membership", cadence: "yearly", nextBillingDate: "2024-01-15", amount: 480, currency: "USD", status: "active", category: "Health", categoryGroup: "Subscriptions", account: "Credit Card" },
-  { id: 6, merchant: "Cloud Hosting", cadence: "monthly", nextBillingDate: "2023-10-27", amount: 49, currency: "USD", status: "pending", category: "Business", categoryGroup: "Retainers & Payouts", account: "Checking" },
+  { id: 2, merchant: "Power Co.", cadence: "monthly", nextBillingDate: "2023-11-08", amount: 150, currency: "USD", status: "active", category: "Electricity", categoryGroup: "Housing", account: "Checking" },
+  { id: 3, merchant: "Water Utility", cadence: "monthly", nextBillingDate: "2023-11-10", amount: 45, currency: "USD", status: "active", category: "Water", categoryGroup: "Housing", account: "Checking" },
+  { id: 4, merchant: "Comcast", cadence: "monthly", nextBillingDate: "2023-11-01", amount: 79.99, currency: "USD", status: "active", category: "Internet", categoryGroup: "Housing", account: "Checking" },
+  // Subscriptions
+  { id: 5, merchant: "Netflix", cadence: "monthly", nextBillingDate: "2023-11-12", amount: 15.99, currency: "USD", status: "active", category: "Streaming", categoryGroup: "Subscriptions", account: "Credit Card" },
+  { id: 6, merchant: "Spotify", cadence: "monthly", nextBillingDate: "2023-11-05", amount: 9.99, currency: "USD", status: "active", category: "Music", categoryGroup: "Subscriptions", account: "Credit Card" },
+  { id: 7, merchant: "Adobe Creative Cloud", cadence: "yearly", nextBillingDate: "2024-03-20", amount: 599.88, currency: "USD", status: "active", category: "Software", categoryGroup: "Subscriptions", account: "Credit Card" },
+  { id: 8, merchant: "Gym Membership", cadence: "monthly", nextBillingDate: "2023-11-15", amount: 49.99, currency: "USD", status: "active", category: "Health", categoryGroup: "Subscriptions", account: "Credit Card" },
+  { id: 9, merchant: "Headspace", cadence: "yearly", nextBillingDate: "2024-06-01", amount: 69.99, currency: "USD", status: "active", category: "Wellness", categoryGroup: "Subscriptions", account: "Credit Card" },
+  { id: 10, merchant: "iCloud+", cadence: "monthly", nextBillingDate: "2023-11-03", amount: 2.99, currency: "USD", status: "active", category: "Storage", categoryGroup: "Subscriptions", account: "Credit Card" },
+  // Fixed Expenses
+  { id: 11, merchant: "Tesla Insurance", cadence: "monthly", nextBillingDate: "2023-11-05", amount: 185, currency: "USD", status: "active", category: "Auto Insurance", categoryGroup: "Fixed Expenses", account: "Checking" },
+  { id: 12, merchant: "T-Mobile", cadence: "monthly", nextBillingDate: "2023-11-18", amount: 85, currency: "USD", status: "active", category: "Phone", categoryGroup: "Fixed Expenses", account: "Checking" },
+  { id: 13, merchant: "Student Loan Corp", cadence: "monthly", nextBillingDate: "2023-11-25", amount: 350, currency: "USD", status: "active", category: "Loan Payment", categoryGroup: "Fixed Expenses", account: "Checking" },
+  // Retainers & Payouts
+  { id: 14, merchant: "AWS", cadence: "monthly", nextBillingDate: "2023-10-27", amount: 49, currency: "USD", status: "pending", category: "Cloud Hosting", categoryGroup: "Retainers & Payouts", account: "Checking" },
+  { id: 15, merchant: "Figma", cadence: "monthly", nextBillingDate: "2023-11-14", amount: 15, currency: "USD", status: "active", category: "Design Tools", categoryGroup: "Retainers & Payouts", account: "Credit Card" },
+  { id: 16, merchant: "Vercel", cadence: "monthly", nextBillingDate: "2023-11-01", amount: 20, currency: "USD", status: "active", category: "Hosting", categoryGroup: "Retainers & Payouts", account: "Credit Card" },
+  { id: 17, merchant: "Linear", cadence: "monthly", nextBillingDate: "2023-11-07", amount: 8, currency: "USD", status: "pending", category: "Project Management", categoryGroup: "Retainers & Payouts", account: "Credit Card" },
 ];
 
 export const categoryGroups: CategoryGroup[] = [

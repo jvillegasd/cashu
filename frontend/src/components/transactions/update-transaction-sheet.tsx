@@ -321,23 +321,23 @@ function CreateRecurrentView({
 
         {/* Billing Logic */}
         <div className="space-y-4">
-          <div className="space-y-2">
-            <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Estimated Billing Date</label>
-            <div className="relative">
-              <input
-                value={billingDate}
-                onChange={(e) => { setBillingDate(e.target.value); clearError("billingDate"); }}
-                className={cn(inputBase, errors.billingDate && inputError)}
-                placeholder={lastDayOfMonth ? "Auto: last day of month" : "Select day or relative date"}
-                type="text"
-                disabled={lastDayOfMonth}
-              />
-              <span className="material-symbols-outlined absolute right-4 top-1/2 -translate-y-1/2 text-on-surface-variant text-sm pointer-events-none">
-                calendar_today
-              </span>
+          {!lastDayOfMonth && (
+            <div className="space-y-2">
+              <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Estimated Billing Date</label>
+              <div className="relative">
+                <input
+                  value={billingDate}
+                  onChange={(e) => { setBillingDate(e.target.value); clearError("billingDate"); }}
+                  className={cn(inputBase, errors.billingDate && inputError)}
+                  type="date"
+                />
+                <span className="material-symbols-outlined absolute right-4 top-1/2 -translate-y-1/2 text-on-surface-variant text-sm pointer-events-none">
+                  calendar_today
+                </span>
+              </div>
+              {errors.billingDate && <p className="text-xs font-medium text-error">{errors.billingDate}</p>}
             </div>
-            {errors.billingDate && <p className="text-xs font-medium text-error">{errors.billingDate}</p>}
-          </div>
+          )}
           <div className="flex items-center justify-between p-4 bg-surface-container-low rounded-xl">
             <div className="flex flex-col">
               <span className="text-sm font-semibold text-on-surface">Last day of the month</span>
