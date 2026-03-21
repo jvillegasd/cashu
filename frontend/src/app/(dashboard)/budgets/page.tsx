@@ -145,14 +145,25 @@ function BudgetGroupRow({
 }) {
   const initialChildBudgets = Object.fromEntries(group.rows.map((r) => [r.id, r.budgeted]));
   const [childBudgets, setChildBudgets] = useState<Record<number, number>>(initialChildBudgets);
+  const [childStrs, setChildStrs] = useState<Record<number, string>>(
+    Object.fromEntries(group.rows.map((r) => [r.id, formatCurrency(r.budgeted)]))
+  );
+  const [childFocused, setChildFocused] = useState<number | null>(null);
   const childSum = Object.values(childBudgets).reduce((s, v) => s + v, 0);
 
   const [groupBudgetStr, setGroupBudgetStr] = useState(String(childSum));
+  const [groupFocused, setGroupFocused] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const groupBudgeted = parseFloat(groupBudgetStr) || 0;
   const groupActivity = group.rows.reduce((s, r) => s + r.activity, 0);
   const groupAvailable = groupBudgeted - groupActivity;
+
+  function handleGroupFocus() {
+    setGroupFocused(true);
+    const parsed = parseFloat(groupBudgetStr);
+    if (!isNaN(parsed)) setGroupBudgetStr(String(parsed));
+  }
 
   function handleGroupBudgetChange(val: string) {
     const clean = val.replace(/[^0-9.]/g, "");
@@ -168,30 +179,43 @@ function BudgetGroupRow({
   }
 
   function handleGroupBudgetBlur() {
+    setGroupFocused(false);
     const parsed = parseFloat(groupBudgetStr);
     if (isNaN(parsed) || parsed < childSum) {
       setGroupBudgetStr(String(childSum));
       setError(null);
+    } else {
+      setGroupBudgetStr(String(parsed));
     }
   }
 
-  function handleChildBudgetBlur(rowId: number, val: string) {
+  function handleChildFocus(rowId: number) {
+    setChildFocused(rowId);
+    setChildStrs((prev) => ({ ...prev, [rowId]: String(childBudgets[rowId]) }));
+  }
+
+  function handleChildChange(rowId: number, val: string) {
     const clean = val.replace(/[^0-9.]/g, "");
-    const parsed = parseFloat(clean) || 0;
+    setChildStrs((prev) => ({ ...prev, [rowId]: clean }));
+  }
+
+  function handleChildBlur(rowId: number) {
+    setChildFocused(null);
+    const parsed = parseFloat(childStrs[rowId]) || 0;
     const newChildBudgets = { ...childBudgets, [rowId]: parsed };
     setChildBudgets(newChildBudgets);
+    setChildStrs((prev) => ({ ...prev, [rowId]: formatCurrency(parsed) }));
 
     const newChildSum = Object.values(newChildBudgets).reduce((s, v) => s + v, 0);
     const currentGroup = parseFloat(groupBudgetStr) || 0;
 
-    // Auto-bump group budget if child sum exceeds it
     if (newChildSum > currentGroup) {
       setGroupBudgetStr(String(newChildSum));
       setError(null);
     }
   }
 
-  const inputClass = "bg-transparent border border-transparent rounded py-0.5 px-2 w-24 text-right font-medium text-on-surface hover:border-outline-variant hover:bg-surface-container-high/20 focus:border-on-surface-variant focus:bg-surface-container-lowest focus:shadow-[0_0_0_2px_rgba(86,94,116,0.1)] outline-none transition-all";
+  const inputClass = "bg-transparent border-b border-dashed border-outline-variant/30 rounded-none py-0.5 px-2 w-28 text-right font-medium text-on-surface hover:border-outline-variant hover:bg-surface-container-high/20 focus:border-solid focus:border-on-surface-variant focus:bg-surface-container-lowest focus:rounded focus:shadow-[0_0_0_2px_rgba(86,94,116,0.1)] outline-none transition-all";
 
   return (
     <Fragment>
@@ -219,7 +243,8 @@ function BudgetGroupRow({
               </div>
               <input
                 type="text"
-                value={groupBudgetStr}
+                value={groupFocused ? groupBudgetStr : formatCurrency(groupBudgeted)}
+                onFocus={handleGroupFocus}
                 onChange={(e) => handleGroupBudgetChange(e.target.value)}
                 onBlur={handleGroupBudgetBlur}
                 className={cn(inputClass, "font-bold", error && "!border-error text-error")}
@@ -255,8 +280,10 @@ function BudgetGroupRow({
             {editable ? (
               <input
                 type="text"
-                defaultValue={formatCurrency(row.budgeted)}
-                onBlur={(e) => handleChildBudgetBlur(row.id, e.target.value)}
+                value={childFocused === row.id ? childStrs[row.id] : formatCurrency(childBudgets[row.id])}
+                onFocus={() => handleChildFocus(row.id)}
+                onChange={(e) => handleChildChange(row.id, e.target.value)}
+                onBlur={() => handleChildBlur(row.id)}
                 className={inputClass}
               />
             ) : (
@@ -293,13 +320,18 @@ function BudgetSection({
       <div className="p-6 border-b border-outline-variant/10 flex justify-between items-center">
         <h2 className="text-xl font-bold">{title}</h2>
       </div>
-      <table className="w-full text-left border-separate border-spacing-y-0 px-6 pb-6">
+      <table className="w-full text-left border-separate border-spacing-y-0 px-6 pb-6 tabular-nums">
         <thead className="text-on-surface-variant text-xs font-semibold uppercase tracking-widest">
           <tr>
-            <th className="py-4 pl-4 w-1/2">Category</th>
-            <th className="py-4 w-1/6 text-right">{columnLabels.budgeted}</th>
-            <th className="py-4 w-1/6 text-right">{columnLabels.activity}</th>
-            <th className="py-4 pr-4 w-1/6 text-right">{columnLabels.available}</th>
+            <th className="py-4 pl-4 w-[40%]">Category</th>
+            <th className="py-4 w-[20%] text-right">
+              <span className="inline-flex items-center gap-1">
+                {columnLabels.budgeted}
+                {editable && <span className="material-symbols-outlined text-[14px] text-on-surface-variant/50">edit</span>}
+              </span>
+            </th>
+            <th className="py-4 w-[20%] text-right">{columnLabels.activity}</th>
+            <th className="py-4 pr-4 w-[20%] text-right">{columnLabels.available}</th>
           </tr>
         </thead>
         <tbody className="text-sm">
