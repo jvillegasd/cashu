@@ -187,14 +187,18 @@ async def create_user_from_invitation(
         # Check if email already exists (should match invitation email)
         existing_user = await uow.auth_users.get_by_email(invitation_token_data.email)
         if existing_user:
-            # User exists but has no tenant, associate them with the tenant
             if existing_user.tenant_id is not None:
                 raise EmailTaken()
 
-            # Update existing user with tenant
+            # Auto-create a personal tenant for the invited user
+            personal_tenant = await uow.tenants.create(
+                name=f"{existing_user.fullname}'s Budget",
+            )
+
+            # Update existing user with their own tenant
             updated_user = await uow.auth_users.update_by_id(
                 existing_user.id,
-                tenant_id=invitation_token_data.tenant_id,
+                tenant_id=personal_tenant.id,
             )
 
             # Mark invitation as used
@@ -202,13 +206,18 @@ async def create_user_from_invitation(
 
             return UserOut.model_validate(updated_user)
         else:
-            # Create new user
+            # Auto-create a personal tenant for the new user
+            personal_tenant = await uow.tenants.create(
+                name=f"{user_data.fullname}'s Budget",
+            )
+
+            # Create new user with their own tenant
             new_user = await uow.auth_users.create(
                 fullname=user_data.fullname,
                 email=invitation_token_data.email,
                 password=hash_password(user_data.password),
                 role_id=role.id if role else None,
-                tenant_id=invitation_token_data.tenant_id,
+                tenant_id=personal_tenant.id,
             )
 
             # Mark invitation as used

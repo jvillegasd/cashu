@@ -178,7 +178,7 @@ class UserOut(UserBase):
     role: RoleBasicInfo | None = Field(
         default=None, description="User's role information"
     )
-    tenant_id: int | None = Field(default=None, description="Tenant ID")
+    tenant_id: int = Field(description="Tenant ID")
 
 
 class UserWithPasswordOut(UserOut):

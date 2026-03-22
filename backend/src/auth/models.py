@@ -22,16 +22,16 @@ class AuthUser(Base):
     role_id: Mapped[int] = mapped_column(
         ForeignKey("security_role.id", ondelete="SET NULL")
     )
-    tenant_id: Mapped[Optional[int]] = mapped_column(
+    tenant_id: Mapped[int] = mapped_column(
         BigInteger,
-        ForeignKey("tenant.id", ondelete="SET NULL"),
-        nullable=True,
+        ForeignKey("tenant.id"),
+        nullable=False,
         index=True,
     )
 
     # Relationships
     role: Mapped["SecurityRole"] = relationship("SecurityRole", back_populates="users")
-    tenant: Mapped[Optional["Tenant"]] = relationship("Tenant")
+    tenant: Mapped["Tenant"] = relationship("Tenant")
     refresh_tokens: Mapped[List["AuthRefreshToken"]] = relationship(
         "AuthRefreshToken", back_populates="user"
     )

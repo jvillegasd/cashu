@@ -174,25 +174,15 @@ async def get_tenantable_tenant_id(
     user: UserOut = Depends(_get_valid_user),
 ) -> int:
     """
-    Dependency to get tenant ID from authenticated user for tenantable endpoints.
-
-    This dependency is required for endpoints that need tenant ID for tenantable
-    resources. It ensures:
-    - Tenant ID comes from authenticated user's record (not HTTP header)
-    - User actually belongs to a tenant
-    - Prevents unauthorized access to other tenants' data
+    Dependency to get tenant ID from authenticated user.
+    Every user has a 1:1 tenant (auto-created on registration).
 
     Args:
         user: Authenticated user (from JWT token)
 
     Returns:
         int: The tenant ID from authenticated user
-
-    Raises:
-        TenantAccessDenied: If user has no tenant_id or is not authenticated
     """
-    if not user.tenant_id:
-        raise TenantAccessDenied()
     return user.tenant_id
 
 
@@ -251,9 +241,6 @@ async def get_tenantable_unit_of_work(
     Yields:
         IUnitOfWork instance with tenant_id from authenticated user
 
-    Raises:
-        TenantAccessDenied: If user has no tenant_id
-
     Examples:
         @router.get("/items/{item_id}")
         async def get_item(
@@ -263,9 +250,6 @@ async def get_tenantable_unit_of_work(
             item = await uow.items.get_by_id(item_id)
             return ItemOut.model_validate(item)
     """
-    if not user.tenant_id:
-        raise TenantAccessDenied()
-
     uow = UnitOfWork(tenant_id=user.tenant_id)
 
     try:
