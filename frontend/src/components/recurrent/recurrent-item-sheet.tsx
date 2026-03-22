@@ -4,7 +4,8 @@ import { useState, useEffect } from "react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { categoryGroups, accountGroups } from "@/lib/mock-data";
+import { categoryGroups, accountGroups, transactions } from "@/lib/mock-data";
+import { formatCurrency } from "@/lib/currency";
 import type { RecurrentTransaction } from "@/types";
 
 interface RecurrentItemSheetProps {
@@ -52,6 +53,7 @@ function showErrorToast(message: string) {
 export function RecurrentItemSheet({ open, onOpenChange, item }: RecurrentItemSheetProps) {
   const isEditing = !!item;
   const [merchant, setMerchant] = useState("");
+  const [expectedAmount, setExpectedAmount] = useState("");
   const [cadence, setCadence] = useState("Monthly");
   const [initialDate, setInitialDate] = useState("");
   const [billingDate, setBillingDate] = useState("");
@@ -70,6 +72,7 @@ export function RecurrentItemSheet({ open, onOpenChange, item }: RecurrentItemSh
   useEffect(() => {
     if (item) {
       setMerchant(item.merchant);
+      setExpectedAmount(String(item.amount));
       setCadence(item.cadence.charAt(0).toUpperCase() + item.cadence.slice(1));
       setInitialDate(item.nextBillingDate);
       setBillingDate("");
@@ -82,6 +85,7 @@ export function RecurrentItemSheet({ open, onOpenChange, item }: RecurrentItemSh
       setNotes("");
     } else {
       setMerchant("");
+      setExpectedAmount("");
       setCadence("Monthly");
       setInitialDate("");
       setBillingDate("");
@@ -103,6 +107,8 @@ export function RecurrentItemSheet({ open, onOpenChange, item }: RecurrentItemSh
   function validate(): boolean {
     const newErrors: FormErrors = {};
     if (!merchant.trim()) newErrors.merchant = "Merchant name is required";
+    const parsedAmount = parseFloat(expectedAmount);
+    if (!expectedAmount || isNaN(parsedAmount) || parsedAmount <= 0) newErrors.merchant = "Enter a valid expected amount";
     if (!initialDate) newErrors.initialDate = "Initial date is required";
     if (!billingDate.trim() && !lastDayOfMonth) newErrors.billingDate = "Enter a billing date or enable last day of month";
     if (!startMonth) newErrors.startMonth = "Start month is required";
@@ -151,6 +157,53 @@ export function RecurrentItemSheet({ open, onOpenChange, item }: RecurrentItemSh
 
         {/* Form */}
         <div className="flex-1 overflow-y-auto p-8 space-y-8">
+          {/* Linked Transactions (edit only) */}
+          {isEditing && (() => {
+            const linked = transactions.filter((t) => t.recurrentId === item!.id);
+            if (linked.length === 0) return null;
+            return (
+              <div className="bg-surface-container-low p-5 rounded-xl space-y-4">
+                <div className="flex items-center gap-2">
+                  <span className="material-symbols-outlined text-on-tertiary-fixed-variant text-lg">link</span>
+                  <span className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">
+                    Linked Transactions ({linked.length})
+                  </span>
+                </div>
+                {linked.map((tx) => (
+                  <div key={tx.id} className="flex items-center justify-between py-2">
+                    <div>
+                      <p className="text-sm font-medium text-on-surface">{tx.date}</p>
+                      <p className="text-[10px] text-on-surface-variant">{tx.account}</p>
+                    </div>
+                    <div className="text-right">
+                      <p className={cn("text-sm font-bold", tx.isIncome ? "text-on-tertiary-fixed-variant" : "text-on-surface")}>
+                        {tx.isIncome ? "+" : "-"}{formatCurrency(Math.abs(tx.amount))}
+                      </p>
+                      {Math.abs(tx.amount) !== (parseFloat(expectedAmount) || 0) && (
+                        <p className="text-[10px] text-on-surface-variant">
+                          Expected: {formatCurrency(parseFloat(expectedAmount) || 0)}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                ))}
+                {(() => {
+                  const totalLinked = linked.reduce((s, t) => s + Math.abs(t.amount), 0);
+                  const totalExpected = (parseFloat(expectedAmount) || 0) * linked.length;
+                  const diff = totalLinked - totalExpected;
+                  return diff !== 0 ? (
+                    <div className="pt-3 border-t border-outline-variant/15 flex justify-between items-center">
+                      <span className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant">Variance</span>
+                      <span className={cn("text-xs font-bold", diff > 0 ? "text-error" : "text-on-tertiary-fixed-variant")}>
+                        {diff > 0 ? "+" : ""}{formatCurrency(diff)}
+                      </span>
+                    </div>
+                  ) : null;
+                })()}
+              </div>
+            );
+          })()}
+
           {/* Merchant */}
           <div className="space-y-2">
             <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Merchant Name</label>
@@ -162,6 +215,22 @@ export function RecurrentItemSheet({ open, onOpenChange, item }: RecurrentItemSh
               type="text"
             />
             {errors.merchant && <p className="text-xs font-medium text-error">{errors.merchant}</p>}
+          </div>
+
+          {/* Expected Amount */}
+          <div className="space-y-2">
+            <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Expected Amount</label>
+            <div className="relative">
+              <div className="absolute left-4 top-1/2 -translate-y-1/2 text-lg font-light text-on-surface-variant">$</div>
+              <input
+                value={expectedAmount}
+                onChange={(e) => setExpectedAmount(e.target.value.replace(/[^0-9.]/g, ""))}
+                className={inputBase + " pl-8"}
+                placeholder="0.00"
+                type="text"
+                inputMode="decimal"
+              />
+            </div>
           </div>
 
           {/* Cadence & Initial Date */}
