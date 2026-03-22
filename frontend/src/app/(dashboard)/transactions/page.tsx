@@ -10,6 +10,7 @@ import { FilterSheet } from "@/components/transactions/filter-sheet";
 import { ImportDialog } from "@/components/transactions/import-dialog";
 import { ExportDialog } from "@/components/transactions/export-dialog";
 import { UpdateTransactionSheet } from "@/components/transactions/update-transaction-sheet";
+import { DeleteTransactionDialog } from "@/components/transactions/delete-transaction-dialog";
 import { transactions, upcomingPayments } from "@/lib/mock-data";
 import type { Transaction } from "@/types";
 import { formatCurrency } from "@/lib/currency";
@@ -114,12 +115,14 @@ function TransactionTable({
   onFilter,
   onExport,
   onRowClick,
+  onDelete,
 }: {
   onAdd: () => void;
   onImport: () => void;
   onFilter: () => void;
   onExport: () => void;
   onRowClick: (tx: Transaction) => void;
+  onDelete: (tx: Transaction) => void;
 }) {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -141,15 +144,15 @@ function TransactionTable({
     <div>
       <TableControls onAdd={onAdd} onImport={onImport} onFilter={onFilter} onExport={onExport} />
       <section className="bg-surface-container-lowest rounded-xl shadow-ambient overflow-hidden">
-        <table className="w-full text-left border-separate border-spacing-y-0 px-6 pb-6 table-fixed">
+        <table className="w-full text-left border-collapse table-fixed">
           <thead className="text-on-surface-variant text-xs font-semibold uppercase tracking-widest bg-surface-container-low/30">
             <tr>
-              <th className="py-4 pl-4 w-[14%]">Date</th>
+              <th className="py-4 pl-6 w-[14%]">Date</th>
               <th className="py-4 w-[14%]">Category</th>
               <th className="py-4 w-[22%]">Payee</th>
-              <th className="py-4 w-[14%] text-right pr-6">Amount</th>
-              <th className="py-4 w-[16%] pl-6">Account</th>
-              <th className="py-4 pr-4 w-[20%]">Notes</th>
+              <th className="py-4 w-[14%] text-right">Amount</th>
+              <th className="py-4 w-[16%] pl-4">Account</th>
+              <th className="py-4 pr-6 w-[20%]">Notes</th>
             </tr>
           </thead>
           <tbody className="text-sm">
@@ -157,9 +160,9 @@ function TransactionTable({
               <tr
                 key={tx.id}
                 onClick={() => onRowClick(tx)}
-                className="hover:bg-surface-container-high transition-all cursor-pointer"
+                className="hover:bg-surface-container-high transition-all cursor-pointer group"
               >
-                <td className="py-4 pl-4 text-on-surface-variant">
+                <td className="py-4 pl-6 text-on-surface-variant">
                   {format(new Date(tx.date), "MMM dd, yyyy")}
                 </td>
                 <td className="py-4">
@@ -170,7 +173,7 @@ function TransactionTable({
                 <td className="py-4 font-semibold text-on-surface">
                   {tx.payee}
                 </td>
-                <td className="py-4 text-right pr-6">
+                <td className="py-4 text-right">
                   <span
                     className={
                       tx.isIncome
@@ -182,11 +185,19 @@ function TransactionTable({
                     {formatCurrency(Math.abs(tx.amount))}
                   </span>
                 </td>
-                <td className="py-4 text-on-surface-variant pl-6">
+                <td className="py-4 text-on-surface-variant pl-4">
                   {tx.account}
                 </td>
-                <td className="py-4 pr-4 text-on-surface-variant">
-                  {tx.notes}
+                <td className="py-4 pr-6 text-on-surface-variant">
+                  <div className="flex items-center justify-between">
+                    <span className="truncate">{tx.notes}</span>
+                    <button
+                      onClick={(e) => { e.stopPropagation(); onDelete(tx); }}
+                      className="p-1.5 rounded-lg text-on-surface-variant opacity-0 group-hover:opacity-100 hover:bg-error-container/30 hover:text-error transition-all shrink-0 ml-2"
+                    >
+                      <span className="material-symbols-outlined text-[18px]">delete</span>
+                    </button>
+                  </div>
                 </td>
               </tr>
             ))}
@@ -412,6 +423,7 @@ export default function TransactionsPage() {
   const [filterOpen, setFilterOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [editTx, setEditTx] = useState<Transaction | null>(null);
+  const [deleteTx, setDeleteTx] = useState<Transaction | null>(null);
 
   const prevMonth = useCallback(() => setMonth((m) => subMonths(m, 1)), []);
   const nextMonth = useCallback(() => setMonth((m) => addMonths(m, 1)), []);
@@ -441,6 +453,7 @@ export default function TransactionsPage() {
               onFilter={() => setFilterOpen(true)}
               onExport={() => setExportOpen(true)}
               onRowClick={(tx) => setEditTx(tx)}
+              onDelete={(tx) => setDeleteTx(tx)}
             />
           ) : (
             <FinancialCalendar
@@ -465,6 +478,7 @@ export default function TransactionsPage() {
       <ImportDialog open={importOpen} onOpenChange={setImportOpen} />
       <FilterSheet open={filterOpen} onOpenChange={setFilterOpen} />
       <ExportDialog open={exportOpen} onOpenChange={setExportOpen} />
+      <DeleteTransactionDialog open={!!deleteTx} onOpenChange={(v) => { if (!v) setDeleteTx(null); }} transaction={deleteTx} />
     </div>
   );
 }

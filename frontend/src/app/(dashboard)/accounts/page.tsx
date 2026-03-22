@@ -1,8 +1,30 @@
+"use client";
+
+import { useState, Fragment } from "react";
 import { PageHeader } from "@/components/layout/page-header";
+import { AccountSheet } from "@/components/accounts/account-sheet";
+import { DeleteAccountDialog } from "@/components/accounts/delete-account-dialog";
 import { accountGroups } from "@/lib/mock-data";
 import { formatCurrency } from "@/lib/currency";
+import type { Account } from "@/types";
 
 export default function AccountsPage() {
+  const [addOpen, setAddOpen] = useState(false);
+  const [editAccount, setEditAccount] = useState<Account | null>(null);
+  const [deleteAccount, setDeleteAccount] = useState<Account | null>(null);
+  const [expandedGroups, setExpandedGroups] = useState<Set<string>>(
+    new Set(accountGroups.map((g) => g.label))
+  );
+
+  const toggleGroup = (label: string) => {
+    setExpandedGroups((prev) => {
+      const next = new Set(prev);
+      if (next.has(label)) next.delete(label);
+      else next.add(label);
+      return next;
+    });
+  };
+
   const netWorth = accountGroups.reduce(
     (sum, group) => sum + group.accounts.reduce((s, a) => s + a.balance, 0),
     0
@@ -10,94 +32,175 @@ export default function AccountsPage() {
 
   return (
     <div className="max-w-[1200px] mx-auto">
-      <PageHeader title="Accounts" />
-      <div className="grid grid-cols-12 gap-8">
+      <PageHeader
+        title="Accounts"
+        subtitle="Manage your global portfolio liquidity and assets."
+      />
+      <div className="mb-6">
+        <button
+          onClick={() => setAddOpen(true)}
+          className="flex items-center gap-2 px-5 py-2.5 bg-primary-container text-on-primary rounded-lg text-xs font-bold uppercase tracking-wider shadow-ambient hover:opacity-95 active:scale-[0.98] transition-all"
+        >
+          <span className="material-symbols-outlined text-sm">add</span>
+          Add Account
+        </button>
+      </div>
+
+      <div className="grid grid-cols-12 gap-8 items-start">
         {/* Main table */}
         <div className="col-span-12 lg:col-span-8">
-          <div className="space-y-8">
-            {accountGroups.map((group) => (
-              <section key={group.label}>
-                <h3 className="text-xs font-bold uppercase tracking-widest text-on-surface-variant mb-4">
-                  {group.label}
-                </h3>
-                <div className="bg-surface-container-lowest shadow-ambient overflow-hidden">
-                  {/* Header */}
-                  <div className="grid grid-cols-12 gap-4 px-6 py-3 text-[10px] font-bold uppercase tracking-widest text-on-surface-variant border-b border-outline-variant/10 bg-surface-container-low/30">
-                    <div className="col-span-4">Account Name</div>
-                    <div className="col-span-3 text-right">Balance</div>
-                    <div className="col-span-3">Last Updated</div>
-                    <div className="col-span-2 text-right">Status</div>
-                  </div>
-                  {/* Rows */}
-                  {group.accounts.map((account) => (
-                    <div
-                      key={account.id}
-                      className="grid grid-cols-12 gap-4 px-6 py-5 items-center hover:bg-surface-container-high/30 cursor-pointer transition-colors"
-                    >
-                      <div className="col-span-4 text-sm font-semibold text-on-surface">
-                        {account.name}
-                      </div>
-                      <div
-                        className={`col-span-3 text-sm font-bold text-right ${
-                          account.balance < 0 ? "text-error" : ""
-                        }`}
+          <div className="bg-surface-container-lowest rounded-xl shadow-ambient overflow-hidden">
+            <table className="w-full text-left border-separate border-spacing-y-0 table-fixed tabular-nums">
+              <thead className="text-on-surface-variant text-xs font-semibold uppercase tracking-widest bg-surface-container-low/30">
+                <tr>
+                  <th className="py-4 pl-6 w-[30%]">Account Name</th>
+                  <th className="py-4 w-[20%] text-right">Balance</th>
+                  <th className="py-4 w-[20%]">Last Updated</th>
+                  <th className="py-4 w-[14%] text-center">Status</th>
+                  <th className="py-4 pr-6 w-[16%] text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="text-sm">
+                {accountGroups.map((group) => {
+                  const groupTotal = group.accounts.reduce((s, a) => s + a.balance, 0);
+                  const isExpanded = expandedGroups.has(group.label);
+
+                  return (
+                    <Fragment key={group.label}>
+                      {/* Group Header */}
+                      <tr
+                        onClick={() => toggleGroup(group.label)}
+                        className="bg-surface-container-low/50 cursor-pointer hover:bg-surface-container-low transition-colors"
                       >
-                        {formatCurrency(account.balance)}
-                      </div>
-                      <div className="col-span-3 text-sm text-on-surface-variant">
-                        {account.lastUpdated}
-                      </div>
-                      <div className="col-span-2 text-right">
-                        <span
-                          className="material-symbols-outlined"
-                          style={{
-                            fontVariationSettings: "'FILL' 1",
-                            color: account.status === "active" ? "#4edea3" : "#c6c6cd",
-                          }}
+                        <td className="px-6 py-3" colSpan={3}>
+                          <div className="flex items-center gap-3">
+                            <span
+                              className="material-symbols-outlined text-on-surface-variant transition-transform duration-200"
+                              style={{ transform: isExpanded ? "rotate(0deg)" : "rotate(-90deg)" }}
+                            >
+                              expand_more
+                            </span>
+                            <span className="font-bold text-sm uppercase tracking-wider text-on-surface">
+                              {group.label}
+                            </span>
+                            <span className="px-2 py-0.5 bg-surface-container-high rounded-full text-[10px] text-on-surface-variant font-bold">
+                              {group.accounts.length} ACCOUNTS
+                            </span>
+                          </div>
+                        </td>
+                        <td className="px-6 py-3 font-bold text-sm text-right" colSpan={2}>
+                          <span className={groupTotal < 0 ? "text-error" : "text-on-surface"}>
+                            {formatCurrency(groupTotal)}
+                          </span>
+                        </td>
+                      </tr>
+                      {/* Account Rows */}
+                      {isExpanded && group.accounts.map((account) => (
+                        <tr
+                          key={account.id}
+                          onClick={() => setEditAccount(account)}
+                          className="hover:bg-surface-container-high/30 transition-all cursor-pointer group"
                         >
-                          {account.status === "active" ? "check_circle" : "cancel"}
-                        </span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </section>
-            ))}
+                          <td className="py-5 pl-14 font-semibold text-on-surface">
+                            {account.name}
+                          </td>
+                          <td className={`py-5 text-right font-bold ${account.balance < 0 ? "text-error" : ""}`}>
+                            {formatCurrency(account.balance)}
+                          </td>
+                          <td className="py-5 text-on-surface-variant">
+                            {account.lastUpdated}
+                          </td>
+                          <td className="py-5 text-center">
+                            <span
+                              className="material-symbols-outlined"
+                              style={{
+                                fontVariationSettings: "'FILL' 1",
+                                color: account.status === "active" ? "#4edea3" : "#c6c6cd",
+                              }}
+                            >
+                              {account.status === "active" ? "check_circle" : "cancel"}
+                            </span>
+                          </td>
+                          <td className="py-5 pr-6 text-right">
+                            <button
+                              onClick={(e) => { e.stopPropagation(); setDeleteAccount(account); }}
+                              className="p-1.5 rounded-lg text-on-surface-variant opacity-0 group-hover:opacity-100 hover:bg-error-container/30 hover:text-error transition-all"
+                            >
+                              <span className="material-symbols-outlined text-[18px]">delete</span>
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </Fragment>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
         </div>
 
-        {/* Sidebar: Net Worth */}
+        {/* Sidebar */}
         <div className="col-span-12 lg:col-span-4">
-          <div className="bg-primary rounded-lg p-6 text-on-primary sticky top-24 shadow-ambient">
-            <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-on-primary/60 mb-2">
-              Est. Net Worth
-            </p>
-            <p className="text-3xl font-black tracking-tight">
-              {formatCurrency(netWorth)}
-            </p>
-            <p className="text-[10px] font-bold text-tertiary-fixed mt-1">
-              +2.4% this month
-            </p>
-            <div className="mt-6 space-y-3">
-              {accountGroups.map((group) => {
-                const total = group.accounts.reduce(
-                  (s, a) => s + a.balance,
-                  0
-                );
-                return (
-                  <div
-                    key={group.label}
-                    className="flex justify-between text-xs"
-                  >
-                    <span className="text-on-primary/70">{group.label}</span>
-                    <span className="font-bold">{formatCurrency(total)}</span>
+          <div className="bg-surface-container-lowest rounded-xl shadow-ambient flex flex-col overflow-hidden sticky top-24">
+            {/* Net Worth (dark section) */}
+            <div className="bg-primary-container p-6 text-on-primary relative overflow-hidden">
+              <div className="relative z-10">
+                <span className="text-[10px] font-bold text-on-primary/50 uppercase tracking-widest">
+                  Est. Net Worth
+                </span>
+                <h2 className="text-2xl font-bold tracking-tighter mt-1">
+                  {formatCurrency(netWorth)}
+                </h2>
+                <div className="mt-4 flex items-center gap-2">
+                  <div className="bg-[#059669]/20 text-[#34d399] px-2 py-1 text-[10px] font-bold flex items-center gap-1 rounded">
+                    <span className="material-symbols-outlined text-xs">trending_up</span>
+                    2.4%
                   </div>
-                );
-              })}
+                  <span className="text-[10px] text-on-primary/50">this month</span>
+                </div>
+              </div>
+              <div className="absolute -bottom-6 -right-6 w-24 h-24 bg-on-primary/5 rounded-full blur-2xl" />
+            </div>
+            {/* Breakdown (white section) */}
+            <div className="p-6">
+              <h3 className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant mb-6">
+                Breakdown
+              </h3>
+              <div className="space-y-4">
+                {accountGroups.map((group) => {
+                  const total = group.accounts.reduce((s, a) => s + a.balance, 0);
+                  const percent = netWorth !== 0 ? Math.abs(Math.round((total / netWorth) * 100)) : 0;
+                  const isNegative = total < 0;
+                  return (
+                    <div key={group.label} className="space-y-2">
+                      <div className="flex justify-between items-center">
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-semibold text-on-surface">{group.label}</span>
+                          <span className="text-[10px] text-on-surface-variant">{percent}%</span>
+                        </div>
+                        <span className={`text-sm font-bold tabular-nums ${isNegative ? "text-error" : ""}`}>
+                          {formatCurrency(total)}
+                        </span>
+                      </div>
+                      <div className="h-1.5 w-full bg-surface-container-low rounded-full overflow-hidden">
+                        <div
+                          className={`h-full rounded-full transition-all ${isNegative ? "bg-error/60" : "bg-primary-container"}`}
+                          style={{ width: `${Math.min(percent, 100)}%` }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           </div>
         </div>
       </div>
+
+      {/* Modals */}
+      <AccountSheet open={addOpen} onOpenChange={setAddOpen} />
+      <AccountSheet open={!!editAccount} onOpenChange={(v) => { if (!v) setEditAccount(null); }} account={editAccount} />
+      <DeleteAccountDialog open={!!deleteAccount} onOpenChange={(v) => { if (!v) setDeleteAccount(null); }} account={deleteAccount} />
     </div>
   );
 }
