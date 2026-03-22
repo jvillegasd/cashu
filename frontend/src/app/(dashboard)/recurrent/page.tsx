@@ -7,6 +7,8 @@ import { formatCurrency } from "@/lib/currency";
 import { cn } from "@/lib/utils";
 import { RecurrentItemSheet } from "@/components/recurrent/recurrent-item-sheet";
 import { RecurrentFilterSheet } from "@/components/recurrent/recurrent-filter-sheet";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { toast } from "sonner";
 import type { RecurrentTransaction } from "@/types";
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
@@ -86,6 +88,7 @@ export default function RecurrentPage() {
   const [addOpen, setAddOpen] = useState(false);
   const [filterOpen, setFilterOpen] = useState(false);
   const [editItem, setEditItem] = useState<RecurrentTransaction | null>(null);
+  const [deleteItem, setDeleteItem] = useState<RecurrentTransaction | null>(null);
 
   const toggleGroup = (name: string) => {
     setExpandedGroups((prev) => {
@@ -193,16 +196,15 @@ export default function RecurrentPage() {
                         </span>
                       </div>
                     </td>
-                    <td className={cn("px-6 py-3 font-bold text-sm text-right", groupTotal < 0 ? "text-on-tertiary-fixed-variant" : "text-on-surface-variant")} colSpan={2}>
-                      {groupTotal < 0 ? "+" : "-"}{formatCurrency(Math.abs(groupTotal))} Total
-                    </td>
+                    <td colSpan={2} />
+
                   </tr>
                   {/* Group Items */}
                   {isExpanded && items.map((tx) => (
                     <tr
                       key={tx.id}
                       onClick={() => setEditItem(tx)}
-                      className="hover:bg-surface-container-high/30 transition-colors cursor-pointer"
+                      className="hover:bg-surface-container-high/30 transition-colors cursor-pointer group"
                     >
                       <td className="px-6 py-5 font-semibold text-on-surface pl-14">
                         {tx.merchant}
@@ -222,12 +224,20 @@ export default function RecurrentPage() {
                         {tx.amount < 0 ? "+ " : "- "}{formatCurrency(Math.abs(tx.amount))}
                       </td>
                       <td className="px-6 py-5">
-                        <span
-                          className="material-symbols-outlined"
-                          style={{ fontVariationSettings: "'FILL' 1", color: tx.status === "active" ? "#4edea3" : "#c6c6cd" }}
-                        >
-                          {tx.status === "active" ? "check_circle" : "radio_button_unchecked"}
-                        </span>
+                        <div className="flex items-center justify-between">
+                          <span
+                            className="material-symbols-outlined"
+                            style={{ fontVariationSettings: "'FILL' 1", color: tx.status === "active" ? "#4edea3" : "#c6c6cd" }}
+                          >
+                            {tx.status === "active" ? "check_circle" : "radio_button_unchecked"}
+                          </span>
+                          <button
+                            onClick={(e) => { e.stopPropagation(); setDeleteItem(tx); }}
+                            className="p-1.5 rounded-lg text-on-surface-variant opacity-0 group-hover:opacity-100 hover:bg-error-container/30 hover:text-error transition-all"
+                          >
+                            <span className="material-symbols-outlined text-[18px]">delete</span>
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -291,6 +301,58 @@ export default function RecurrentPage() {
       <RecurrentItemSheet open={addOpen} onOpenChange={setAddOpen} />
       <RecurrentItemSheet open={!!editItem} onOpenChange={(v) => { if (!v) setEditItem(null); }} item={editItem} />
       <RecurrentFilterSheet open={filterOpen} onOpenChange={setFilterOpen} />
+      <Dialog open={!!deleteItem} onOpenChange={(v) => { if (!v) setDeleteItem(null); }}>
+        <DialogContent className="bg-surface-container-lowest rounded-xl max-w-[440px] p-0 border-none shadow-ambient">
+          <div className="p-8 flex flex-col items-center text-center">
+            <div className="w-14 h-14 bg-error-container flex items-center justify-center mb-6 rounded-lg">
+              <span className="material-symbols-outlined text-error text-[28px]">delete</span>
+            </div>
+            <h2 className="text-2xl font-bold text-on-surface mb-3">Delete Recurrent Item?</h2>
+            <p className="text-on-surface-variant leading-relaxed mb-8">
+              Are you sure you want to delete this recurring item? Future scheduled payments will be cancelled.
+            </p>
+            <div className="w-full grid grid-cols-2 gap-3">
+              <button
+                onClick={() => setDeleteItem(null)}
+                className="w-full py-3 rounded-lg text-on-surface font-semibold bg-surface-container-low hover:bg-surface-container-high transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => {
+                  const name = deleteItem?.merchant;
+                  setDeleteItem(null);
+                  toast.custom(() => (
+                    <div className="flex items-center gap-4 bg-surface-container-lowest shadow-ambient p-4 pr-6 rounded-xl border-l-4 border-[#4edea3]">
+                      <div className="w-10 h-10 bg-tertiary-fixed rounded-lg flex items-center justify-center shrink-0">
+                        <span className="material-symbols-outlined text-on-tertiary-fixed font-bold">check</span>
+                      </div>
+                      <div className="flex flex-col">
+                        <p className="text-on-surface font-bold text-sm tracking-tight">Recurrent Item Deleted</p>
+                        <p className="text-on-surface-variant text-xs font-medium">{name}</p>
+                      </div>
+                    </div>
+                  ), { position: "bottom-left", duration: 4000 });
+                }}
+                className="w-full py-3 rounded-lg bg-error text-on-primary font-semibold hover:opacity-90 transition-opacity"
+              >
+                Delete
+              </button>
+            </div>
+          </div>
+          {deleteItem && (
+            <div className="bg-surface-container-low px-8 py-4 border-t border-outline-variant/10 flex justify-between items-center rounded-b-xl">
+              <div className="flex items-center gap-2">
+                <span className="material-symbols-outlined text-on-surface-variant text-[18px]">autorenew</span>
+                <span className="text-[11px] font-medium text-on-surface-variant uppercase tracking-wider">{deleteItem.merchant}</span>
+              </div>
+              <span className="text-[11px] font-bold text-on-surface">
+                {formatCurrency(Math.abs(deleteItem.amount))}/{deleteItem.cadence}
+              </span>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

@@ -54,10 +54,9 @@ export default function AccountsPage() {
               <thead className="text-on-surface-variant text-xs font-semibold uppercase tracking-widest bg-surface-container-low/30">
                 <tr>
                   <th className="py-4 pl-6 w-[30%]">Account Name</th>
-                  <th className="py-4 w-[20%] text-right">Balance</th>
-                  <th className="py-4 w-[20%]">Last Updated</th>
-                  <th className="py-4 w-[14%] text-center">Status</th>
-                  <th className="py-4 pr-6 w-[16%] text-right">Actions</th>
+                  <th className="py-4 w-[22%] text-right pr-6">Balance</th>
+                  <th className="py-4 w-[24%] pl-4">Last Updated</th>
+                  <th className="py-4 pr-6 w-[24%] text-center">Status</th>
                 </tr>
               </thead>
               <tbody className="text-sm">
@@ -88,11 +87,7 @@ export default function AccountsPage() {
                             </span>
                           </div>
                         </td>
-                        <td className="px-6 py-3 font-bold text-sm text-right" colSpan={2}>
-                          <span className={groupTotal < 0 ? "text-error" : "text-on-surface"}>
-                            {formatCurrency(groupTotal)}
-                          </span>
-                        </td>
+                        <td colSpan={2} />
                       </tr>
                       {/* Account Rows */}
                       {isExpanded && group.accounts.map((account) => (
@@ -104,30 +99,32 @@ export default function AccountsPage() {
                           <td className="py-5 pl-14 font-semibold text-on-surface">
                             {account.name}
                           </td>
-                          <td className={`py-5 text-right font-bold ${account.balance < 0 ? "text-error" : ""}`}>
+                          <td className={`py-5 text-right pr-6 font-bold ${account.balance < 0 ? "text-error" : ""}`}>
                             {formatCurrency(account.balance)}
                           </td>
-                          <td className="py-5 text-on-surface-variant">
+                          <td className="py-5 text-on-surface-variant pl-4">
                             {account.lastUpdated}
                           </td>
-                          <td className="py-5 text-center">
-                            <span
-                              className="material-symbols-outlined"
-                              style={{
-                                fontVariationSettings: "'FILL' 1",
-                                color: account.status === "active" ? "#4edea3" : "#c6c6cd",
-                              }}
-                            >
-                              {account.status === "active" ? "check_circle" : "cancel"}
-                            </span>
-                          </td>
-                          <td className="py-5 pr-6 text-right">
-                            <button
-                              onClick={(e) => { e.stopPropagation(); setDeleteAccount(account); }}
-                              className="p-1.5 rounded-lg text-on-surface-variant opacity-0 group-hover:opacity-100 hover:bg-error-container/30 hover:text-error transition-all"
-                            >
-                              <span className="material-symbols-outlined text-[18px]">delete</span>
-                            </button>
+                          <td className="py-5 pr-6">
+                            <div className="flex items-center">
+                              <div className="flex-1 flex justify-center">
+                                <span
+                                  className="material-symbols-outlined"
+                                  style={{
+                                    fontVariationSettings: "'FILL' 1",
+                                    color: account.status === "active" ? "#4edea3" : "#c6c6cd",
+                                  }}
+                                >
+                                  {account.status === "active" ? "check_circle" : "cancel"}
+                                </span>
+                              </div>
+                              <button
+                                onClick={(e) => { e.stopPropagation(); setDeleteAccount(account); }}
+                                className="p-1.5 rounded-lg text-on-surface-variant opacity-0 group-hover:opacity-100 hover:bg-error-container/30 hover:text-error transition-all shrink-0"
+                              >
+                                <span className="material-symbols-outlined text-[18px]">delete</span>
+                              </button>
+                            </div>
                           </td>
                         </tr>
                       ))}
