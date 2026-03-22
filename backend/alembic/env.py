@@ -10,6 +10,7 @@ from alembic import context
 from src.settings import settings
 from src.models import Base
 from src.auth.models import *  # noqa: F403
+from src.budget.models import *  # noqa: F403
 from src.security.models import *  # noqa: F403
 from src.tenant.models import *  # noqa: F403
 

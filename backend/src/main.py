@@ -3,6 +3,14 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from src.auth.router import router as auth_router
+from src.budget.router import (
+    account_router,
+    budget_router,
+    category_group_router,
+    category_router,
+    recurrent_router,
+    transaction_router,
+)
 from src.middlewares import (
     ResponseTimeMiddleware,
     SecurityHeadersMiddleware,
@@ -45,6 +53,12 @@ app = FastAPI(
 
 app.include_router(auth_router)
 app.include_router(tenant_router)
+app.include_router(account_router)
+app.include_router(category_group_router)
+app.include_router(category_router)
+app.include_router(transaction_router)
+app.include_router(recurrent_router)
+app.include_router(budget_router)
 
 
 @app.get("/healthcheck", include_in_schema=False)
