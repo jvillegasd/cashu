@@ -1,7 +1,7 @@
 [project]
-name = "python-template"
-version = "1.1.0"
-description = "Python project template"
+name = "cashu-backend"
+version = "0.0.1"
+description = "Python backend for cashu operations"
 authors = [
     {name = "jvillegasd", email = "johnnyvillegaslrs@gmail.com"}
 ]
