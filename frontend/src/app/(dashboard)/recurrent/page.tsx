@@ -2,7 +2,7 @@
 
 import { useState, Fragment } from "react";
 import { PageHeader } from "@/components/layout/page-header";
-import { recurrentTransactions } from "@/lib/mock-data";
+import { recurrentTransactions, transactions } from "@/lib/mock-data";
 import { formatCurrency } from "@/lib/currency";
 import { cn } from "@/lib/utils";
 import { RecurrentItemSheet } from "@/components/recurrent/recurrent-item-sheet";
@@ -90,6 +90,11 @@ export default function RecurrentPage() {
   const [editItem, setEditItem] = useState<RecurrentTransaction | null>(null);
   const [deleteItem, setDeleteItem] = useState<RecurrentTransaction | null>(null);
 
+  // Filter state
+  const [filterMerchant, setFilterMerchant] = useState("");
+  const [filterCadence, setFilterCadence] = useState<string | null>(null);
+  const [filterCurrentMonth, setFilterCurrentMonth] = useState(false);
+
   const toggleGroup = (name: string) => {
     setExpandedGroups((prev) => {
       const next = new Set(prev);
@@ -99,12 +104,22 @@ export default function RecurrentPage() {
     });
   };
 
-  // Pagination
-  const total = recurrentTransactions.length;
+  // Apply filters
+  const now = new Date();
+  const currentMonthPrefix = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  const filtered = recurrentTransactions.filter((tx) => {
+    if (filterMerchant && !tx.merchant.toLowerCase().includes(filterMerchant.toLowerCase())) return false;
+    if (filterCadence && tx.cadence !== filterCadence.toLowerCase()) return false;
+    if (filterCurrentMonth && !tx.nextBillingDate.startsWith(currentMonthPrefix)) return false;
+    return true;
+  });
+
+  // Pagination on filtered
+  const total = filtered.length;
   const totalPages = Math.ceil(total / pageSize);
   const start = (page - 1) * pageSize;
   const end = Math.min(start + pageSize, total);
-  const visible = recurrentTransactions.slice(start, end);
+  const visible = filtered.slice(start, end);
   const hasPrev = page > 1;
   const hasNext = page < totalPages;
 
@@ -118,7 +133,27 @@ export default function RecurrentPage() {
     {} as Record<string, typeof recurrentTransactions>
   );
 
-  const monthlyBurn = recurrentTransactions.filter((t) => t.amount > 0).reduce((s, t) => s + t.amount, 0);
+  const monthlyBurn = filtered.filter((t) => t.amount > 0).reduce((s, t) => s + t.amount, 0);
+
+  // Month overview: expected vs received (from filtered set)
+  const recurrentExpenses = filtered.filter((t) => t.amount > 0);
+  const recurrentIncomes = filtered.filter((t) => t.amount < 0);
+  const expectedExpenses = recurrentExpenses.reduce((s, t) => s + t.amount, 0);
+  const expectedIncome = recurrentIncomes.reduce((s, t) => s + Math.abs(t.amount), 0);
+
+  const currentMonthStr = currentMonthPrefix;
+  const filteredIds = new Set(filtered.map((t) => t.id));
+  const linkedThisMonth = transactions.filter(
+    (t) => t.recurrentId && filteredIds.has(t.recurrentId) && t.date.startsWith(currentMonthStr)
+  );
+  const receivedIncome = linkedThisMonth
+    .filter((t) => t.isIncome)
+    .reduce((s, t) => s + t.amount, 0);
+  const receivedExpenses = linkedThisMonth
+    .filter((t) => !t.isIncome)
+    .reduce((s, t) => s + Math.abs(t.amount), 0);
+
+  const hasActiveFilters = !!filterMerchant || !!filterCadence || filterCurrentMonth;
 
   function handlePageSizeChange(newSize: number) {
     setPageSize(newSize);
@@ -141,10 +176,16 @@ export default function RecurrentPage() {
       <div className="flex flex-wrap items-center gap-4 mb-6 justify-end">
         <button
           onClick={() => setFilterOpen(true)}
-          className="flex items-center gap-2 px-4 py-2 text-on-surface-variant bg-surface-container-lowest rounded-lg text-sm font-medium hover:bg-surface-container-high transition-colors shadow-ambient"
+          className={cn(
+            "flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors shadow-ambient",
+            hasActiveFilters
+              ? "bg-primary-container text-on-primary"
+              : "text-on-surface-variant bg-surface-container-lowest hover:bg-surface-container-high"
+          )}
         >
           <span className="material-symbols-outlined text-sm">filter_list</span>
           Filter
+          {hasActiveFilters && <span className="w-1.5 h-1.5 rounded-full bg-tertiary-fixed" />}
         </button>
         <button
           onClick={() => setAddOpen(true)}
@@ -155,7 +196,9 @@ export default function RecurrentPage() {
         </button>
       </div>
 
+      <div className="grid grid-cols-12 gap-8 items-start">
       {/* Table */}
+      <div className={cn("transition-all duration-300", filterCurrentMonth ? "col-span-12 lg:col-span-9" : "col-span-12")}>
       <div className="bg-surface-container-lowest rounded-xl shadow-ambient overflow-hidden">
         <table className="w-full text-left border-separate border-spacing-y-0 table-fixed">
           <thead>
@@ -296,11 +339,96 @@ export default function RecurrentPage() {
           </div>
         </div>
       </div>
+      </div>
+
+      {/* Sidebar */}
+      <div className="col-span-12 lg:col-span-3 sticky top-24">
+        {filterCurrentMonth && (
+          <div className="bg-surface-container-lowest rounded-xl shadow-ambient flex flex-col overflow-hidden animate-in fade-in slide-in-from-right-4 duration-300">
+            {/* Income (dark section) */}
+            <div className="bg-primary-container p-5 text-on-primary relative overflow-hidden">
+              <div className="relative z-10">
+                <div className="flex items-center gap-2 mb-3">
+                  <span className="material-symbols-outlined text-on-primary/70 text-sm">trending_up</span>
+                  <span className="text-[10px] font-bold uppercase tracking-widest text-on-primary/50">Income</span>
+                </div>
+                <div className="space-y-2">
+                  <div className="flex justify-between items-baseline">
+                    <div className="flex items-center gap-1">
+                      <span className="text-[11px] text-on-primary/60">Expected</span>
+                      <div className="relative group/tip">
+                        <span className="material-symbols-outlined text-on-primary/40 text-[12px] cursor-help">info</span>
+                        <div className="absolute bottom-full right-0 mb-2 px-3 py-2 bg-surface-container-lowest text-on-surface text-[11px] rounded-lg leading-relaxed w-48 opacity-0 invisible group-hover/tip:opacity-100 group-hover/tip:visible transition-all duration-200 shadow-ambient pointer-events-none z-10">
+                          Income may fluctuate. This is an approximation.
+                        </div>
+                      </div>
+                    </div>
+                    <span className="text-sm font-bold tabular-nums">{formatCurrency(expectedIncome)}</span>
+                  </div>
+                  <div className="flex justify-between items-baseline">
+                    <span className="text-[11px] text-on-primary/60">Received</span>
+                    <span className="text-sm font-bold text-[#34d399] tabular-nums">{formatCurrency(receivedIncome)}</span>
+                  </div>
+                  <div className="h-1 w-full bg-on-primary/10 rounded-full overflow-hidden">
+                    <div
+                      className="h-full bg-tertiary-fixed rounded-full transition-all"
+                      style={{ width: `${expectedIncome > 0 ? Math.min((receivedIncome / expectedIncome) * 100, 100) : 0}%` }}
+                    />
+                  </div>
+                </div>
+              </div>
+              <div className="absolute -bottom-6 -right-6 w-20 h-20 bg-on-primary/5 rounded-full blur-2xl" />
+            </div>
+
+            {/* Expenses (white section) */}
+            <div className="p-5 space-y-3">
+              <div className="flex items-center gap-2">
+                <span className="material-symbols-outlined text-error text-sm">trending_down</span>
+                <span className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant">Expenses</span>
+              </div>
+              <div className="space-y-2">
+                <div className="flex justify-between items-baseline">
+                  <div className="flex items-center gap-1">
+                    <span className="text-[11px] text-on-surface-variant">Expected</span>
+                    <div className="relative group/tip2">
+                      <span className="material-symbols-outlined text-on-surface-variant/40 text-[12px] cursor-help">info</span>
+                      <div className="absolute bottom-full right-0 mb-2 px-3 py-2 bg-primary-container text-on-primary text-[11px] rounded-lg leading-relaxed w-48 opacity-0 invisible group-hover/tip2:opacity-100 group-hover/tip2:visible transition-all duration-200 shadow-ambient pointer-events-none z-10">
+                        Expenses may vary. This is based on your recurring items.
+                      </div>
+                    </div>
+                  </div>
+                  <span className="text-sm font-bold text-error tabular-nums">-{formatCurrency(expectedExpenses)}</span>
+                </div>
+                <div className="flex justify-between items-baseline">
+                  <span className="text-[11px] text-on-surface-variant">Paid</span>
+                  <span className="text-sm font-bold text-on-surface tabular-nums">-{formatCurrency(receivedExpenses)}</span>
+                </div>
+                <div className="h-1 w-full bg-surface-container-low rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-error/60 rounded-full transition-all"
+                    style={{ width: `${expectedExpenses > 0 ? Math.min((receivedExpenses / expectedExpenses) * 100, 100) : 0}%` }}
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+      </div>
 
       {/* Modals */}
       <RecurrentItemSheet open={addOpen} onOpenChange={setAddOpen} />
       <RecurrentItemSheet open={!!editItem} onOpenChange={(v) => { if (!v) setEditItem(null); }} item={editItem} />
-      <RecurrentFilterSheet open={filterOpen} onOpenChange={setFilterOpen} />
+      <RecurrentFilterSheet
+        open={filterOpen}
+        onOpenChange={setFilterOpen}
+        onApply={(f) => {
+          setFilterMerchant(f.merchant);
+          setFilterCadence(f.cadence);
+          setFilterCurrentMonth(f.currentMonthOnly);
+          setPage(1);
+        }}
+      />
       <Dialog open={!!deleteItem} onOpenChange={(v) => { if (!v) setDeleteItem(null); }}>
         <DialogContent className="bg-surface-container-lowest rounded-xl max-w-[440px] p-0 border-none shadow-ambient">
           <div className="p-8 flex flex-col items-center text-center">
