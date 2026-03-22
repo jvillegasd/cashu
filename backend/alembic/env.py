@@ -9,10 +9,14 @@ from alembic import context
 
 from src.settings import settings
 from src.models import Base
+from src.account.models import *  # noqa: F403
 from src.auth.models import *  # noqa: F403
-from src.budget.models import *  # noqa: F403
+from src.budget_allocation.models import *  # noqa: F403
+from src.category.models import *  # noqa: F403
+from src.recurrent.models import *  # noqa: F403
 from src.security.models import *  # noqa: F403
 from src.tenant.models import *  # noqa: F403
+from src.transaction.models import *  # noqa: F403
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.

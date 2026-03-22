@@ -2,15 +2,12 @@ from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from src.account.router import router as account_router
 from src.auth.router import router as auth_router
-from src.budget.router import (
-    account_router,
-    budget_router,
-    category_group_router,
-    category_router,
-    recurrent_router,
-    transaction_router,
-)
+from src.budget_allocation.router import router as budget_router
+from src.category.router import category_group_router, category_router
+from src.recurrent.router import router as recurrent_router
+from src.transaction.router import router as transaction_router
 from src.middlewares import (
     ResponseTimeMiddleware,
     SecurityHeadersMiddleware,

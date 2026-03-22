@@ -8,15 +8,12 @@ and provides transaction management capabilities similar to C#'s DbContext.
 from typing import Optional, TypeVar
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from src.account.repositories import AccountRepository
 from src.auth.repositories import AuthRefreshTokenRepository, AuthUserRepository
-from src.budget.repositories import (
-    AccountRepository,
-    BudgetRepository,
-    CategoryGroupRepository,
-    CategoryRepository,
-    RecurrentTransactionRepository,
-    TransactionRepository,
-)
+from src.budget_allocation.repositories import BudgetRepository
+from src.category.repositories import CategoryGroupRepository, CategoryRepository
+from src.recurrent.repositories import RecurrentTransactionRepository
+from src.transaction.repositories import TransactionRepository
 from src.interfaces import IUnitOfWork
 from src.security.repositories import (
     SecurityPermissionRepository,
