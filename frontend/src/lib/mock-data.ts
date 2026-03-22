@@ -49,8 +49,8 @@ function d(day: number): string {
 
 export const transactions: Transaction[] = [
   // Day 1
-  { id: 1, date: d(1), category: "Salary", categoryGroup: "Income", payee: "Employer Inc.", amount: 6200, currency: "USD", account: "Checking", notes: "Monthly salary", isIncome: true },
-  { id: 2, date: d(1), category: "Internet", categoryGroup: "Housing", payee: "Comcast", amount: -79.99, currency: "USD", account: "Checking", notes: "Monthly internet", isIncome: false },
+  { id: 1, date: d(1), category: "Salary", categoryGroup: "Income", payee: "Employer Inc.", amount: 6200, currency: "USD", account: "Checking", notes: "Monthly salary", isIncome: true, recurrentId: 18 },
+  { id: 2, date: d(1), category: "Internet", categoryGroup: "Housing", payee: "Comcast", amount: -79.99, currency: "USD", account: "Checking", notes: "Monthly internet", isIncome: false, recurrentId: 4 },
   // Day 2
   { id: 3, date: d(2), category: "Groceries", categoryGroup: "Lifestyle", payee: "Trader Joe's", amount: -87.30, currency: "USD", account: "Credit Card", notes: "Weekly groceries", isIncome: false },
   // Day 3
@@ -62,7 +62,7 @@ export const transactions: Transaction[] = [
   { id: 7, date: d(5), category: "Dining", categoryGroup: "Lifestyle", payee: "Chipotle", amount: -14.85, currency: "USD", account: "Credit Card", notes: "Lunch", isIncome: false },
   { id: 8, date: d(5), category: "Spotify", categoryGroup: "Subscriptions", payee: "Spotify", amount: -9.99, currency: "USD", account: "Credit Card", notes: "", isIncome: false },
   // Day 7
-  { id: 9, date: d(7), category: "Rent", categoryGroup: "Housing", payee: "Landlord", amount: -2400, currency: "USD", account: "Checking", notes: "Monthly rent", isIncome: false },
+  { id: 9, date: d(7), category: "Rent", categoryGroup: "Housing", payee: "Landlord", amount: -2400, currency: "USD", account: "Checking", notes: "Monthly rent", isIncome: false, recurrentId: 1 },
   // Day 8
   { id: 10, date: d(8), category: "Electricity", categoryGroup: "Housing", payee: "Power Co.", amount: -150, currency: "USD", account: "Checking", notes: "Monthly bill", isIncome: false },
   { id: 11, date: d(8), category: "Groceries", categoryGroup: "Lifestyle", payee: "Whole Foods", amount: -124.50, currency: "USD", account: "Checking", notes: "Weekly groceries", isIncome: false },
@@ -70,7 +70,7 @@ export const transactions: Transaction[] = [
   { id: 12, date: d(10), category: "Dining", categoryGroup: "Lifestyle", payee: "Olive Garden", amount: -62.30, currency: "USD", account: "Credit Card", notes: "Dinner with friends", isIncome: false },
   { id: 13, date: d(10), category: "Gas", categoryGroup: "Transport", payee: "BP Station", amount: -38.70, currency: "USD", account: "Credit Card", notes: "", isIncome: false },
   // Day 12
-  { id: 14, date: d(12), category: "Netflix", categoryGroup: "Subscriptions", payee: "Netflix", amount: -15.99, currency: "USD", account: "Credit Card", notes: "", isIncome: false },
+  { id: 14, date: d(12), category: "Netflix", categoryGroup: "Subscriptions", payee: "Netflix", amount: -15.99, currency: "USD", account: "Credit Card", notes: "", isIncome: false, recurrentId: 5 },
   { id: 15, date: d(12), category: "Gym", categoryGroup: "Subscriptions", payee: "Planet Fitness", amount: -24.99, currency: "USD", account: "Credit Card", notes: "Monthly membership", isIncome: false },
   // Day 14
   { id: 16, date: d(14), category: "Groceries", categoryGroup: "Lifestyle", payee: "Costco", amount: -215.60, currency: "USD", account: "Checking", notes: "Bulk shopping", isIncome: false },

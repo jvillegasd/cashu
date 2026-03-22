@@ -9,6 +9,7 @@ export interface Transaction {
   account: string;
   notes: string;
   isIncome: boolean;
+  recurrentId?: number;
 }
 
 export interface Account {

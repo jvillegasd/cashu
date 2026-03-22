@@ -55,10 +55,12 @@ function RecurrenceOptionsView({
   onBack,
   onCreateNew,
   onClose,
+  onLink,
 }: {
   onBack: () => void;
   onCreateNew: () => void;
   onClose: () => void;
+  onLink: (recurrentId: number) => void;
 }) {
   const [search, setSearch] = useState("");
 
@@ -66,9 +68,9 @@ function RecurrenceOptionsView({
     rt.merchant.toLowerCase().includes(search.toLowerCase())
   );
 
-  function handleLink(merchantName: string) {
-    onClose();
-    showSuccessToast("Transaction Linked", `Linked to "${merchantName}" recurring plan`);
+  function handleLink(rt: typeof recurrentTransactions[0]) {
+    onLink(rt.id);
+    showSuccessToast("Transaction Linked", `Linked to "${rt.merchant}" recurring plan`);
   }
 
   return (
@@ -145,7 +147,7 @@ function RecurrenceOptionsView({
                 filtered.map((rt, i) => (
                   <div
                     key={rt.id}
-                    onClick={() => handleLink(rt.merchant)}
+                    onClick={() => handleLink(rt)}
                     className={cn(
                       "p-4 flex justify-between items-center hover:bg-surface-container-high cursor-pointer transition-colors",
                       i < filtered.length - 1 && "border-b border-outline-variant/10"
@@ -461,23 +463,52 @@ export function UpdateTransactionSheet({ open, onOpenChange, transaction }: Upda
   const [account, setAccount] = useState("");
   const [notes, setNotes] = useState("");
   const [errors, setErrors] = useState<FormErrors>({});
+  const [linkedRecurrentId, setLinkedRecurrentId] = useState<number | null>(null);
 
   const allCategories = categoryGroups.flatMap((g) => g.categories);
   const allAccounts = accountGroups.flatMap((g) => g.accounts);
+  const linkedRecurrent = linkedRecurrentId
+    ? recurrentTransactions.find((rt) => rt.id === linkedRecurrentId) ?? null
+    : null;
 
   useEffect(() => {
     if (transaction) {
       setType(transaction.isIncome ? "income" : "expense");
       setAmount(String(Math.abs(transaction.amount)));
       setDate(transaction.date);
-      setPayee(transaction.payee);
-      setCategory(transaction.category);
+      setLinkedRecurrentId(transaction.recurrentId ?? null);
+
+      // If linked, use recurrent item's merchant and category
+      const rt = transaction.recurrentId
+        ? recurrentTransactions.find((r) => r.id === transaction.recurrentId)
+        : null;
+      setPayee(rt ? rt.merchant : transaction.payee);
+      setCategory(rt ? rt.category : transaction.category);
       setAccount(transaction.account);
       setNotes(transaction.notes);
       setErrors({});
       setView("edit");
     }
   }, [transaction]);
+
+  function handleLink(recurrentId: number) {
+    const rt = recurrentTransactions.find((r) => r.id === recurrentId);
+    if (rt) {
+      setLinkedRecurrentId(recurrentId);
+      setPayee(rt.merchant);
+      setCategory(rt.category);
+    }
+    setView("edit");
+  }
+
+  function handleUnlink() {
+    setLinkedRecurrentId(null);
+    if (transaction) {
+      setPayee(transaction.payee);
+      setCategory(transaction.category);
+    }
+    showSuccessToast("Unlinked", "Transaction is no longer recurring");
+  }
 
   function validate(): boolean {
     const newErrors: FormErrors = {};
@@ -515,6 +546,7 @@ export function UpdateTransactionSheet({ open, onOpenChange, transaction }: Upda
             onBack={() => setView("edit")}
             onCreateNew={() => setView("create-recurrent")}
             onClose={handleClose}
+            onLink={handleLink}
           />
         )}
 
@@ -597,12 +629,21 @@ export function UpdateTransactionSheet({ open, onOpenChange, transaction }: Upda
                   {errors.date && <p className="text-xs font-medium text-error">{errors.date}</p>}
                 </div>
                 <div className="space-y-2">
-                  <label className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant">Payee</label>
+                  <label className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant">
+                    Payee {linkedRecurrent && <span className="text-on-surface-variant/50">(from recurring)</span>}
+                  </label>
                   <div className="relative">
-                    <input value={payee} onChange={(e) => { setPayee(e.target.value); setErrors((p) => ({ ...p, payee: undefined })); }}
-                      className={cn("w-full bg-surface-container-low border-none rounded-lg p-4 text-on-surface focus:ring-2 focus:ring-primary-container/10 transition-shadow placeholder:text-surface-dim outline-none", errors.payee && "ring-2 ring-error/30")}
+                    <input value={payee} onChange={(e) => { if (!linkedRecurrent) { setPayee(e.target.value); setErrors((p) => ({ ...p, payee: undefined })); } }}
+                      readOnly={!!linkedRecurrent}
+                      className={cn(
+                        "w-full bg-surface-container-low border-none rounded-lg p-4 text-on-surface focus:ring-2 focus:ring-primary-container/10 transition-shadow placeholder:text-surface-dim outline-none",
+                        errors.payee && "ring-2 ring-error/30",
+                        linkedRecurrent && "opacity-60 cursor-not-allowed"
+                      )}
                       placeholder="Where did it go?" type="text" />
-                    <span className="material-symbols-outlined absolute right-4 top-1/2 -translate-y-1/2 text-on-surface-variant pointer-events-none">store</span>
+                    <span className="material-symbols-outlined absolute right-4 top-1/2 -translate-y-1/2 text-on-surface-variant pointer-events-none">
+                      {linkedRecurrent ? "lock" : "store"}
+                    </span>
                   </div>
                   {errors.payee && <p className="text-xs font-medium text-error">{errors.payee}</p>}
                 </div>
@@ -611,11 +652,20 @@ export function UpdateTransactionSheet({ open, onOpenChange, transaction }: Upda
               {/* Category & Account */}
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <label className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant">Category</label>
-                  <select value={category} onChange={(e) => setCategory(e.target.value)}
-                    className="w-full bg-surface-container-low border-none rounded-lg p-4 text-on-surface focus:ring-2 focus:ring-primary-container/10 appearance-none outline-none">
-                    {allCategories.map((c) => (<option key={c.id} value={c.name}>{c.name}</option>))}
-                  </select>
+                  <label className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant">
+                    Category {linkedRecurrent && <span className="text-on-surface-variant/50">(from recurring)</span>}
+                  </label>
+                  {linkedRecurrent ? (
+                    <div className="w-full bg-surface-container-low rounded-lg p-4 text-on-surface opacity-60 cursor-not-allowed flex items-center justify-between">
+                      <span>{category}</span>
+                      <span className="material-symbols-outlined text-on-surface-variant text-sm">lock</span>
+                    </div>
+                  ) : (
+                    <select value={category} onChange={(e) => setCategory(e.target.value)}
+                      className="w-full bg-surface-container-low border-none rounded-lg p-4 text-on-surface focus:ring-2 focus:ring-primary-container/10 appearance-none outline-none">
+                      {allCategories.map((c) => (<option key={c.id} value={c.name}>{c.name}</option>))}
+                    </select>
+                  )}
                 </div>
                 <div className="space-y-2">
                   <label className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant">Account</label>
@@ -626,15 +676,42 @@ export function UpdateTransactionSheet({ open, onOpenChange, transaction }: Upda
                 </div>
               </div>
 
-              {/* Convert to Recurrent */}
-              <div className="pt-2 border-t border-outline-variant/15">
-                <button
-                  onClick={() => setView("recurrence-options")}
-                  className="w-full py-4 bg-primary-container text-on-primary font-medium rounded-lg hover:shadow-lg transition-all flex items-center justify-center gap-2"
-                >
-                  <span className="material-symbols-outlined text-sm">autorenew</span>
-                  Convert to recurrent item
-                </button>
+              {/* Recurrence Section */}
+              <div className="pt-2 border-t border-outline-variant/15 space-y-3">
+                {linkedRecurrent ? (
+                  <>
+                    <div className="bg-surface-container-low p-4 rounded-xl flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <div className="w-9 h-9 rounded-lg bg-tertiary-fixed/20 flex items-center justify-center">
+                          <span className="material-symbols-outlined text-on-tertiary-fixed-variant text-lg">autorenew</span>
+                        </div>
+                        <div>
+                          <p className="text-sm font-semibold text-on-surface">{linkedRecurrent.merchant}</p>
+                          <p className="text-[10px] text-on-surface-variant uppercase tracking-tight">
+                            {linkedRecurrent.cadence} &bull; {linkedRecurrent.category}
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        onClick={handleUnlink}
+                        className="text-xs font-bold text-error hover:underline transition-all"
+                      >
+                        Unlink
+                      </button>
+                    </div>
+                    <p className="text-[10px] text-on-surface-variant">
+                      Payee and category are managed by the recurring item.
+                    </p>
+                  </>
+                ) : (
+                  <button
+                    onClick={() => setView("recurrence-options")}
+                    className="w-full py-4 bg-primary-container text-on-primary font-medium rounded-lg hover:shadow-lg transition-all flex items-center justify-center gap-2"
+                  >
+                    <span className="material-symbols-outlined text-sm">autorenew</span>
+                    Convert to recurrent item
+                  </button>
+                )}
               </div>
 
               {/* Notes */}
