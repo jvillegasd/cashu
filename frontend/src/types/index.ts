@@ -58,6 +58,7 @@ export interface Category {
   name: string;
   description: string;
   treatAsIncome: boolean;
+  hidden: boolean;
 }
 
 export interface CategoryGroup {
@@ -65,6 +66,7 @@ export interface CategoryGroup {
   name: string;
   description: string;
   treatAsIncome: boolean;
+  hidden: boolean;
   categories: Category[];
 }
 

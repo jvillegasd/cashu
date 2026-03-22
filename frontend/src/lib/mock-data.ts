@@ -3,6 +3,7 @@ import type {
   AccountGroup,
   BudgetGroup,
   RecurrentTransaction,
+  Category,
   CategoryGroup,
   PeriodSummary,
   UpcomingPayment,
@@ -197,10 +198,11 @@ export const categoryGroups: CategoryGroup[] = [
     name: "Housing",
     description: "Rent, utilities, and home maintenance",
     treatAsIncome: false,
+    hidden: false,
     categories: [
-      { id: 1, name: "Rent", description: "Monthly rent payment", treatAsIncome: false },
-      { id: 2, name: "Electricity", description: "Electric bill", treatAsIncome: false },
-      { id: 3, name: "Internet", description: "Internet service", treatAsIncome: false },
+      { id: 1, name: "Rent", description: "Monthly rent payment", treatAsIncome: false, hidden: false },
+      { id: 2, name: "Electricity", description: "Electric bill", treatAsIncome: false, hidden: false },
+      { id: 3, name: "Internet", description: "Internet service", treatAsIncome: false, hidden: false },
     ],
   },
   {
@@ -208,10 +210,11 @@ export const categoryGroups: CategoryGroup[] = [
     name: "Income",
     description: "All income sources",
     treatAsIncome: true,
+    hidden: false,
     categories: [
-      { id: 4, name: "Salary", description: "Monthly salary", treatAsIncome: true },
-      { id: 5, name: "Freelance", description: "Freelance income", treatAsIncome: true },
-      { id: 6, name: "Passive Income", description: "Dividends, interest", treatAsIncome: true },
+      { id: 4, name: "Salary", description: "Monthly salary", treatAsIncome: false, hidden: false },
+      { id: 5, name: "Freelance", description: "Freelance income", treatAsIncome: false, hidden: false },
+      { id: 6, name: "Passive Income", description: "Dividends, interest", treatAsIncome: false, hidden: false },
     ],
   },
   {
@@ -219,10 +222,11 @@ export const categoryGroups: CategoryGroup[] = [
     name: "Subscriptions",
     description: "Recurring subscriptions and memberships",
     treatAsIncome: false,
+    hidden: false,
     categories: [
-      { id: 7, name: "Streaming", description: "Netflix, Spotify, etc.", treatAsIncome: false },
-      { id: 8, name: "Music", description: "Music services", treatAsIncome: false },
-      { id: 9, name: "Health", description: "Gym, wellness apps", treatAsIncome: false },
+      { id: 7, name: "Streaming", description: "Netflix, Spotify, etc.", treatAsIncome: false, hidden: false },
+      { id: 8, name: "Music", description: "Music services", treatAsIncome: false, hidden: false },
+      { id: 9, name: "Health", description: "Gym, wellness apps", treatAsIncome: false, hidden: false },
     ],
   },
   {
@@ -230,10 +234,18 @@ export const categoryGroups: CategoryGroup[] = [
     name: "Lifestyle",
     description: "Day-to-day living expenses",
     treatAsIncome: false,
+    hidden: false,
     categories: [
-      { id: 10, name: "Groceries", description: "Food and household supplies", treatAsIncome: false },
-      { id: 11, name: "Dining Out", description: "Restaurants and takeout", treatAsIncome: false },
-      { id: 12, name: "Transport", description: "Gas, transit, rideshare", treatAsIncome: false },
+      { id: 10, name: "Groceries", description: "Food and household supplies", treatAsIncome: false, hidden: false },
+      { id: 11, name: "Dining Out", description: "Restaurants and takeout", treatAsIncome: false, hidden: false },
+      { id: 12, name: "Transport", description: "Gas, transit, rideshare", treatAsIncome: false, hidden: false },
     ],
   },
+];
+
+export const standaloneCategories: Category[] = [
+  { id: 100, name: "Gifts", description: "Birthday, holiday, and special occasion gifts", treatAsIncome: false, hidden: false },
+  { id: 101, name: "Education", description: "Courses, books, and learning materials", treatAsIncome: false, hidden: false },
+  { id: 102, name: "Donations", description: "Charitable contributions", treatAsIncome: false, hidden: true },
+  { id: 103, name: "Miscellaneous", description: "Uncategorized expenses", treatAsIncome: false, hidden: false },
 ];

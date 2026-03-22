@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { categoryGroups } from "@/lib/mock-data";
 import type { Category } from "@/types";
 
 interface CategorySheetProps {
@@ -44,18 +45,29 @@ export function CategorySheet({ open, onOpenChange, category }: CategorySheetPro
   const isEditing = !!category;
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
-  const [treatAsIncome, setTreatAsIncome] = useState(false);
+  const [groupId, setGroupId] = useState<string>("");
+  const [ownTreatAsIncome, setOwnTreatAsIncome] = useState(false);
+  const [ownHidden, setOwnHidden] = useState(false);
   const [error, setError] = useState("");
+
+  const selectedGroup = categoryGroups.find((g) => String(g.id) === groupId);
+  const treatAsIncome = selectedGroup ? selectedGroup.treatAsIncome : ownTreatAsIncome;
+  const hidden = selectedGroup ? selectedGroup.hidden : ownHidden;
 
   useEffect(() => {
     if (category) {
       setName(category.name);
       setDescription(category.description);
-      setTreatAsIncome(category.treatAsIncome);
+      setOwnTreatAsIncome(category.treatAsIncome);
+      setOwnHidden(category.hidden);
+      const parentGroup = categoryGroups.find((g) => g.categories.some((c) => c.id === category.id));
+      setGroupId(parentGroup ? String(parentGroup.id) : "");
     } else {
       setName("");
       setDescription("");
-      setTreatAsIncome(false);
+      setGroupId("");
+      setOwnTreatAsIncome(false);
+      setOwnHidden(false);
     }
     setError("");
   }, [category, open]);
@@ -113,19 +125,75 @@ export function CategorySheet({ open, onOpenChange, category }: CategorySheetPro
             />
           </div>
 
-          {/* Treat as Income */}
-          <div className="flex items-center justify-between py-4 border-t border-outline-variant/15">
-            <div>
-              <p className="text-sm font-semibold text-on-surface">Treat as Income</p>
-              <p className="text-xs text-on-surface-variant">Mark this to record credits instead of debits.</p>
+          {/* Category Group */}
+          <div className="space-y-2">
+            <label className="text-xs font-bold text-on-surface-variant uppercase tracking-widest">Category Group</label>
+            <div className="relative">
+              <select
+                value={groupId}
+                onChange={(e) => setGroupId(e.target.value)}
+                className={cn(inputClass, "appearance-none cursor-pointer")}
+              >
+                <option value="">None (Ungrouped)</option>
+                {categoryGroups.map((g) => (
+                  <option key={g.id} value={String(g.id)}>{g.name}</option>
+                ))}
+              </select>
+              <span className="material-symbols-outlined absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-on-surface-variant text-sm">expand_more</span>
             </div>
-            <button
-              onClick={() => setTreatAsIncome(!treatAsIncome)}
-              className={cn("w-12 h-6 rounded-full relative transition-colors duration-200", treatAsIncome ? "bg-tertiary-fixed" : "bg-surface-dim")}
-            >
-              <div className={cn("absolute top-1 left-1 w-4 h-4 rounded-full transition-transform duration-200 ease-in-out", treatAsIncome ? "translate-x-6 bg-on-tertiary-fixed" : "translate-x-0 bg-on-surface-variant")} />
-            </button>
           </div>
+
+          {selectedGroup ? (
+            /* Inherited Settings (read-only) */
+            <div className="border-t border-outline-variant/15 pt-4 space-y-3">
+              <p className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant">
+                Inherited from {selectedGroup.name}
+              </p>
+              <div className="flex items-center justify-between py-2">
+                <span className="text-sm text-on-surface">Treat as Income</span>
+                <span className={cn("text-xs font-bold uppercase", treatAsIncome ? "text-on-tertiary-fixed-variant" : "text-on-surface-variant")}>
+                  {treatAsIncome ? "Yes" : "No"}
+                </span>
+              </div>
+              <div className="flex items-center justify-between py-2">
+                <span className="text-sm text-on-surface">Hidden from Tracking</span>
+                <span className={cn("text-xs font-bold uppercase", hidden ? "text-error" : "text-on-surface-variant")}>
+                  {hidden ? "Yes" : "No"}
+                </span>
+              </div>
+              <p className="text-[10px] text-on-surface-variant">
+                These settings are managed at the category group level.
+              </p>
+            </div>
+          ) : (
+            /* Own settings (editable, ungrouped) */
+            <>
+              <div className="flex items-center justify-between py-4 border-t border-outline-variant/15">
+                <div>
+                  <p className="text-sm font-semibold text-on-surface">Treat as Income</p>
+                  <p className="text-xs text-on-surface-variant">Record credits instead of debits.</p>
+                </div>
+                <button
+                  onClick={() => setOwnTreatAsIncome(!ownTreatAsIncome)}
+                  className={cn("w-12 h-6 rounded-full relative transition-colors duration-200", ownTreatAsIncome ? "bg-tertiary-fixed" : "bg-surface-dim")}
+                >
+                  <div className={cn("absolute top-1 left-1 w-4 h-4 rounded-full transition-transform duration-200 ease-in-out", ownTreatAsIncome ? "translate-x-6 bg-on-tertiary-fixed" : "translate-x-0 bg-on-surface-variant")} />
+                </button>
+              </div>
+              <div className="flex items-center justify-between py-4 border-t border-outline-variant/15">
+                <div>
+                  <p className="text-sm font-semibold text-on-surface">Hide from Tracking</p>
+                  <p className="text-xs text-on-surface-variant">Exclude from reports and budgets.</p>
+                </div>
+                <button
+                  onClick={() => setOwnHidden(!ownHidden)}
+                  className={cn("w-12 h-6 rounded-full relative transition-colors duration-200", ownHidden ? "bg-error" : "bg-surface-dim")}
+                >
+                  <div className={cn("absolute top-1 left-1 w-4 h-4 rounded-full transition-transform duration-200 ease-in-out", ownHidden ? "translate-x-6 bg-on-primary" : "translate-x-0 bg-on-surface-variant")} />
+                </button>
+              </div>
+            </>
+          )}
         </div>
 
         <div className="px-8 py-8 border-t border-outline-variant/10 flex flex-col gap-3">
