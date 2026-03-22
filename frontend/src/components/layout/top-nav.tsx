@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
@@ -13,8 +14,129 @@ const navItems = [
   { label: "Categories", href: "/categories" },
 ];
 
+const notifications = [
+  { id: 1, icon: "warning", color: "text-error", title: "Rent payment due tomorrow", time: "2 hours ago", unread: true },
+  { id: 2, icon: "check_circle", color: "text-on-tertiary-fixed-variant", title: "Salary deposited — $6,200.00", time: "5 hours ago", unread: true },
+  { id: 3, icon: "trending_up", color: "text-on-tertiary-fixed-variant", title: "Budget utilization at 68%", time: "Yesterday", unread: false },
+  { id: 4, icon: "autorenew", color: "text-primary-container", title: "Netflix subscription renewed", time: "2 days ago", unread: false },
+  { id: 5, icon: "account_balance", color: "text-primary-container", title: "New account linked successfully", time: "3 days ago", unread: false },
+];
+
+function NotificationsPopover({ open, onClose }: { open: boolean; onClose: () => void }) {
+  if (!open) return null;
+  const unreadCount = notifications.filter((n) => n.unread).length;
+
+  return (
+    <>
+      <div className="fixed inset-0 z-40" onClick={onClose} />
+      <div className="absolute top-full right-0 mt-2 z-50 w-80 bg-surface-container-lowest rounded-xl shadow-[0px_12px_32px_rgba(11,28,48,0.15)] border border-outline-variant/10 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
+        <div className="p-4 border-b border-outline-variant/10 flex justify-between items-center">
+          <span className="text-sm font-bold text-on-surface">Notifications</span>
+          {unreadCount > 0 && (
+            <span className="text-[10px] font-bold text-on-primary bg-primary-container px-2 py-0.5 rounded-full">
+              {unreadCount} new
+            </span>
+          )}
+        </div>
+        <div className="max-h-80 overflow-y-auto">
+          {notifications.map((n) => (
+            <div
+              key={n.id}
+              className={cn(
+                "flex items-start gap-3 px-4 py-3 hover:bg-surface-container-high/30 cursor-pointer transition-colors",
+                n.unread && "bg-surface-container-low/50"
+              )}
+            >
+              <span className={cn("material-symbols-outlined text-lg mt-0.5", n.color)} style={n.unread ? { fontVariationSettings: "'FILL' 1" } : undefined}>
+                {n.icon}
+              </span>
+              <div className="flex-1 min-w-0">
+                <p className={cn("text-xs leading-relaxed", n.unread ? "font-semibold text-on-surface" : "text-on-surface-variant")}>
+                  {n.title}
+                </p>
+                <p className="text-[10px] text-on-surface-variant/60 mt-0.5">{n.time}</p>
+              </div>
+              {n.unread && <div className="w-2 h-2 rounded-full bg-primary-container mt-1.5 shrink-0" />}
+            </div>
+          ))}
+        </div>
+        <div className="p-3 border-t border-outline-variant/10">
+          <button className="w-full text-center text-xs font-bold text-primary-container hover:underline">
+            View all notifications
+          </button>
+        </div>
+      </div>
+    </>
+  );
+}
+
+function UserMenuPopover({ open, onClose }: { open: boolean; onClose: () => void }) {
+  if (!open) return null;
+
+  return (
+    <>
+      <div className="fixed inset-0 z-40" onClick={onClose} />
+      <div className="absolute top-full right-0 mt-2 z-50 w-56 bg-surface-container-lowest rounded-xl shadow-[0px_12px_32px_rgba(11,28,48,0.15)] border border-outline-variant/10 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
+        {/* User info */}
+        <div className="p-4 border-b border-outline-variant/10">
+          <p className="text-sm font-semibold text-on-surface">John Doe</p>
+          <p className="text-xs text-on-surface-variant">john@example.com</p>
+        </div>
+        {/* Menu items */}
+        <div className="py-1">
+          <Link
+            href="/settings?tab=profile"
+            onClick={onClose}
+            className="flex items-center gap-3 px-4 py-2.5 text-sm text-on-surface hover:bg-surface-container-high/30 transition-colors"
+          >
+            <span className="material-symbols-outlined text-on-surface-variant text-lg">person</span>
+            Profile
+          </Link>
+          <Link
+            href="/settings?tab=budget"
+            onClick={onClose}
+            className="flex items-center gap-3 px-4 py-2.5 text-sm text-on-surface hover:bg-surface-container-high/30 transition-colors"
+          >
+            <span className="material-symbols-outlined text-on-surface-variant text-lg">account_balance_wallet</span>
+            Budget Settings
+          </Link>
+        </div>
+        <div className="border-t border-outline-variant/10 py-1">
+          <Link
+            href="/settings?tab=language"
+            onClick={onClose}
+            className="flex items-center gap-3 px-4 py-2.5 text-sm text-on-surface hover:bg-surface-container-high/30 transition-colors"
+          >
+            <span className="material-symbols-outlined text-on-surface-variant text-lg">language</span>
+            Language
+          </Link>
+          <Link
+            href="/settings?tab=security"
+            onClick={onClose}
+            className="flex items-center gap-3 px-4 py-2.5 text-sm text-on-surface hover:bg-surface-container-high/30 transition-colors"
+          >
+            <span className="material-symbols-outlined text-on-surface-variant text-lg">lock</span>
+            Security
+          </Link>
+        </div>
+        {/* Logout */}
+        <div className="border-t border-outline-variant/10 py-1">
+          <button className="flex items-center gap-3 px-4 py-2.5 text-sm text-error hover:bg-error-container/20 transition-colors w-full">
+            <span className="material-symbols-outlined text-lg">logout</span>
+            Log Out
+          </button>
+        </div>
+      </div>
+    </>
+  );
+}
+
 export function TopNav() {
   const pathname = usePathname();
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [userOpen, setUserOpen] = useState(false);
+
+  const unreadCount = notifications.filter((n) => n.unread).length;
 
   return (
     <nav className="glass-nav shadow-ambient sticky top-0 z-50 flex items-center justify-between px-8 h-16">
@@ -50,17 +172,35 @@ export function TopNav() {
         </div>
       </div>
       <div className="flex items-center gap-4">
-        <button className="p-2 rounded-lg text-on-surface-variant hover:text-on-surface transition-colors">
-          <span className="material-symbols-outlined">notifications</span>
-        </button>
-        <Link
-          href="/settings"
-          className="p-2 rounded-lg text-on-surface-variant hover:text-on-surface transition-colors"
-        >
-          <span className="material-symbols-outlined">settings</span>
-        </Link>
-        <div className="w-8 h-8 rounded-full bg-secondary-container flex items-center justify-center text-xs font-bold text-on-surface ml-2">
-          JD
+        {/* Notifications */}
+        <div className="relative">
+          <button
+            onClick={() => { setNotifOpen(!notifOpen); setUserOpen(false); }}
+            className={cn(
+              "p-2 rounded-lg transition-colors relative",
+              notifOpen ? "text-on-surface bg-surface-container-high" : "text-on-surface-variant hover:text-on-surface"
+            )}
+          >
+            <span className="material-symbols-outlined">notifications</span>
+            {unreadCount > 0 && (
+              <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-error rounded-full border-2 border-surface" />
+            )}
+          </button>
+          <NotificationsPopover open={notifOpen} onClose={() => setNotifOpen(false)} />
+        </div>
+
+        {/* User Menu */}
+        <div className="relative">
+          <button
+            onClick={() => { setUserOpen(!userOpen); setNotifOpen(false); }}
+            className={cn(
+              "w-8 h-8 rounded-full bg-secondary-container flex items-center justify-center text-xs font-bold text-on-surface ml-2 transition-all",
+              userOpen && "ring-2 ring-primary-container"
+            )}
+          >
+            JD
+          </button>
+          <UserMenuPopover open={userOpen} onClose={() => setUserOpen(false)} />
         </div>
       </div>
     </nav>
