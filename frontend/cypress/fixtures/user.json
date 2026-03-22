@@ -1,0 +1,7 @@
+{
+  "id": 1,
+  "fullname": "Test User",
+  "email": "test@example.com",
+  "role": { "id": 1, "name": "tenant_owner", "detailed_name": "Tenant Owner" },
+  "tenant_id": 1
+}
