@@ -3,6 +3,7 @@
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import { formatCurrency } from "@/lib/currency";
+import { useDeleteAccount } from "@/hooks/use-accounts";
 import type { Account } from "@/types";
 
 interface DeleteAccountDialogProps {
@@ -12,19 +13,26 @@ interface DeleteAccountDialogProps {
 }
 
 export function DeleteAccountDialog({ open, onOpenChange, account }: DeleteAccountDialogProps) {
+  const deleteAccount = useDeleteAccount();
+
   function handleDelete() {
-    onOpenChange(false);
-    toast.custom(() => (
-      <div className="flex items-center gap-4 bg-surface-container-lowest shadow-ambient p-4 pr-6 rounded-xl border-l-4 border-[#4edea3]">
-        <div className="w-10 h-10 bg-tertiary-fixed rounded-lg flex items-center justify-center shrink-0">
-          <span className="material-symbols-outlined text-on-tertiary-fixed font-bold">check</span>
-        </div>
-        <div className="flex flex-col">
-          <p className="text-on-surface font-bold text-sm tracking-tight">Account Deleted</p>
-          <p className="text-on-surface-variant text-xs font-medium">{account?.name}</p>
-        </div>
-      </div>
-    ), { position: "bottom-left", duration: 4000 });
+    if (!account) return;
+    deleteAccount.mutate(account.id, {
+      onSuccess: () => {
+        onOpenChange(false);
+        toast.custom(() => (
+          <div className="flex items-center gap-4 bg-surface-container-lowest shadow-ambient p-4 pr-6 rounded-xl border-l-4 border-[#4edea3]">
+            <div className="w-10 h-10 bg-tertiary-fixed rounded-lg flex items-center justify-center shrink-0">
+              <span className="material-symbols-outlined text-on-tertiary-fixed font-bold">check</span>
+            </div>
+            <div className="flex flex-col">
+              <p className="text-on-surface font-bold text-sm tracking-tight">Account Deleted</p>
+              <p className="text-on-surface-variant text-xs font-medium">{account?.name}</p>
+            </div>
+          </div>
+        ), { position: "bottom-left", duration: 4000 });
+      },
+    });
   }
 
   if (!account) return null;

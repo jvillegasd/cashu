@@ -1,20 +1,27 @@
 "use client";
 
-import { useState, Fragment } from "react";
+import { useState, useEffect, Fragment } from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import { AccountSheet } from "@/components/accounts/account-sheet";
 import { DeleteAccountDialog } from "@/components/accounts/delete-account-dialog";
-import { accountGroups } from "@/lib/mock-data"; // TODO: Replace with useAccounts() when API is running
+import { useAccountGroups } from "@/hooks/use-accounts";
+import { TableSkeleton, QueryError } from "@/components/shared/page-skeleton";
 import { formatCurrency } from "@/lib/currency";
 import type { Account } from "@/types";
 
 export default function AccountsPage() {
+  const { data: accountGroups = [], isLoading, isError, refetch } = useAccountGroups();
+
   const [addOpen, setAddOpen] = useState(false);
   const [editAccount, setEditAccount] = useState<Account | null>(null);
   const [deleteAccount, setDeleteAccount] = useState<Account | null>(null);
-  const [expandedGroups, setExpandedGroups] = useState<Set<string>>(
-    new Set(accountGroups.map((g) => g.label))
-  );
+  const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    if (accountGroups.length > 0) {
+      setExpandedGroups((prev) => prev.size === 0 ? new Set(accountGroups.map((g) => g.label)) : prev);
+    }
+  }, [accountGroups]);
 
   const toggleGroup = (label: string) => {
     setExpandedGroups((prev) => {
@@ -46,6 +53,11 @@ export default function AccountsPage() {
         </button>
       </div>
 
+      {isLoading ? (
+        <TableSkeleton rows={6} />
+      ) : isError ? (
+        <QueryError message="Failed to load accounts." onRetry={() => refetch()} />
+      ) : (
       <div className="grid grid-cols-12 gap-8 items-start">
         {/* Main table */}
         <div className="col-span-12 lg:col-span-8">
@@ -193,6 +205,7 @@ export default function AccountsPage() {
           </div>
         </div>
       </div>
+      )}
 
       {/* Modals */}
       <AccountSheet open={addOpen} onOpenChange={setAddOpen} />

@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import { cn } from "@/lib/utils";
-import { categoryGroups, standaloneCategories } from "@/lib/mock-data";
+import { useAllCategoryGroups, useStandaloneCategories } from "@/hooks/use-categories";
+import { TableSkeleton, QueryError } from "@/components/shared/page-skeleton";
 import { CategorySheet } from "@/components/categories/category-sheet";
 import { CategoryGroupSheet } from "@/components/categories/category-group-sheet";
 import {
@@ -15,15 +16,25 @@ import {
 import type { Category, CategoryGroup } from "@/types";
 
 export default function CategoriesPage() {
-  const [expandedGroups, setExpandedGroups] = useState<Set<number>>(
-    new Set(categoryGroups.map((g) => g.id))
-  );
+  const { data: categoryGroups = [], isLoading: groupsLoading, isError: groupsError, refetch: refetchGroups } = useAllCategoryGroups();
+  const { data: standaloneCategories = [], isLoading: standaloneLoading } = useStandaloneCategories();
+
+  const isLoading = groupsLoading || standaloneLoading;
+
+  const [expandedGroups, setExpandedGroups] = useState<Set<number>>(new Set());
   const [addCategoryOpen, setAddCategoryOpen] = useState(false);
   const [addGroupOpen, setAddGroupOpen] = useState(false);
   const [editCategory, setEditCategory] = useState<Category | null>(null);
   const [editGroup, setEditGroup] = useState<CategoryGroup | null>(null);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
+
+  // Expand all groups when data first loads
+  useEffect(() => {
+    if (categoryGroups.length > 0) {
+      setExpandedGroups((prev) => prev.size === 0 ? new Set(categoryGroups.map((g) => g.id)) : prev);
+    }
+  }, [categoryGroups]);
 
   // Build flat list: each item knows its group (or null for standalone)
   type FlatItem = { cat: Category; group: CategoryGroup | null };
@@ -100,6 +111,13 @@ export default function CategoriesPage() {
           </DropdownMenu>
         }
       />
+
+      {isLoading ? (
+        <TableSkeleton rows={8} />
+      ) : groupsError ? (
+        <QueryError message="Failed to load categories." onRetry={() => refetchGroups()} />
+      ) : (
+      <>
       <div className="bg-surface-container-lowest shadow-ambient rounded-xl overflow-hidden">
         {/* Table header */}
         <div className="grid grid-cols-12 gap-4 px-6 py-4 text-[10px] font-bold uppercase tracking-widest text-on-surface-variant border-b border-outline-variant/10 bg-surface-container-low/30">
@@ -260,6 +278,8 @@ export default function CategoriesPage() {
           </div>
         </div>
       </div>
+      </>
+      )}
 
       {/* Modals */}
       <CategorySheet open={addCategoryOpen} onOpenChange={setAddCategoryOpen} />

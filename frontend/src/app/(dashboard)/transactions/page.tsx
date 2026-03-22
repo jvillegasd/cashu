@@ -11,7 +11,9 @@ import { ImportDialog } from "@/components/transactions/import-dialog";
 import { ExportDialog } from "@/components/transactions/export-dialog";
 import { UpdateTransactionSheet } from "@/components/transactions/update-transaction-sheet";
 import { DeleteTransactionDialog } from "@/components/transactions/delete-transaction-dialog";
-import { transactions, upcomingPayments } from "@/lib/mock-data";
+import { useTransactionsForDisplay } from "@/hooks/use-transactions";
+import { TableSkeleton, QueryError } from "@/components/shared/page-skeleton";
+import { upcomingPayments } from "@/lib/mock-data"; // Dashboard endpoint doesn't exist yet
 import type { Transaction } from "@/types";
 import { formatCurrency } from "@/lib/currency";
 import { format } from "date-fns";
@@ -116,6 +118,15 @@ function TransactionTable({
   onExport,
   onRowClick,
   onDelete,
+  transactions: visible,
+  pagination,
+  isLoading,
+  isError,
+  onRetry,
+  page,
+  pageSize,
+  onPageChange,
+  onPageSizeChange,
 }: {
   onAdd: () => void;
   onImport: () => void;
@@ -123,22 +134,25 @@ function TransactionTable({
   onExport: () => void;
   onRowClick: (tx: Transaction) => void;
   onDelete: (tx: Transaction) => void;
+  transactions: Transaction[];
+  pagination: { total: number; page: number; pageSize: number; totalPages: number; hasNext: boolean; hasPrev: boolean } | null;
+  isLoading: boolean;
+  isError: boolean;
+  onRetry: () => void;
+  page: number;
+  pageSize: number;
+  onPageChange: (p: number) => void;
+  onPageSizeChange: (s: number) => void;
 }) {
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
-
-  const total = transactions.length;
-  const totalPages = Math.ceil(total / pageSize);
+  const total = pagination?.total ?? 0;
+  const totalPages = pagination?.totalPages ?? 0;
   const start = (page - 1) * pageSize;
   const end = Math.min(start + pageSize, total);
-  const visible = transactions.slice(start, end);
-  const hasPrev = page > 1;
-  const hasNext = page < totalPages;
+  const hasPrev = pagination?.hasPrev ?? false;
+  const hasNext = pagination?.hasNext ?? false;
 
-  function handlePageSizeChange(newSize: number) {
-    setPageSize(newSize);
-    setPage(1);
-  }
+  if (isLoading) return <div><TableControls onAdd={onAdd} onImport={onImport} onFilter={onFilter} onExport={onExport} /><TableSkeleton rows={pageSize} /></div>;
+  if (isError) return <div><TableControls onAdd={onAdd} onImport={onImport} onFilter={onFilter} onExport={onExport} /><QueryError message="Failed to load transactions." onRetry={onRetry} /></div>;
 
   return (
     <div>
@@ -216,7 +230,7 @@ function TransactionTable({
               {PAGE_SIZE_OPTIONS.map((size) => (
                 <button
                   key={size}
-                  onClick={() => handlePageSizeChange(size)}
+                  onClick={() => onPageSizeChange(size)}
                   className={cn(
                     "px-3 py-1.5 text-xs font-medium rounded-lg transition-all",
                     pageSize === size
@@ -236,14 +250,14 @@ function TransactionTable({
           </span>
           <div className="flex gap-2">
             <button
-              onClick={() => setPage((p) => p - 1)}
+              onClick={() => onPageChange(page - 1)}
               disabled={!hasPrev}
               className="p-2 bg-surface-container-lowest rounded-lg hover:bg-surface-container-high transition-all shadow-ambient disabled:bg-surface-dim disabled:text-on-surface-variant/40 disabled:shadow-none"
             >
               <span className="material-symbols-outlined text-[18px]">chevron_left</span>
             </button>
             <button
-              onClick={() => setPage((p) => p + 1)}
+              onClick={() => onPageChange(page + 1)}
               disabled={!hasNext}
               className="p-2 bg-surface-container-lowest rounded-lg hover:bg-surface-container-high transition-all shadow-ambient disabled:bg-surface-dim disabled:text-on-surface-variant/40 disabled:shadow-none"
             >
@@ -256,18 +270,18 @@ function TransactionTable({
   );
 }
 
-function TableSidebar({ month, onPrev, onNext, onSelect }: { month: Date; onPrev: () => void; onNext: () => void; onSelect: (m: Date) => void }) {
-  const totalIncome = transactions
+function TableSidebar({ month, onPrev, onNext, onSelect, transactions: txs }: { month: Date; onPrev: () => void; onNext: () => void; onSelect: (m: Date) => void; transactions: Transaction[] }) {
+  const totalIncome = txs
     .filter((t) => t.isIncome)
     .reduce((sum, t) => sum + t.amount, 0);
-  const totalExpenses = transactions
+  const totalExpenses = txs
     .filter((t) => !t.isIncome)
     .reduce((sum, t) => sum + Math.abs(t.amount), 0);
   const net = totalIncome - totalExpenses;
 
   // Expense breakdown by category group
   const expensesByGroup: Record<string, number> = {};
-  transactions
+  txs
     .filter((t) => !t.isIncome)
     .forEach((t) => {
       expensesByGroup[t.categoryGroup] =
@@ -347,11 +361,11 @@ function TableSidebar({ month, onPrev, onNext, onSelect }: { month: Date; onPrev
   );
 }
 
-function CalendarSidebar({ month, onPrev, onNext, onSelect }: { month: Date; onPrev: () => void; onNext: () => void; onSelect: (m: Date) => void }) {
-  const totalIncome = transactions
+function CalendarSidebar({ month, onPrev, onNext, onSelect, transactions: txs }: { month: Date; onPrev: () => void; onNext: () => void; onSelect: (m: Date) => void; transactions: Transaction[] }) {
+  const totalIncome = txs
     .filter((t) => t.isIncome)
     .reduce((sum, t) => sum + t.amount, 0);
-  const totalExpenses = transactions
+  const totalExpenses = txs
     .filter((t) => !t.isIncome)
     .reduce((sum, t) => sum + Math.abs(t.amount), 0);
   const savings = totalIncome - totalExpenses;
@@ -418,6 +432,8 @@ function CalendarSidebar({ month, onPrev, onNext, onSelect }: { month: Date; onP
 export default function TransactionsPage() {
   const [view, setView] = useState<View>("table");
   const [month, setMonth] = useState(() => startOfMonth(new Date()));
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [addOpen, setAddOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [filterOpen, setFilterOpen] = useState(false);
@@ -425,9 +441,21 @@ export default function TransactionsPage() {
   const [editTx, setEditTx] = useState<Transaction | null>(null);
   const [deleteTx, setDeleteTx] = useState<Transaction | null>(null);
 
+  const { transactions, pagination, isLoading, isError, refetch } = useTransactionsForDisplay({
+    page,
+    page_size: pageSize,
+    sort_by: "date",
+    sort_order: "desc",
+  });
+
   const prevMonth = useCallback(() => setMonth((m) => subMonths(m, 1)), []);
   const nextMonth = useCallback(() => setMonth((m) => addMonths(m, 1)), []);
   const monthLabel = format(month, "MMMM yyyy");
+
+  function handlePageSizeChange(newSize: number) {
+    setPageSize(newSize);
+    setPage(1);
+  }
 
   return (
     <div className="max-w-[1600px] mx-auto">
@@ -454,6 +482,15 @@ export default function TransactionsPage() {
               onExport={() => setExportOpen(true)}
               onRowClick={(tx) => setEditTx(tx)}
               onDelete={(tx) => setDeleteTx(tx)}
+              transactions={transactions}
+              pagination={pagination}
+              isLoading={isLoading}
+              isError={isError}
+              onRetry={() => refetch()}
+              page={page}
+              pageSize={pageSize}
+              onPageChange={setPage}
+              onPageSizeChange={handlePageSizeChange}
             />
           ) : (
             <FinancialCalendar
@@ -466,8 +503,8 @@ export default function TransactionsPage() {
         {/* Sidebar */}
         <div className="col-span-12 lg:col-span-3">
           {view === "table"
-            ? <TableSidebar month={month} onPrev={prevMonth} onNext={nextMonth} onSelect={setMonth} />
-            : <CalendarSidebar month={month} onPrev={prevMonth} onNext={nextMonth} onSelect={setMonth} />
+            ? <TableSidebar month={month} onPrev={prevMonth} onNext={nextMonth} onSelect={setMonth} transactions={transactions} />
+            : <CalendarSidebar month={month} onPrev={prevMonth} onNext={nextMonth} onSelect={setMonth} transactions={transactions} />
           }
         </div>
       </div>

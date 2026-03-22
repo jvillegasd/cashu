@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { categoryGroups } from "@/lib/mock-data";
+import { useAllCategoryGroups, useCreateCategoryGroup, useUpdateCategoryGroup } from "@/hooks/use-categories";
 import type { CategoryGroup } from "@/types";
 
 interface CategoryGroupSheetProps {
@@ -43,12 +43,18 @@ function showErrorToast(message: string) {
 
 export function CategoryGroupSheet({ open, onOpenChange, group }: CategoryGroupSheetProps) {
   const isEditing = !!group;
+  const { data: categoryGroups = [] } = useAllCategoryGroups();
+  const createGroup = useCreateCategoryGroup();
+  const updateGroup = useUpdateCategoryGroup();
+
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [treatAsIncome, setTreatAsIncome] = useState(false);
   const [hidden, setHidden] = useState(false);
   const [linkedCategories, setLinkedCategories] = useState<Set<number>>(new Set());
   const [error, setError] = useState("");
+
+  const isSaving = createGroup.isPending || updateGroup.isPending;
 
   // Get unassigned categories (not in any group, or in this group if editing)
   const unassigned = categoryGroups
@@ -87,11 +93,24 @@ export function CategoryGroupSheet({ open, onOpenChange, group }: CategoryGroupS
       showErrorToast("Group name is required");
       return;
     }
-    onOpenChange(false);
-    showSuccessToast(
-      isEditing ? "Group Updated" : "Group Created",
-      name
-    );
+    const payload = {
+      name: name.trim(),
+      description: description.trim(),
+      treat_as_income: treatAsIncome,
+      hidden,
+    };
+    const callbacks = {
+      onSuccess: () => {
+        onOpenChange(false);
+        showSuccessToast(isEditing ? "Group Updated" : "Group Created", name);
+      },
+      onError: () => showErrorToast("Failed to save group"),
+    };
+    if (isEditing) {
+      updateGroup.mutate({ id: group!.id, ...payload }, callbacks);
+    } else {
+      createGroup.mutate(payload, callbacks);
+    }
   }
 
   const inputClass = "w-full bg-surface-container-low border-none rounded-lg p-4 text-sm text-on-surface focus:ring-2 focus:ring-primary-container/10 outline-none transition-all";
@@ -199,8 +218,8 @@ export function CategoryGroupSheet({ open, onOpenChange, group }: CategoryGroupS
         </div>
 
         <div className="px-8 py-8 border-t border-outline-variant/10 glass-nav flex items-center gap-4">
-          <button onClick={handleSave} className="flex-1 py-4 bg-primary-container text-on-primary font-bold text-sm rounded-lg hover:shadow-lg transition-all active:scale-[0.98] uppercase tracking-widest">
-            {isEditing ? "Update Group" : "Create Group"}
+          <button onClick={handleSave} disabled={isSaving} className="flex-1 py-4 bg-primary-container text-on-primary font-bold text-sm rounded-lg hover:shadow-lg transition-all active:scale-[0.98] uppercase tracking-widest disabled:opacity-60">
+            {isSaving ? "Saving..." : isEditing ? "Update Group" : "Create Group"}
           </button>
           <button onClick={() => onOpenChange(false)} className="px-6 py-4 bg-secondary-container text-on-secondary-container font-medium rounded-lg hover:bg-surface-container-high transition-all uppercase tracking-widest text-sm">
             Cancel

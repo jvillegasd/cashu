@@ -1,5 +1,11 @@
+import { useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import apiClient from "@/lib/api-client";
+import type { PaginatedResponse, ApiRecurrentTransaction } from "@/types/api";
+import type { RecurrentTransaction } from "@/types";
+import { useAllCategoryGroups } from "./use-categories";
+import { useAllAccounts } from "./use-accounts";
+import { buildCategoryLookup } from "@/lib/lookup";
 
 interface RecurrentFilters {
   page?: number;
@@ -9,17 +15,85 @@ interface RecurrentFilters {
   [key: string]: string | number | boolean | undefined;
 }
 
+/** Raw paginated recurrent transactions from API. */
 export function useRecurrentTransactions(filters: RecurrentFilters = {}) {
   return useQuery({
     queryKey: ["recurrent-transactions", filters],
-    queryFn: () => apiClient.get("/recurrent-transactions", { params: filters }).then((r) => r.data),
+    queryFn: () =>
+      apiClient
+        .get<PaginatedResponse<ApiRecurrentTransaction>>("/recurrent-transactions", { params: filters })
+        .then((r) => r.data),
   });
+}
+
+/** Recurrent transactions with resolved category/account names. */
+export function useRecurrentForDisplay(filters: RecurrentFilters = {}) {
+  const { data: rawPage, isLoading: rtLoading, isError, refetch } = useRecurrentTransactions(filters);
+  const { data: groups = [] } = useAllCategoryGroups();
+  const { data: accounts = [] } = useAllAccounts();
+
+  const lookup = useMemo(() => {
+    if (!groups.length) return null;
+    return buildCategoryLookup(
+      groups.map((g) => ({
+        id: g.id,
+        name: g.name,
+        description: g.description,
+        treat_as_income: g.treatAsIncome,
+        hidden: g.hidden,
+        categories: g.categories.map((c) => ({
+          id: c.id,
+          name: c.name,
+          description: c.description,
+          treat_as_income: c.treatAsIncome,
+          hidden: c.hidden,
+          category_group_id: null,
+          created_at: "",
+          updated_at: null,
+        })),
+        created_at: "",
+        updated_at: null,
+      })),
+    );
+  }, [groups]);
+
+  const accountMap = useMemo(() => {
+    const m: Record<number, string> = {};
+    for (const a of accounts) m[a.id] = a.name;
+    return m;
+  }, [accounts]);
+
+  const recurrentTransactions = useMemo(() => {
+    if (!rawPage?.items || !lookup) return [];
+    return rawPage.items.map((r): RecurrentTransaction => ({
+      id: r.id,
+      merchant: r.merchant,
+      cadence: r.cadence as RecurrentTransaction["cadence"],
+      nextBillingDate: r.next_billing_date,
+      amount: r.expected_amount,
+      currency: r.currency,
+      status: r.status as RecurrentTransaction["status"],
+      category: r.category_id ? (lookup.categoryName[r.category_id] ?? "Uncategorized") : "Uncategorized",
+      categoryGroup: r.category_id
+        ? (lookup.categoryGroupName[lookup.categoryToGroup[r.category_id]] ?? "")
+        : "",
+      account: r.account_id ? (accountMap[r.account_id] ?? "Unknown") : "Unknown",
+    }));
+  }, [rawPage, lookup, accountMap]);
+
+  return {
+    recurrentTransactions,
+    isLoading: rtLoading,
+    isError,
+    refetch,
+  };
 }
 
 export function useCreateRecurrent() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (data: Record<string, unknown>) => apiClient.post("/recurrent-transactions", data).then((r) => r.data),
+    mutationFn: (data: Record<string, unknown>) =>
+      apiClient.post("/recurrent-transactions", data).then((r) => r.data),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["recurrent-transactions"] }),
   });
 }

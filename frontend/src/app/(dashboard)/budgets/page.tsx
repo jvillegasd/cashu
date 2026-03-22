@@ -2,8 +2,10 @@
 
 import { Fragment, useState, useCallback } from "react";
 import { addMonths, subMonths, startOfMonth, format } from "date-fns";
+import type { BudgetGroup } from "@/types";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { budgetInflow, budgetOutflow } from "@/lib/mock-data";
+import { useBudgetsForDisplay, useCopyBudget } from "@/hooks/use-budgets";
+import { TableSkeleton, QueryError } from "@/components/shared/page-skeleton";
 import { formatCurrency } from "@/lib/currency";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
@@ -26,15 +28,27 @@ function showSuccessToast(title: string, subtitle: string) {
 
 /* ─── Copy Budget Dialog ─── */
 function CopyBudgetDialog({ open, onOpenChange, currentMonth }: { open: boolean; onOpenChange: (v: boolean) => void; currentMonth: Date }) {
+  const copyBudget = useCopyBudget();
   const [sourceMonth, setSourceMonth] = useState<Date | null>(null);
   const [overwriteAll, setOverwriteAll] = useState(false);
 
   function handleCopy() {
     if (!sourceMonth) return;
-    onOpenChange(false);
-    showSuccessToast("Budget Copied Successfully", `Copied from ${format(sourceMonth, "MMMM yyyy")}`);
-    setSourceMonth(null);
-    setOverwriteAll(false);
+    copyBudget.mutate(
+      {
+        source_month: format(sourceMonth, "yyyy-MM-dd"),
+        target_month: format(currentMonth, "yyyy-MM-dd"),
+        overwrite: overwriteAll,
+      },
+      {
+        onSuccess: () => {
+          onOpenChange(false);
+          showSuccessToast("Budget Copied Successfully", `Copied from ${format(sourceMonth, "MMMM yyyy")}`);
+          setSourceMonth(null);
+          setOverwriteAll(false);
+        },
+      },
+    );
   }
 
   return (
@@ -140,7 +154,7 @@ function BudgetGroupRow({
   group,
   editable,
 }: {
-  group: typeof budgetInflow[0];
+  group: BudgetGroup;
   editable?: boolean;
 }) {
   const initialChildBudgets = Object.fromEntries(group.rows.map((r) => [r.id, r.budgeted]));
@@ -311,7 +325,7 @@ function BudgetSection({
   editable,
 }: {
   title: string;
-  groups: typeof budgetInflow;
+  groups: BudgetGroup[];
   columnLabels: { budgeted: string; activity: string; available: string };
   editable?: boolean;
 }) {
@@ -350,6 +364,9 @@ export default function BudgetsPage() {
   const [copyOpen, setCopyOpen] = useState(false);
   const [clearOpen, setClearOpen] = useState(false);
 
+  const monthStr = format(month, "yyyy-MM-dd");
+  const { budgetInflow, budgetOutflow, isLoading, isError, refetch } = useBudgetsForDisplay(monthStr);
+
   const prevMonth = useCallback(() => setMonth((m) => subMonths(m, 1)), []);
   const nextMonth = useCallback(() => setMonth((m) => addMonths(m, 1)), []);
 
@@ -367,6 +384,9 @@ export default function BudgetsPage() {
   );
   const remaining = totalInflow - totalOutflow;
   const utilization = totalBudgetedInflow > 0 ? Math.round((totalBudgetedOutflow / totalBudgetedInflow) * 100) : 0;
+
+  if (isLoading) return <div className="max-w-[1440px] mx-auto"><div className="flex flex-col gap-4 mb-10"><h1 className="text-[3.5rem] font-bold tracking-tight leading-none text-on-surface">Budget Overview</h1></div><TableSkeleton rows={8} /></div>;
+  if (isError) return <div className="max-w-[1440px] mx-auto"><div className="flex flex-col gap-4 mb-10"><h1 className="text-[3.5rem] font-bold tracking-tight leading-none text-on-surface">Budget Overview</h1></div><QueryError message="Failed to load budgets." onRetry={() => refetch()} /></div>;
 
   return (
     <div className="max-w-[1440px] mx-auto">

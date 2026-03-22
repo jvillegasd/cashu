@@ -5,7 +5,9 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { formatCurrency } from "@/lib/currency";
-import { categoryGroups, accountGroups } from "@/lib/mock-data";
+import { useAllCategoryGroups } from "@/hooks/use-categories";
+import { useAllAccounts } from "@/hooks/use-accounts";
+import { useCreateTransaction } from "@/hooks/use-transactions";
 
 interface AddTransactionSheetProps {
   open: boolean;
@@ -49,6 +51,10 @@ function showErrorToast(message: string) {
 }
 
 export function AddTransactionSheet({ open, onOpenChange }: AddTransactionSheetProps) {
+  const { data: categoryGroups = [] } = useAllCategoryGroups();
+  const { data: accounts = [] } = useAllAccounts();
+  const createTransaction = useCreateTransaction();
+
   const [type, setType] = useState<"expense" | "income">("expense");
   const [amount, setAmount] = useState("");
   const [date, setDate] = useState("");
@@ -59,7 +65,6 @@ export function AddTransactionSheet({ open, onOpenChange }: AddTransactionSheetP
   const [errors, setErrors] = useState<FormErrors>({});
 
   const allCategories = categoryGroups.flatMap((g) => g.categories);
-  const allAccounts = accountGroups.flatMap((g) => g.accounts);
 
   function resetForm() {
     setAmount("");
@@ -98,11 +103,27 @@ export function AddTransactionSheet({ open, onOpenChange }: AddTransactionSheetP
 
   function handleSave() {
     if (!validate()) return;
-
-    const formatted = formatCurrency(parseFloat(amount));
-    onOpenChange(false);
-    showSuccessToast(formatted, payee);
-    resetForm();
+    const parsed = parseFloat(amount);
+    createTransaction.mutate(
+      {
+        date,
+        payee: payee.trim(),
+        amount: type === "expense" ? -parsed : parsed,
+        currency: "USD",
+        notes: notes.trim(),
+        is_income: type === "income",
+        account_id: account ? Number(account) : null,
+        category_id: category ? Number(category) : null,
+      },
+      {
+        onSuccess: () => {
+          onOpenChange(false);
+          showSuccessToast(formatCurrency(parsed), payee);
+          resetForm();
+        },
+        onError: () => showErrorToast("Failed to save transaction"),
+      },
+    );
   }
 
   function handleClose() {
@@ -249,7 +270,7 @@ export function AddTransactionSheet({ open, onOpenChange }: AddTransactionSheetP
               >
                 <option value="">Select...</option>
                 {allCategories.map((c) => (
-                  <option key={c.id} value={c.name}>{c.name}</option>
+                  <option key={c.id} value={c.id}>{c.name}</option>
                 ))}
               </select>
             </div>
@@ -263,8 +284,8 @@ export function AddTransactionSheet({ open, onOpenChange }: AddTransactionSheetP
                 className="w-full bg-surface-container-low border-none rounded-lg p-4 text-on-surface focus:ring-2 focus:ring-primary-container/10 appearance-none outline-none"
               >
                 <option value="">Select...</option>
-                {allAccounts.map((a) => (
-                  <option key={a.id} value={a.name}>{a.name}</option>
+                {accounts.map((a) => (
+                  <option key={a.id} value={a.id}>{a.name}</option>
                 ))}
               </select>
             </div>
@@ -289,10 +310,11 @@ export function AddTransactionSheet({ open, onOpenChange }: AddTransactionSheetP
         <div className="p-8 border-t border-outline-variant/15 glass-nav flex flex-col gap-3">
           <button
             onClick={handleSave}
-            className="w-full py-4 bg-primary-container text-on-primary font-medium rounded-lg hover:shadow-lg transition-all flex items-center justify-center gap-2"
+            disabled={createTransaction.isPending}
+            className="w-full py-4 bg-primary-container text-on-primary font-medium rounded-lg hover:shadow-lg transition-all flex items-center justify-center gap-2 disabled:opacity-60"
           >
             <span className="material-symbols-outlined text-sm">save</span>
-            Save Transaction
+            {createTransaction.isPending ? "Saving..." : "Save Transaction"}
           </button>
           <button
             onClick={handleClose}
