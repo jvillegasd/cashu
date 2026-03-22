@@ -29,6 +29,7 @@ class AuthSettings(BaseSettings):
     MAX_ACTIVE_SESSIONS_PER_USER: int = 5  # Maximum active sessions per user
 
     FEATURE_FLAG_WELCOME_EMAIL: bool = False
+    FEATURE_FLAG_REGISTRATION: bool = False
 
 
 auth_settings = AuthSettings()  # type: ignore[call-arg]

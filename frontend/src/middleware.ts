@@ -1,16 +1,20 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
-const PUBLIC_PATHS = ["/login", "/register"];
+const ENABLE_REGISTRATION = process.env.NEXT_PUBLIC_ENABLE_REGISTRATION === "true";
 
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
-
-  // Check for refresh token cookie (set by backend on login)
   const hasRefreshToken = request.cookies.has("refreshToken");
 
-  // Public paths: redirect authenticated users to dashboard
-  if (PUBLIC_PATHS.some((p) => pathname.startsWith(p))) {
+  // Block register route when registration is disabled
+  if (pathname.startsWith("/register") && !ENABLE_REGISTRATION) {
+    return NextResponse.redirect(new URL("/login", request.url));
+  }
+
+  // Public paths
+  const publicPaths = ENABLE_REGISTRATION ? ["/login", "/register"] : ["/login"];
+  if (publicPaths.some((p) => pathname.startsWith(p))) {
     if (hasRefreshToken) {
       return NextResponse.redirect(new URL("/", request.url));
     }
@@ -27,7 +31,6 @@ export function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
-    // Match all paths except static files, api routes, and _next
     "/((?!_next/static|_next/image|favicon.ico|api).*)",
   ],
 };

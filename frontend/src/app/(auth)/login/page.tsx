@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@/providers/auth-provider";
+import { ENABLE_REGISTRATION } from "@/lib/use-mock-or-api";
 import { toast } from "sonner";
 
 export default function LoginPage() {
@@ -79,12 +80,14 @@ export default function LoginPage() {
           {loading ? "Signing in..." : "Sign In"}
         </button>
       </form>
-      <p className="text-sm text-on-surface-variant text-center">
-        Don&apos;t have an account?{" "}
-        <Link href="/register" className="text-primary font-semibold">
-          Create one
-        </Link>
-      </p>
+      {ENABLE_REGISTRATION && (
+        <p className="text-sm text-on-surface-variant text-center">
+          Don&apos;t have an account?{" "}
+          <Link href="/register" className="text-primary font-semibold">
+            Create one
+          </Link>
+        </p>
+      )}
     </div>
   );
 }

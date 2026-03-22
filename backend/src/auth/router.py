@@ -1,6 +1,6 @@
 from datetime import timedelta
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Response, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Response, status
 from src.auth import jwt_utils, service, utils
 from src.auth.dependencies import (
     valid_refresh_token,
@@ -48,6 +48,12 @@ async def register_user(
     This is the main registration endpoint that creates a tenant first,
     then creates a user who becomes the owner of that tenant with the "Tenant Owner" role.
     """
+    if not auth_settings.FEATURE_FLAG_REGISTRATION:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Registration is currently disabled",
+        )
+
     result = await service.create_tenant_with_owner(tenant_user_data, uow)
 
     if auth_settings.FEATURE_FLAG_WELCOME_EMAIL:

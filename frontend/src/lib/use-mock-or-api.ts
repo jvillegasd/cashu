@@ -8,3 +8,6 @@
  * test it against the running backend, then flip the flag.
  */
 export const USE_API = process.env.NEXT_PUBLIC_USE_API === "true";
+
+/** Set NEXT_PUBLIC_ENABLE_REGISTRATION=true to show register page and link. */
+export const ENABLE_REGISTRATION = process.env.NEXT_PUBLIC_ENABLE_REGISTRATION === "true";
