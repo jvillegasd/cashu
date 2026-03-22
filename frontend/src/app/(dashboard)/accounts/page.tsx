@@ -4,7 +4,7 @@ import { useState, Fragment } from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import { AccountSheet } from "@/components/accounts/account-sheet";
 import { DeleteAccountDialog } from "@/components/accounts/delete-account-dialog";
-import { accountGroups } from "@/lib/mock-data";
+import { accountGroups } from "@/lib/mock-data"; // TODO: Replace with useAccounts() when API is running
 import { formatCurrency } from "@/lib/currency";
 import type { Account } from "@/types";
 

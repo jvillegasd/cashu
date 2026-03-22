@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
+import { useAuth } from "@/providers/auth-provider";
 
 const navItems = [
   { label: "Dashboard", href: "/" },
@@ -71,7 +72,12 @@ function NotificationsPopover({ open, onClose }: { open: boolean; onClose: () =>
 }
 
 function UserMenuPopover({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { user, logout } = useAuth();
   if (!open) return null;
+
+  const initials = user?.fullname
+    ? user.fullname.split(" ").map((n) => n[0]).join("").toUpperCase().slice(0, 2)
+    : "??";
 
   return (
     <>
@@ -79,8 +85,8 @@ function UserMenuPopover({ open, onClose }: { open: boolean; onClose: () => void
       <div className="absolute top-full right-0 mt-2 z-50 w-56 bg-surface-container-lowest rounded-xl shadow-[0px_12px_32px_rgba(11,28,48,0.15)] border border-outline-variant/10 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
         {/* User info */}
         <div className="p-4 border-b border-outline-variant/10">
-          <p className="text-sm font-semibold text-on-surface">John Doe</p>
-          <p className="text-xs text-on-surface-variant">john@example.com</p>
+          <p className="text-sm font-semibold text-on-surface">{user?.fullname ?? "User"}</p>
+          <p className="text-xs text-on-surface-variant">{user?.email ?? ""}</p>
         </div>
         {/* Menu items */}
         <div className="py-1">
@@ -121,7 +127,10 @@ function UserMenuPopover({ open, onClose }: { open: boolean; onClose: () => void
         </div>
         {/* Logout */}
         <div className="border-t border-outline-variant/10 py-1">
-          <button className="flex items-center gap-3 px-4 py-2.5 text-sm text-error hover:bg-error-container/20 transition-colors w-full">
+          <button
+            onClick={() => { onClose(); logout(); }}
+            className="flex items-center gap-3 px-4 py-2.5 text-sm text-error hover:bg-error-container/20 transition-colors w-full"
+          >
             <span className="material-symbols-outlined text-lg">logout</span>
             Log Out
           </button>
@@ -133,10 +142,14 @@ function UserMenuPopover({ open, onClose }: { open: boolean; onClose: () => void
 
 export function TopNav() {
   const pathname = usePathname();
+  const { user } = useAuth();
   const [notifOpen, setNotifOpen] = useState(false);
   const [userOpen, setUserOpen] = useState(false);
 
   const unreadCount = notifications.filter((n) => n.unread).length;
+  const initials = user?.fullname
+    ? user.fullname.split(" ").map((n) => n[0]).join("").toUpperCase().slice(0, 2)
+    : "??";
 
   return (
     <nav className="glass-nav shadow-ambient sticky top-0 z-50 flex items-center justify-between px-8 h-16">
@@ -198,7 +211,7 @@ export function TopNav() {
               userOpen && "ring-2 ring-primary-container"
             )}
           >
-            JD
+            {initials}
           </button>
           <UserMenuPopover open={userOpen} onClose={() => setUserOpen(false)} />
         </div>
