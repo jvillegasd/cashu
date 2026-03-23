@@ -30,4 +30,6 @@ def downgrade() -> None:
     """Downgrade schema."""
     op.drop_index(op.f("auth_refresh_token_uuid_idx"), table_name="auth_refresh_token")
     op.drop_constraint("auth_refresh_token_pkey", "auth_refresh_token", type_="primary")
-    op.create_primary_key("auth_refresh_token_pkey", "auth_refresh_token", ["uuid", "id"])
+    op.create_primary_key(
+        "auth_refresh_token_pkey", "auth_refresh_token", ["uuid", "id"]
+    )
