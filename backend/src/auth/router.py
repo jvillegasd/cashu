@@ -1,6 +1,14 @@
 from datetime import timedelta
 
-from fastapi import APIRouter, BackgroundTasks, Cookie, Depends, HTTPException, Response, status
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Cookie,
+    Depends,
+    HTTPException,
+    Response,
+    status,
+)
 from src.auth import jwt_utils, service, utils
 from src.auth.dependencies import (
     valid_refresh_token,
@@ -194,9 +202,7 @@ async def logout_user(
         except Exception:
             pass
 
-    response.delete_cookie(
-        **utils.get_refresh_token_cookie_settings("", expired=True)
-    )
+    response.delete_cookie(**utils.get_refresh_token_cookie_settings("", expired=True))
 
 
 @router.post(
