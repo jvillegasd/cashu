@@ -11,9 +11,10 @@ def get_refresh_token_cookie_settings(
     base_cookie = {
         "key": auth_settings.REFRESH_TOKEN_KEY,
         "httponly": True,
-        "samesite": "none",
+        "samesite": "none" if auth_settings.SECURE_COOKIES else "lax",
         "secure": auth_settings.SECURE_COOKIES,
         "domain": settings.SITE_DOMAIN,
+        "path": "/",
     }
     if expired:
         return base_cookie
