@@ -12,20 +12,17 @@ export function middleware(request: NextRequest) {
     return NextResponse.redirect(new URL("/login", request.url));
   }
 
-  // Public paths
+  // Authenticated users on public pages → redirect to dashboard
   const publicPaths = ENABLE_REGISTRATION ? ["/login", "/register"] : ["/login"];
   if (publicPaths.some((p) => pathname.startsWith(p))) {
     if (hasRefreshToken) {
       return NextResponse.redirect(new URL("/", request.url));
     }
-    return NextResponse.next();
   }
 
-  // Protected paths: redirect unauthenticated users to login
-  if (!hasRefreshToken) {
-    return NextResponse.redirect(new URL("/login", request.url));
-  }
-
+  // Protected pages without cookie: allow through — AuthProvider handles
+  // the auth check client-side via GET /auth/me and redirects to /login
+  // if the session is invalid.
   return NextResponse.next();
 }
 

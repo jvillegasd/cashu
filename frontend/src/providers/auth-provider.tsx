@@ -70,8 +70,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const { data } = await apiClient.post("/auth/tokens", { email, password });
     setToken(data.access_token);
     await refreshUser();
-    window.location.href = "/";
-  }, [refreshUser]);
+    router.push("/");
+  }, [refreshUser, router]);
 
   const logout = useCallback(async () => {
     try {
