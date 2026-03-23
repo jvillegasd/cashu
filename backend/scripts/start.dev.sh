@@ -19,4 +19,4 @@ LOG_LEVEL=${LOG_LEVEL:-$DEFAULT_LOG_LEVEL}
 LOG_CONFIG=${LOG_CONFIG:-$DEFAULT_LOG_CONFIG}
 
 # Start Uvicorn with live reload
-exec uvicorn --reload --proxy-headers --host $HOST --port $PORT --log-config $LOG_CONFIG "$APP_MODULE"
+exec python -m uvicorn --reload --proxy-headers --host $HOST --port $PORT --log-config $LOG_CONFIG "$APP_MODULE"
