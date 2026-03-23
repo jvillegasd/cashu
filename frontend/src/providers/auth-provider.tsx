@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import apiClient from "@/lib/api-client";
-import { getToken, setToken, clearToken } from "@/lib/auth";
+import { setToken, clearToken } from "@/lib/auth";
 
 interface User {
   id: number;
@@ -46,18 +46,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  // Try to restore session on mount
+  // Restore session on mount — interceptor handles 401 refresh automatically
   useEffect(() => {
     async function init() {
-      // If access token exists in sessionStorage, use it directly
-      if (getToken()) {
-        await refreshUser();
-        setIsLoading(false);
-        return;
-      }
-
-      // No token — only attempt refresh if we're on a protected page
-      // (middleware ensures cookie exists for protected pages)
       const isPublicPage = ["/login", "/register"].some((p) =>
         window.location.pathname.startsWith(p)
       );
@@ -66,16 +57,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
-      try {
-        // On a protected page with no token — refresh via cookie
-        const { data } = await apiClient.put("/auth/tokens");
-        setToken(data.access_token);
-        await refreshUser();
-      } catch {
-        setUser(null);
-      } finally {
-        setIsLoading(false);
-      }
+      // GET /auth/me — if token is valid, succeeds directly.
+      // If expired/missing, interceptor refreshes via cookie and retries.
+      // If refresh also fails, interceptor redirects to /login.
+      await refreshUser();
+      setIsLoading(false);
     }
     init();
   }, [refreshUser]);
