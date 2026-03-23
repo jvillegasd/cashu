@@ -103,19 +103,19 @@ alembic downgrade -1
 
 ## Feature Development Workflow
 
-New features follow the spec process in `docs/workflows.md`:
+New features follow a spec-driven process via skills (see `.claude/rules/workflows.md`):
 
-1. Create `docs/specs/<feature_name>/requirements.md` — EARS notation user stories
-2. Create `docs/specs/<feature_name>/design.md` — Architecture (no code)
-3. Create `docs/specs/<feature_name>/tasks.md` — Implementation plan with subtasks
-4. Implement following the domain module pattern
+1. `/spec-requirements` → `docs/specs/<feature>/requirements.md` — EARS notation user stories
+2. `/spec-design` → `docs/specs/<feature>/design.md` — Architecture (no code)
+3. `/spec-tasks` → `docs/specs/<feature>/tasks.md` — Implementation plan with subtasks
+4. `/spec-execute` → Implement tasks one by one
+5. `/spec-review` → Code review, fix issues, iterate until clean
 
 ## Documentation
 
 Detailed docs in `docs/`:
 - `building_the_project.md` — Dev setup, Docker, env vars, migrations
-- `running_tests.md` — Test commands, fixtures, patterns
 - `database_schema.md` — Models, relationships, conventions
 - `service_architecture.md` — Request lifecycle, patterns, filtering, pagination
-- `code_conventions.md` — Standards and forbidden practices
-- `workflows.md` — Feature development process
+
+Project-wide rules and workflows are in `.claude/rules/` (auto-loaded).
