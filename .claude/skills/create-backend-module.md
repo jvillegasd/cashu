@@ -1,5 +1,5 @@
 ---
-name: create-module
+name: create-backend-module
 description: Scaffold a new backend domain module with models, schemas, router, tests, and verification
 ---
 
