@@ -33,16 +33,24 @@ class TestTransactionCreateIn:
 
     def test_empty_payee_rejected(self):
         with pytest.raises(ValidationError):
-            TransactionCreateIn(date=date(2024, 1, 1), payee="", amount=100, account_id=1)
+            TransactionCreateIn(
+                date=date(2024, 1, 1), payee="", amount=100, account_id=1
+            )
 
     def test_payee_too_long_rejected(self):
         with pytest.raises(ValidationError):
-            TransactionCreateIn(date=date(2024, 1, 1), payee="x" * 256, amount=100, account_id=1)
+            TransactionCreateIn(
+                date=date(2024, 1, 1), payee="x" * 256, amount=100, account_id=1
+            )
 
     def test_notes_too_long_rejected(self):
         with pytest.raises(ValidationError):
             TransactionCreateIn(
-                date=date(2024, 1, 1), payee="Test", amount=100, account_id=1, notes="x" * 1001
+                date=date(2024, 1, 1),
+                payee="Test",
+                amount=100,
+                account_id=1,
+                notes="x" * 1001,
             )
 
 

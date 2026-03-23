@@ -14,7 +14,9 @@ class CategoryGroup(TenantableBase):
 
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     description: Mapped[str] = mapped_column(String(500), nullable=True, default="")
-    treat_as_income: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    treat_as_income: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False
+    )
     hidden: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
 
     categories: Mapped[list["Category"]] = relationship(
@@ -29,7 +31,9 @@ class Category(TenantableBase):
 
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     description: Mapped[str] = mapped_column(String(500), nullable=True, default="")
-    treat_as_income: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    treat_as_income: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False
+    )
     hidden: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     category_group_id: Mapped[Optional[int]] = mapped_column(
         Integer, ForeignKey("category_group.id"), nullable=True

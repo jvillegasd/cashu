@@ -4,7 +4,7 @@ from datetime import date
 
 import pytest
 from pydantic import ValidationError
-from src.budget_allocation.schemas import BudgetCreateIn, BudgetUpdateIn, BudgetCopyIn
+from src.budget_allocation.schemas import BudgetCopyIn, BudgetCreateIn, BudgetUpdateIn
 
 
 class TestBudgetCreateIn:

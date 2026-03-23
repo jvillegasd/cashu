@@ -22,7 +22,8 @@ class TransactionFilterSet(BaseFilterSet):
         field_name="category_id", allowed_operators=["[eq]"]
     )
     recurrent_id: ClassVar[FilterField] = FilterField(
-        field_name="recurrent_id", allowed_operators=["[eq]", "[is_null]", "[is_not_null]"]
+        field_name="recurrent_id",
+        allowed_operators=["[eq]", "[is_null]", "[is_not_null]"],
     )
     amount: ClassVar[FilterField] = FilterField(
         field_name="amount", allowed_operators=["[eq]", "[gt]", "[lt]", "[ge]", "[le]"]

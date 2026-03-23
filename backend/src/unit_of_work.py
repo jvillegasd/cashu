@@ -12,9 +12,8 @@ from src.account.repositories import AccountRepository
 from src.auth.repositories import AuthRefreshTokenRepository, AuthUserRepository
 from src.budget_allocation.repositories import BudgetRepository
 from src.category.repositories import CategoryGroupRepository, CategoryRepository
-from src.recurrent.repositories import RecurrentTransactionRepository
-from src.transaction.repositories import TransactionRepository
 from src.interfaces import IUnitOfWork
+from src.recurrent.repositories import RecurrentTransactionRepository
 from src.security.repositories import (
     SecurityPermissionRepository,
     SecurityRolePermissionRepository,
@@ -27,6 +26,7 @@ from src.tenant.repositories import (
     TenantInvitationRepository,
     TenantRepository,
 )
+from src.transaction.repositories import TransactionRepository
 
 # Database engine and session factory
 DATABASE_URL = str(settings.DATABASE_URL)
@@ -116,7 +116,9 @@ class UnitOfWork(IUnitOfWork):
         if self._tenant_id is None:
             raise TenantNotFound()
         if self._category_groups is None:
-            self._category_groups = CategoryGroupRepository(self.session, self._tenant_id)
+            self._category_groups = CategoryGroupRepository(
+                self.session, self._tenant_id
+            )
         return self._category_groups
 
     @property
@@ -140,7 +142,9 @@ class UnitOfWork(IUnitOfWork):
         if self._tenant_id is None:
             raise TenantNotFound()
         if self._recurrent_transactions is None:
-            self._recurrent_transactions = RecurrentTransactionRepository(self.session, self._tenant_id)
+            self._recurrent_transactions = RecurrentTransactionRepository(
+                self.session, self._tenant_id
+            )
         return self._recurrent_transactions
 
     @property

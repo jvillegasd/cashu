@@ -5,8 +5,8 @@ from pydantic import ValidationError
 from src.category.schemas import (
     CategoryCreateIn,
     CategoryGroupCreateIn,
-    CategoryUpdateIn,
     CategoryGroupUpdateIn,
+    CategoryUpdateIn,
 )
 
 
@@ -20,7 +20,10 @@ class TestCategoryGroupCreateIn:
 
     def test_all_fields(self):
         data = CategoryGroupCreateIn(
-            name="Income", description="All income sources", treat_as_income=True, hidden=False
+            name="Income",
+            description="All income sources",
+            treat_as_income=True,
+            hidden=False,
         )
         assert data.treat_as_income is True
 

@@ -1,20 +1,18 @@
 import asyncio
 from logging.config import fileConfig
 
+from alembic import context
 from sqlalchemy import pool
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
-
-from alembic import context
-
-from src.settings import settings
-from src.models import Base
 from src.account.models import *  # noqa: F403
 from src.auth.models import *  # noqa: F403
 from src.budget_allocation.models import *  # noqa: F403
 from src.category.models import *  # noqa: F403
+from src.models import Base
 from src.recurrent.models import *  # noqa: F403
 from src.security.models import *  # noqa: F403
+from src.settings import settings
 from src.tenant.models import *  # noqa: F403
 from src.transaction.models import *  # noqa: F403
 

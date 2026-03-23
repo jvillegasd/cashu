@@ -8,7 +8,6 @@ from src.auth.exceptions import (
     InvalidCredentials,
     RefreshTokenNotValid,
 )
-from src.auth.settings import auth_settings
 from src.auth.schemas import (
     JWTData,
     JWTDataWithPassword,
@@ -18,6 +17,7 @@ from src.auth.schemas import (
     UserCreateIn,
     UserOut,
 )
+from src.auth.settings import auth_settings
 from src.dependencies import UnitOfWorkDependency
 from src.tenant.exceptions import TenantNameTaken
 from src.tenant.schemas import TenantWithUserCreateIn

@@ -27,11 +27,14 @@ async def list_accounts(
     filters: AccountFiltersDep,
 ):
     result = await uow.accounts.find_all(
-        filters=filters, pagination=pagination,
-        sort_by=pagination.sort_by, sort_order=pagination.sort_order,
+        filters=filters,
+        pagination=pagination,
+        sort_by=pagination.sort_by,
+        sort_order=pagination.sort_order,
     )
     return PaginationResponse.from_pagination_result(
-        result, [AccountOut.model_validate(i, from_attributes=True) for i in result.items]
+        result,
+        [AccountOut.model_validate(i, from_attributes=True) for i in result.items],
     )
 
 
@@ -48,8 +51,12 @@ async def get_account(account_id: int, uow: TenantableUnitOfWorkDependency):
 
 
 @router.put("/{account_id}", response_model=AccountOut)
-async def update_account(account_id: int, data: AccountUpdateIn, uow: TenantableUnitOfWorkDependency):
-    account = await uow.accounts.update_by_id(account_id, **data.model_dump(exclude_unset=True))
+async def update_account(
+    account_id: int, data: AccountUpdateIn, uow: TenantableUnitOfWorkDependency
+):
+    account = await uow.accounts.update_by_id(
+        account_id, **data.model_dump(exclude_unset=True)
+    )
     return AccountOut.model_validate(account, from_attributes=True)
 
 

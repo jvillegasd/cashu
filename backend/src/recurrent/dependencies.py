@@ -22,5 +22,6 @@ class RecurrentTransactionFilterSet(BaseFilterSet):
         field_name="account_id", allowed_operators=["[eq]"]
     )
     next_billing_date: ClassVar[FilterField] = FilterField(
-        field_name="next_billing_date", allowed_operators=["[eq]", "[gt]", "[lt]", "[ge]", "[le]"]
+        field_name="next_billing_date",
+        allowed_operators=["[eq]", "[gt]", "[lt]", "[ge]", "[le]"],
     )

@@ -5,17 +5,27 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, status
 from src.category.dependencies import CategoryFilterSet, CategoryGroupFilterSet
 from src.category.schemas import (
-    CategoryCreateIn, CategoryGroupCreateIn, CategoryGroupOut,
-    CategoryGroupUpdateIn, CategoryOut, CategoryUpdateIn,
+    CategoryCreateIn,
+    CategoryGroupCreateIn,
+    CategoryGroupOut,
+    CategoryGroupUpdateIn,
+    CategoryOut,
+    CategoryUpdateIn,
 )
 from src.dependencies import (
-    PaginationDependency, TenantableUnitOfWorkDependency, get_filters_with_filter_set,
+    PaginationDependency,
+    TenantableUnitOfWorkDependency,
+    get_filters_with_filter_set,
 )
 from src.pagination import PaginationResponse
 from src.schemas import QueryFilter
 
-CategoryFiltersDep = Annotated[list[QueryFilter], Depends(get_filters_with_filter_set(CategoryFilterSet))]
-CategoryGroupFiltersDep = Annotated[list[QueryFilter], Depends(get_filters_with_filter_set(CategoryGroupFilterSet))]
+CategoryFiltersDep = Annotated[
+    list[QueryFilter], Depends(get_filters_with_filter_set(CategoryFilterSet))
+]
+CategoryGroupFiltersDep = Annotated[
+    list[QueryFilter], Depends(get_filters_with_filter_set(CategoryGroupFilterSet))
+]
 
 # ─── Category Groups ───
 
@@ -23,13 +33,32 @@ category_group_router = APIRouter(prefix="/category-groups", tags=["Categories"]
 
 
 @category_group_router.get("", response_model=PaginationResponse[CategoryGroupOut])
-async def list_category_groups(uow: TenantableUnitOfWorkDependency, pagination: PaginationDependency, filters: CategoryGroupFiltersDep):
-    result = await uow.category_groups.find_all(filters=filters, pagination=pagination, sort_by=pagination.sort_by, sort_order=pagination.sort_order)
-    return PaginationResponse.from_pagination_result(result, [CategoryGroupOut.model_validate(i, from_attributes=True) for i in result.items])
+async def list_category_groups(
+    uow: TenantableUnitOfWorkDependency,
+    pagination: PaginationDependency,
+    filters: CategoryGroupFiltersDep,
+):
+    result = await uow.category_groups.find_all(
+        filters=filters,
+        pagination=pagination,
+        sort_by=pagination.sort_by,
+        sort_order=pagination.sort_order,
+    )
+    return PaginationResponse.from_pagination_result(
+        result,
+        [
+            CategoryGroupOut.model_validate(i, from_attributes=True)
+            for i in result.items
+        ],
+    )
 
 
-@category_group_router.post("", status_code=status.HTTP_201_CREATED, response_model=CategoryGroupOut)
-async def create_category_group(data: CategoryGroupCreateIn, uow: TenantableUnitOfWorkDependency):
+@category_group_router.post(
+    "", status_code=status.HTTP_201_CREATED, response_model=CategoryGroupOut
+)
+async def create_category_group(
+    data: CategoryGroupCreateIn, uow: TenantableUnitOfWorkDependency
+):
     group = await uow.category_groups.create(**data.model_dump())
     return CategoryGroupOut.model_validate(group, from_attributes=True)
 
@@ -41,8 +70,12 @@ async def get_category_group(group_id: int, uow: TenantableUnitOfWorkDependency)
 
 
 @category_group_router.put("/{group_id}", response_model=CategoryGroupOut)
-async def update_category_group(group_id: int, data: CategoryGroupUpdateIn, uow: TenantableUnitOfWorkDependency):
-    group = await uow.category_groups.update_by_id(group_id, **data.model_dump(exclude_unset=True))
+async def update_category_group(
+    group_id: int, data: CategoryGroupUpdateIn, uow: TenantableUnitOfWorkDependency
+):
+    group = await uow.category_groups.update_by_id(
+        group_id, **data.model_dump(exclude_unset=True)
+    )
     return CategoryGroupOut.model_validate(group, from_attributes=True)
 
 
@@ -57,12 +90,26 @@ category_router = APIRouter(prefix="/categories", tags=["Categories"])
 
 
 @category_router.get("", response_model=PaginationResponse[CategoryOut])
-async def list_categories(uow: TenantableUnitOfWorkDependency, pagination: PaginationDependency, filters: CategoryFiltersDep):
-    result = await uow.categories.find_all(filters=filters, pagination=pagination, sort_by=pagination.sort_by, sort_order=pagination.sort_order)
-    return PaginationResponse.from_pagination_result(result, [CategoryOut.model_validate(i, from_attributes=True) for i in result.items])
+async def list_categories(
+    uow: TenantableUnitOfWorkDependency,
+    pagination: PaginationDependency,
+    filters: CategoryFiltersDep,
+):
+    result = await uow.categories.find_all(
+        filters=filters,
+        pagination=pagination,
+        sort_by=pagination.sort_by,
+        sort_order=pagination.sort_order,
+    )
+    return PaginationResponse.from_pagination_result(
+        result,
+        [CategoryOut.model_validate(i, from_attributes=True) for i in result.items],
+    )
 
 
-@category_router.post("", status_code=status.HTTP_201_CREATED, response_model=CategoryOut)
+@category_router.post(
+    "", status_code=status.HTTP_201_CREATED, response_model=CategoryOut
+)
 async def create_category(data: CategoryCreateIn, uow: TenantableUnitOfWorkDependency):
     category = await uow.categories.create(**data.model_dump())
     return CategoryOut.model_validate(category, from_attributes=True)
@@ -75,8 +122,12 @@ async def get_category(category_id: int, uow: TenantableUnitOfWorkDependency):
 
 
 @category_router.put("/{category_id}", response_model=CategoryOut)
-async def update_category(category_id: int, data: CategoryUpdateIn, uow: TenantableUnitOfWorkDependency):
-    category = await uow.categories.update_by_id(category_id, **data.model_dump(exclude_unset=True))
+async def update_category(
+    category_id: int, data: CategoryUpdateIn, uow: TenantableUnitOfWorkDependency
+):
+    category = await uow.categories.update_by_id(
+        category_id, **data.model_dump(exclude_unset=True)
+    )
     return CategoryOut.model_validate(category, from_attributes=True)
 
 

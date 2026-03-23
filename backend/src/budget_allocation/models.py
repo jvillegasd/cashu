@@ -16,6 +16,8 @@ class Budget(TenantableBase):
     budgeted: Mapped[float] = mapped_column(Numeric(19, 4), nullable=False, default=0)
     activity: Mapped[float] = mapped_column(Numeric(19, 4), nullable=False, default=0)
     available: Mapped[float] = mapped_column(Numeric(19, 4), nullable=False, default=0)
-    category_id: Mapped[int] = mapped_column(Integer, ForeignKey("category.id"), nullable=False)
+    category_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("category.id"), nullable=False
+    )
 
     category: Mapped["Category"] = relationship("Category", lazy="selectin")  # noqa: F821

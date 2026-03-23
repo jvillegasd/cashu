@@ -3,41 +3,81 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, status
-from src.dependencies import PaginationDependency, TenantableUnitOfWorkDependency, get_filters_with_filter_set
+from src.dependencies import (
+    PaginationDependency,
+    TenantableUnitOfWorkDependency,
+    get_filters_with_filter_set,
+)
 from src.pagination import PaginationResponse
 from src.recurrent.dependencies import RecurrentTransactionFilterSet
-from src.recurrent.schemas import RecurrentTransactionCreateIn, RecurrentTransactionOut, RecurrentTransactionUpdateIn
+from src.recurrent.schemas import (
+    RecurrentTransactionCreateIn,
+    RecurrentTransactionOut,
+    RecurrentTransactionUpdateIn,
+)
 from src.schemas import QueryFilter
 
-RecurrentFiltersDep = Annotated[list[QueryFilter], Depends(get_filters_with_filter_set(RecurrentTransactionFilterSet))]
+RecurrentFiltersDep = Annotated[
+    list[QueryFilter],
+    Depends(get_filters_with_filter_set(RecurrentTransactionFilterSet)),
+]
 
 router = APIRouter(prefix="/recurrent-transactions", tags=["Recurrent Transactions"])
 
 
 @router.get("", response_model=PaginationResponse[RecurrentTransactionOut])
-async def list_recurrent_transactions(uow: TenantableUnitOfWorkDependency, pagination: PaginationDependency, filters: RecurrentFiltersDep):
-    result = await uow.recurrent_transactions.find_all(filters=filters, pagination=pagination, sort_by=pagination.sort_by or "next_billing_date", sort_order=pagination.sort_order)
-    return PaginationResponse.from_pagination_result(result, [RecurrentTransactionOut.model_validate(i, from_attributes=True) for i in result.items])
+async def list_recurrent_transactions(
+    uow: TenantableUnitOfWorkDependency,
+    pagination: PaginationDependency,
+    filters: RecurrentFiltersDep,
+):
+    result = await uow.recurrent_transactions.find_all(
+        filters=filters,
+        pagination=pagination,
+        sort_by=pagination.sort_by or "next_billing_date",
+        sort_order=pagination.sort_order,
+    )
+    return PaginationResponse.from_pagination_result(
+        result,
+        [
+            RecurrentTransactionOut.model_validate(i, from_attributes=True)
+            for i in result.items
+        ],
+    )
 
 
-@router.post("", status_code=status.HTTP_201_CREATED, response_model=RecurrentTransactionOut)
-async def create_recurrent_transaction(data: RecurrentTransactionCreateIn, uow: TenantableUnitOfWorkDependency):
+@router.post(
+    "", status_code=status.HTTP_201_CREATED, response_model=RecurrentTransactionOut
+)
+async def create_recurrent_transaction(
+    data: RecurrentTransactionCreateIn, uow: TenantableUnitOfWorkDependency
+):
     recurrent = await uow.recurrent_transactions.create(**data.model_dump())
     return RecurrentTransactionOut.model_validate(recurrent, from_attributes=True)
 
 
 @router.get("/{recurrent_id}", response_model=RecurrentTransactionOut)
-async def get_recurrent_transaction(recurrent_id: int, uow: TenantableUnitOfWorkDependency):
+async def get_recurrent_transaction(
+    recurrent_id: int, uow: TenantableUnitOfWorkDependency
+):
     recurrent = await uow.recurrent_transactions.get_by_id(recurrent_id)
     return RecurrentTransactionOut.model_validate(recurrent, from_attributes=True)
 
 
 @router.put("/{recurrent_id}", response_model=RecurrentTransactionOut)
-async def update_recurrent_transaction(recurrent_id: int, data: RecurrentTransactionUpdateIn, uow: TenantableUnitOfWorkDependency):
-    recurrent = await uow.recurrent_transactions.update_by_id(recurrent_id, **data.model_dump(exclude_unset=True))
+async def update_recurrent_transaction(
+    recurrent_id: int,
+    data: RecurrentTransactionUpdateIn,
+    uow: TenantableUnitOfWorkDependency,
+):
+    recurrent = await uow.recurrent_transactions.update_by_id(
+        recurrent_id, **data.model_dump(exclude_unset=True)
+    )
     return RecurrentTransactionOut.model_validate(recurrent, from_attributes=True)
 
 
 @router.delete("/{recurrent_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_recurrent_transaction(recurrent_id: int, uow: TenantableUnitOfWorkDependency):
+async def delete_recurrent_transaction(
+    recurrent_id: int, uow: TenantableUnitOfWorkDependency
+):
     await uow.recurrent_transactions.delete_by_id(recurrent_id)

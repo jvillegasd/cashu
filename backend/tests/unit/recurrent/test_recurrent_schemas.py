@@ -4,7 +4,10 @@ from datetime import date
 
 import pytest
 from pydantic import ValidationError
-from src.recurrent.schemas import RecurrentTransactionCreateIn, RecurrentTransactionUpdateIn
+from src.recurrent.schemas import (
+    RecurrentTransactionCreateIn,
+    RecurrentTransactionUpdateIn,
+)
 
 
 class TestRecurrentTransactionCreateIn:
@@ -23,27 +26,39 @@ class TestRecurrentTransactionCreateIn:
     def test_all_cadences(self):
         for c in ("weekly", "monthly", "quarterly", "yearly"):
             data = RecurrentTransactionCreateIn(
-                merchant="Test", cadence=c, next_billing_date=date(2024, 1, 1), expected_amount=10
+                merchant="Test",
+                cadence=c,
+                next_billing_date=date(2024, 1, 1),
+                expected_amount=10,
             )
             assert data.cadence == c
 
     def test_invalid_cadence_rejected(self):
         with pytest.raises(ValidationError):
             RecurrentTransactionCreateIn(
-                merchant="Test", cadence="daily", next_billing_date=date(2024, 1, 1), expected_amount=10
+                merchant="Test",
+                cadence="daily",
+                next_billing_date=date(2024, 1, 1),
+                expected_amount=10,
             )
 
     def test_invalid_status_rejected(self):
         with pytest.raises(ValidationError):
             RecurrentTransactionCreateIn(
-                merchant="Test", cadence="monthly", next_billing_date=date(2024, 1, 1),
-                expected_amount=10, status="cancelled"
+                merchant="Test",
+                cadence="monthly",
+                next_billing_date=date(2024, 1, 1),
+                expected_amount=10,
+                status="cancelled",
             )
 
     def test_empty_merchant_rejected(self):
         with pytest.raises(ValidationError):
             RecurrentTransactionCreateIn(
-                merchant="", cadence="monthly", next_billing_date=date(2024, 1, 1), expected_amount=10
+                merchant="",
+                cadence="monthly",
+                next_billing_date=date(2024, 1, 1),
+                expected_amount=10,
             )
 
     def test_optional_fields(self):

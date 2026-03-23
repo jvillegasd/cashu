@@ -6,11 +6,14 @@ import pytest
 @pytest.mark.integration
 async def test_create_category_group(integration_client):
     """POST /category-groups creates a group and returns 201."""
-    resp = await integration_client.post("/category-groups", json={
-        "name": "Lifestyle",
-        "description": "Day-to-day expenses",
-        "treat_as_income": False,
-    })
+    resp = await integration_client.post(
+        "/category-groups",
+        json={
+            "name": "Lifestyle",
+            "description": "Day-to-day expenses",
+            "treat_as_income": False,
+        },
+    )
     assert resp.status_code == 201
     body = resp.json()
     assert body["name"] == "Lifestyle"
@@ -35,9 +38,12 @@ async def test_list_category_groups(integration_client):
 @pytest.mark.integration
 async def test_update_category_group(integration_client, category_group_id):
     """PUT /category-groups/{id} updates and returns the group."""
-    resp = await integration_client.put(f"/category-groups/{category_group_id}", json={
-        "hidden": True,
-    })
+    resp = await integration_client.put(
+        f"/category-groups/{category_group_id}",
+        json={
+            "hidden": True,
+        },
+    )
     assert resp.status_code == 200
     assert resp.json()["hidden"] is True
 
@@ -52,11 +58,14 @@ async def test_delete_category_group(integration_client, category_group_id):
 @pytest.mark.integration
 async def test_create_category(integration_client, category_group_id):
     """POST /categories creates a category and returns 201."""
-    resp = await integration_client.post("/categories", json={
-        "name": "Groceries",
-        "description": "Food and supplies",
-        "category_group_id": category_group_id,
-    })
+    resp = await integration_client.post(
+        "/categories",
+        json={
+            "name": "Groceries",
+            "description": "Food and supplies",
+            "category_group_id": category_group_id,
+        },
+    )
     assert resp.status_code == 201
     body = resp.json()
     assert body["name"] == "Groceries"
@@ -66,9 +75,12 @@ async def test_create_category(integration_client, category_group_id):
 @pytest.mark.integration
 async def test_create_standalone_category(integration_client):
     """POST /categories without group_id creates an ungrouped category."""
-    resp = await integration_client.post("/categories", json={
-        "name": "Miscellaneous",
-    })
+    resp = await integration_client.post(
+        "/categories",
+        json={
+            "name": "Miscellaneous",
+        },
+    )
     assert resp.status_code == 201
     assert resp.json()["category_group_id"] is None
 
@@ -84,9 +96,12 @@ async def test_list_categories(integration_client):
 @pytest.mark.integration
 async def test_update_category(integration_client, category_id):
     """PUT /categories/{id} updates and returns the category."""
-    resp = await integration_client.put(f"/categories/{category_id}", json={
-        "name": "Monthly Rent",
-    })
+    resp = await integration_client.put(
+        f"/categories/{category_id}",
+        json={
+            "name": "Monthly Rent",
+        },
+    )
     assert resp.status_code == 200
     assert resp.json()["name"] == "Monthly Rent"
 

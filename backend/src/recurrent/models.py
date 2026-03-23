@@ -19,11 +19,17 @@ class RecurrentTransaction(TenantableBase):
     expected_amount: Mapped[float] = mapped_column(Numeric(19, 4), nullable=False)
     currency: Mapped[str] = mapped_column(String(3), nullable=False, default="USD")
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="active")
-    category_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("category.id"), nullable=True)
-    account_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("account.id"), nullable=True)
+    category_id: Mapped[Optional[int]] = mapped_column(
+        Integer, ForeignKey("category.id"), nullable=True
+    )
+    account_id: Mapped[Optional[int]] = mapped_column(
+        Integer, ForeignKey("account.id"), nullable=True
+    )
     description: Mapped[str] = mapped_column(String(500), nullable=True, default="")
     notes: Mapped[str] = mapped_column(String(1000), nullable=True, default="")
-    last_day_of_month: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    last_day_of_month: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False
+    )
     start_month: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
     end_month: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
 

@@ -2,12 +2,12 @@
 
 import pytest
 import pytest_asyncio
+from src.account.models import Account
 from src.auth.models import AuthUser
 from src.auth.security import hash_password
+from src.category.models import Category, CategoryGroup
 from src.security.models import SecurityRole
 from src.tenant.models import Tenant
-from src.account.models import Account
-from src.category.models import Category, CategoryGroup
 
 
 @pytest_asyncio.fixture
