@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import apiClient from "@/lib/api-client";
-import { setToken, clearToken } from "@/lib/auth";
+import { getToken, setToken, clearToken } from "@/lib/auth";
 
 interface User {
   id: number;
@@ -49,8 +49,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // Try to restore session on mount (refresh token cookie may still be valid)
   useEffect(() => {
     async function init() {
+      // If access token is already in memory, just fetch user
+      if (getToken()) {
+        await refreshUser();
+        setIsLoading(false);
+        return;
+      }
+
       try {
-        // Attempt token refresh
+        // No access token — attempt refresh via cookie
         const { data } = await apiClient.put("/auth/tokens");
         setToken(data.access_token);
         await refreshUser();
