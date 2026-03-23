@@ -17,7 +17,9 @@ src/<domain>/
 └── service.py        # Business logic (pure functions, no HTTP/ORM coupling)
 ```
 
-Domains: `auth`, `tenant`, `security`.
+**Infrastructure domains:** `auth`, `tenant`, `security`.
+
+**Budget & expense domains (tenantable):** `account`, `category`, `transaction`, `recurrent`, `budget_allocation`.
 
 ## Request Lifecycle
 
@@ -71,7 +73,7 @@ async with UnitOfWork(tenant_id=42) as uow:
 
 **General repositories** (always available): `auth_users`, `auth_refresh_tokens`, `security_roles`, `security_permissions`, `security_role_permissions`, `tenants`, `global_tenant_invitations`.
 
-**Tenant-scoped repositories** (lazy-loaded, require `tenant_id`): `tenant_invitations`.
+**Tenant-scoped repositories** (lazy-loaded, require `tenant_id`): `tenant_invitations`, `accounts`, `categories`, `category_groups`, `transactions`, `recurrent_transactions`, `budgets`.
 
 Auto-commits on clean exit, rolls back on exception.
 
@@ -165,9 +167,17 @@ Cross-table filtering uses `relation_table_name` in `FilterField` and `__` separ
 
 ## API Routers
 
-| Router | Prefix | Auth |
-|---|---|---|
-| `auth_router` | `/auth` | Mixed (public login/register, protected `/me`) |
-| `tenant_router` | `/tenants` | Protected (tenantable) |
+| Router | Prefix | Auth | CRUD |
+|---|---|---|---|
+| `auth_router` | `/auth` | Mixed (public login/register, protected `/me`) | Custom |
+| `tenant_router` | `/tenants` | Protected (tenantable) | Custom |
+| `account_router` | `/accounts` | Protected (tenantable) | Full CRUD |
+| `category_group_router` | `/category-groups` | Protected (tenantable) | Full CRUD |
+| `category_router` | `/categories` | Protected (tenantable) | Full CRUD |
+| `transaction_router` | `/transactions` | Protected (tenantable) | Full CRUD |
+| `recurrent_router` | `/recurrent-transactions` | Protected (tenantable) | Full CRUD |
+| `budget_router` | `/budgets` | Protected (tenantable) | Full CRUD + copy |
+
+All CRUD routers provide: `GET /` (list with pagination + filters), `POST /` (create, 201), `GET /{id}`, `PUT /{id}` (update), `DELETE /{id}` (soft-delete, 204).
 
 In `PROD` mode, OpenAPI docs are disabled.

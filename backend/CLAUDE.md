@@ -54,9 +54,17 @@ src/<domain>/
 
 ### Current Domains
 
+**Infrastructure:**
 - `src/auth/` — Login, register, password reset, JWT tokens, refresh rotation
 - `src/tenant/` — Tenant CRUD, invitations
 - `src/security/` — Roles, permissions, RBAC
+
+**Budget & Expense (tenantable):**
+- `src/account/` — Financial accounts (cash, credit, investment, loan) with CRUD
+- `src/category/` — Categories and category groups with nested relationships
+- `src/transaction/` — Financial transactions with account/category/recurrent FKs
+- `src/recurrent/` — Recurring transactions (subscriptions, bills)
+- `src/budget_allocation/` — Monthly budget allocations per category with copy support
 
 ## Commands
 
