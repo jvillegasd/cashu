@@ -64,6 +64,19 @@ async def register_user(
             tenant_user_data.user_email,
         )
 
+    if auth_settings.FEATURE_FLAG_EMAIL_VERIFICATION:
+        user_out = UserOut(
+            id=result.user_id,
+            fullname=tenant_user_data.user_fullname,
+            email=tenant_user_data.user_email,
+            tenant_id=result.tenant.id,
+        )
+        verification_token = jwt_utils.create_access_token(
+            user=user_out,
+            expires_delta=timedelta(seconds=auth_settings.VERIFICATION_TOKEN_EXP),
+        )
+        worker.add_task(service.send_verification_email, user_out, verification_token)
+
     return result
 
 
@@ -95,6 +108,13 @@ async def register_user_with_invitation(
             user_data.fullname,
             result.email,  # Use email from the created user
         )
+
+    if auth_settings.FEATURE_FLAG_EMAIL_VERIFICATION:
+        verification_token = jwt_utils.create_access_token(
+            user=result,
+            expires_delta=timedelta(seconds=auth_settings.VERIFICATION_TOKEN_EXP),
+        )
+        worker.add_task(service.send_verification_email, result, verification_token)
 
     return result
 
@@ -216,3 +236,42 @@ async def confirm_password_reset(
     await service.expire_all_refresh_token_of_user(jwt_data.user_id, uow)
 
     return GenericResponse(message="Contraseña actualizada exitosamente.")
+
+
+@router.post(
+    "/verify-email",
+    status_code=status.HTTP_200_OK,
+    description="Verificar correo electrónico usando el token enviado al email del usuario.",
+)
+async def verify_email(
+    token: str,
+    uow: UnitOfWorkDependency,
+) -> GenericResponse:
+    """Verify user email with JWT token. No authentication required."""
+    jwt_data = jwt_utils.decode_access_token(token)
+    await service.verify_email(jwt_data.user_id, uow)
+    return GenericResponse(message="Correo electrónico verificado exitosamente.")
+
+
+@router.post(
+    "/verify-email/resend",
+    status_code=status.HTTP_202_ACCEPTED,
+    description="Reenviar correo de verificación al usuario autenticado.",
+)
+async def resend_verification_email(
+    worker: BackgroundTasks,
+    user: UserOut = Depends(valid_user),
+) -> GenericResponse:
+    """Resend verification email. Requires auth but NOT email verification."""
+    if user.email_verified_at is not None:
+        return GenericResponse(message="Tu correo electrónico ya está verificado.")
+
+    verification_token = jwt_utils.create_access_token(
+        user=user,
+        expires_delta=timedelta(seconds=auth_settings.VERIFICATION_TOKEN_EXP),
+    )
+    worker.add_task(service.send_verification_email, user, verification_token)
+
+    return GenericResponse(
+        message="Se ha enviado un nuevo correo de verificación a tu dirección de email."
+    )

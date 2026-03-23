@@ -21,9 +21,11 @@ from src.auth.service import (
     get_user_by_email,
     get_user_by_id,
     send_request_password_reset_email,
+    send_verification_email,
     send_welcome_email,
     update_password,
     update_user,
+    verify_email,
 )
 from src.tenant.schemas import TenantWithUserCreateIn
 
@@ -606,7 +608,9 @@ class TestAuthServiceEdgeCases:
 
         with patch(
             "src.auth.service.get_user_by_email",
-            return_value=UserOut(id=1, fullname="test", email="existing@test.com"),
+            return_value=UserOut(
+                id=1, fullname="test", email="existing@test.com", tenant_id=1
+            ),
         ):
             with pytest.raises(EmailTaken):
                 await create_tenant_with_owner(tenant_user_data, mock_uow)
@@ -631,3 +635,90 @@ class TestAuthServiceEdgeCases:
 
         with pytest.raises(TenantNameTaken):
             await create_tenant_with_owner(tenant_user_data, mock_uow)
+
+
+class TestVerifyEmail:
+    """Test cases for email verification service functions."""
+
+    @pytest.mark.asyncio
+    async def test_verify_email_success(self, mock_uow):
+        """Test successful email verification."""
+        mock_user = MagicMock()
+        mock_user.email_verified_at = None
+        mock_uow.auth_users.get_by_id.return_value = mock_user
+
+        mock_updated_user = MagicMock()
+        mock_updated_user.email_verified_at = datetime.now(timezone.utc)
+        mock_uow.auth_users.update_by_id.return_value = mock_updated_user
+
+        with patch(
+            "src.auth.service.UserOut.model_validate",
+            return_value=UserOut(
+                id=1,
+                fullname="John Doe",
+                email="john@test.com",
+                tenant_id=1,
+                email_verified_at=mock_updated_user.email_verified_at,
+            ),
+        ):
+            result = await verify_email(1, mock_uow)
+
+            assert result.email_verified_at is not None
+            mock_uow.auth_users.update_by_id.assert_called_once()
+
+    @pytest.mark.asyncio
+    async def test_verify_email_already_verified(self, mock_uow):
+        """Test that verifying an already-verified user is idempotent."""
+        verified_at = datetime.now(timezone.utc)
+        mock_user = MagicMock()
+        mock_user.email_verified_at = verified_at
+        mock_uow.auth_users.get_by_id.return_value = mock_user
+
+        with patch(
+            "src.auth.service.UserOut.model_validate",
+            return_value=UserOut(
+                id=1,
+                fullname="John Doe",
+                email="john@test.com",
+                tenant_id=1,
+                email_verified_at=verified_at,
+            ),
+        ):
+            result = await verify_email(1, mock_uow)
+
+            assert result.email_verified_at == verified_at
+            mock_uow.auth_users.update_by_id.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_verify_email_user_not_found(self, mock_uow):
+        """Test email verification with non-existing user."""
+        mock_uow.auth_users.get_by_id.return_value = None
+
+        with pytest.raises(InvalidCredentials):
+            await verify_email(999, mock_uow)
+
+    @pytest.mark.asyncio
+    async def test_send_verification_email(self, sample_user_out):
+        """Test sending verification email."""
+        verification_token = "test_verification_token"
+
+        with (
+            patch("src.auth.service.templates.get_template") as mock_template,
+            patch("src.auth.service.settings.TITLE", "Test App"),
+            patch("src.auth.service.settings.SITE_DOMAIN", "https://test.com"),
+            patch("src.auth.service.settings.RESEND_SENDER_EMAIL", "noreply@test.com"),
+            patch("src.auth.service.send_email") as mock_send_email,
+        ):
+            mock_template_instance = MagicMock()
+            mock_template_instance.render.return_value = "<html>Verify!</html>"
+            mock_template.return_value = mock_template_instance
+
+            await send_verification_email(sample_user_out, verification_token)
+
+            mock_template.assert_called_once_with("verify_email.html")
+            mock_template_instance.render.assert_called_once_with(
+                user_fullname=sample_user_out.fullname,
+                verify_link="https://test.com/verify-email?token=test_verification_token",
+                site_name="Test App",
+            )
+            mock_send_email.assert_called_once()

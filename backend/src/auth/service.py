@@ -339,6 +339,57 @@ async def send_welcome_email(fullname: str, email: str):
     return await send_email(params)
 
 
+async def verify_email(user_id: int, uow: IUnitOfWork) -> UserOut:
+    """Mark a user's email as verified.
+
+    Idempotent — returns the user unchanged if already verified.
+
+    Args:
+        user_id: ID of the user to verify
+        uow: Unit of work instance
+
+    Returns:
+        Updated user data
+
+    Raises:
+        InvalidCredentials: If user not found
+    """
+    user = await uow.auth_users.get_by_id(user_id)
+    if not user:
+        raise InvalidCredentials()
+
+    if user.email_verified_at is not None:
+        return UserOut.model_validate(user)
+
+    updated_user = await uow.auth_users.update_by_id(
+        user_id, email_verified_at=datetime.now(timezone.utc)
+    )
+    return UserOut.model_validate(updated_user)
+
+
+async def send_verification_email(user: UserOut, verification_token: str):
+    """Send email verification link.
+
+    Args:
+        user: User to send the verification email to
+        verification_token: JWT token for email verification
+    """
+    verify_link: str = f"{settings.SITE_DOMAIN}/verify-email?token={verification_token}"
+    html_content = templates.get_template("verify_email.html").render(
+        user_fullname=user.fullname,
+        verify_link=verify_link,
+        site_name=settings.TITLE,
+    )
+    params: resend.Emails.SendParams = {
+        "from": settings.RESEND_SENDER_EMAIL,
+        "to": [user.email],
+        "subject": f"Verifica tu correo electrónico - {settings.TITLE}",
+        "html": html_content,
+    }
+
+    return await send_email(params)
+
+
 async def send_request_password_reset_email(user: UserOut, reset_token: str):
     reset_link: str = (
         f"{settings.SITE_DOMAIN}/users/password-reset/confirm?token={reset_token}"

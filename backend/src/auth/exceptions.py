@@ -1,5 +1,5 @@
 from src.auth.constants import ErrorCode
-from src.exceptions import Conflict, NotAuthenticated
+from src.exceptions import Conflict, NotAuthenticated, PermissionDenied
 
 
 class AuthRequired(NotAuthenticated):
@@ -28,3 +28,7 @@ class RateLimitExceeded(NotAuthenticated):
 
 class AccountLocked(NotAuthenticated):
     DETAIL = ErrorCode.ACCOUNT_LOCKED
+
+
+class EmailNotVerified(PermissionDenied):
+    DETAIL = ErrorCode.EMAIL_NOT_VERIFIED

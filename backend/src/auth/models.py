@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import TYPE_CHECKING, List, Optional
 
 from sqlalchemy import BigInteger, DateTime, ForeignKey, LargeBinary, String
@@ -27,6 +28,9 @@ class AuthUser(Base):
         ForeignKey("tenant.id"),
         nullable=False,
         index=True,
+    )
+    email_verified_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True, default=None
     )
 
     # Relationships

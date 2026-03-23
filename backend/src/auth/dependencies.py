@@ -3,10 +3,12 @@ from datetime import datetime, timezone
 from fastapi import Cookie, Depends
 from src.auth import jwt_utils, service
 from src.auth.exceptions import (
+    EmailNotVerified,
     EmailTaken,
     InvalidCredentials,
     RefreshTokenNotValid,
 )
+from src.auth.settings import auth_settings
 from src.auth.schemas import (
     JWTData,
     JWTDataWithPassword,
@@ -112,3 +114,12 @@ async def valid_user(
         raise InvalidCredentials()
 
     return UserOut.model_validate(user)
+
+
+async def verified_user(
+    user: UserOut = Depends(valid_user),
+) -> UserOut:
+    """Ensure the user's email is verified (when feature flag is enabled)."""
+    if auth_settings.FEATURE_FLAG_EMAIL_VERIFICATION and user.email_verified_at is None:
+        raise EmailNotVerified()
+    return user

@@ -140,13 +140,19 @@ class TestAuthSchemas:
 
     def test_user_out_valid(self):
         """Test valid user output."""
-        data = {"id": 1, "fullname": "John Doe", "email": "john.doe@example.com"}
+        data = {
+            "id": 1,
+            "fullname": "John Doe",
+            "email": "john.doe@example.com",
+            "tenant_id": 1,
+        }
 
         user = UserOut(**data)
 
         assert user.id == 1
         assert user.fullname == "John Doe"
         assert user.email == "john.doe@example.com"
+        assert user.email_verified_at is None
 
     def test_user_update_in_valid(self):
         """Test valid user update input."""

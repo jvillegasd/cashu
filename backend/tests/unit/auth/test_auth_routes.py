@@ -2,12 +2,13 @@
 Unit tests for auth routes.
 """
 
+from datetime import datetime, timezone
 from unittest.mock import MagicMock, patch
 
 import pytest
 from fastapi import status
 from src.auth.exceptions import InvalidCredentials, RefreshTokenNotValid
-from src.auth.schemas import UserCreateIn, UserOut
+from src.auth.schemas import JWTData, UserCreateIn, UserOut
 
 
 class TestAuthRoutes:
@@ -369,8 +370,8 @@ class TestAuthRoutes:
         from src.main import app
 
         # Override the dependency
-        app.dependency_overrides[valid_user_reset_password_confirmation] = (
-            lambda: jwt_data_with_password
+        app.dependency_overrides[valid_user_reset_password_confirmation] = lambda: (
+            jwt_data_with_password
         )
 
         with (
@@ -525,7 +526,7 @@ class TestAuthRouteEdgeCases:
                 ),
                 patch(
                     "src.auth.router.service.create_user",
-                    return_value=UserOut(**user_data, id=1),
+                    return_value=UserOut(**user_data, id=1, tenant_id=tenant_id),
                 ),
                 patch(
                     "src.auth.router.auth_settings.FEATURE_FLAG_WELCOME_EMAIL", False
@@ -676,3 +677,121 @@ class TestAuthRouteEdgeCases:
         )
 
         assert response.status_code == status.HTTP_409_CONFLICT
+
+
+class TestEmailVerificationRoutes:
+    """Test cases for email verification routes."""
+
+    @pytest.mark.asyncio
+    async def test_verify_email_success(
+        self,
+        test_client,
+        mock_uow,
+        sample_user_out,
+    ):
+        """Test successful email verification."""
+        jwt_data = JWTData(sub=1)
+
+        with (
+            patch(
+                "src.auth.router.jwt_utils.decode_access_token",
+                return_value=jwt_data,
+            ),
+            patch(
+                "src.auth.router.service.verify_email",
+                return_value=sample_user_out,
+            ),
+        ):
+            response = test_client.post("/auth/verify-email?token=valid_token")
+
+            assert response.status_code == status.HTTP_200_OK
+            data = response.json()
+            assert "message" in data
+
+    @pytest.mark.asyncio
+    async def test_verify_email_invalid_token(
+        self,
+        test_client,
+        mock_uow,
+    ):
+        """Test email verification with invalid token."""
+        with patch(
+            "src.auth.router.jwt_utils.decode_access_token",
+            side_effect=InvalidCredentials(),
+        ):
+            response = test_client.post("/auth/verify-email?token=invalid_token")
+
+            assert response.status_code == status.HTTP_401_UNAUTHORIZED
+
+    @pytest.mark.asyncio
+    async def test_resend_verification_email_success(
+        self,
+        test_client,
+        mock_uow,
+        mock_jwt_data,
+    ):
+        """Test successful verification email resend."""
+        from src.auth.jwt_utils import parse_jwt_user_data
+        from src.main import app
+
+        app.dependency_overrides[parse_jwt_user_data] = lambda: mock_jwt_data
+
+        unverified_user = UserOut(
+            id=1,
+            fullname="John Doe",
+            email="john@test.com",
+            tenant_id=1,
+            email_verified_at=None,
+        )
+
+        with (
+            patch(
+                "src.auth.router.service.get_user_by_id",
+                return_value=unverified_user,
+            ),
+            patch(
+                "src.auth.router.jwt_utils.create_access_token",
+                return_value="verification_token",
+            ),
+            patch("src.auth.router.service.send_verification_email"),
+        ):
+            response = test_client.post("/auth/verify-email/resend")
+
+            assert response.status_code == status.HTTP_202_ACCEPTED
+            data = response.json()
+            assert "message" in data
+
+        app.dependency_overrides.pop(parse_jwt_user_data, None)
+
+    @pytest.mark.asyncio
+    async def test_resend_verification_email_already_verified(
+        self,
+        test_client,
+        mock_uow,
+        mock_jwt_data,
+    ):
+        """Test resend when email is already verified."""
+        from src.auth.jwt_utils import parse_jwt_user_data
+        from src.main import app
+
+        app.dependency_overrides[parse_jwt_user_data] = lambda: mock_jwt_data
+
+        verified_user_out = UserOut(
+            id=1,
+            fullname="John Doe",
+            email="john@test.com",
+            tenant_id=1,
+            email_verified_at=datetime.now(timezone.utc),
+        )
+
+        with patch(
+            "src.auth.router.service.get_user_by_id",
+            return_value=verified_user_out,
+        ):
+            response = test_client.post("/auth/verify-email/resend")
+
+            assert response.status_code == status.HTTP_202_ACCEPTED
+            data = response.json()
+            assert "verificado" in data["message"].lower()
+
+        app.dependency_overrides.pop(parse_jwt_user_data, None)

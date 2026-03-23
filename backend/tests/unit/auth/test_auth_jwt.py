@@ -331,8 +331,12 @@ class TestJWTIntegration:
             patch("src.auth.jwt_utils.auth_settings.JWT_EXP", 3600),
         ):
             # Create tokens for different users
-            user1 = UserOut(id=1, fullname="User 1", email="user1@example.com")
-            user2 = UserOut(id=2, fullname="User 2", email="user2@example.com")
+            user1 = UserOut(
+                id=1, fullname="User 1", email="user1@example.com", tenant_id=1
+            )
+            user2 = UserOut(
+                id=2, fullname="User 2", email="user2@example.com", tenant_id=1
+            )
 
             token1 = create_access_token(user=user1)
             token2 = create_access_token(user=user2)

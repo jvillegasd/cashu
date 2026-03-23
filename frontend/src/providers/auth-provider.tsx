@@ -11,6 +11,7 @@ interface User {
   email: string;
   role: { id: number; name: string; detailed_name: string };
   tenant_id: number | null;
+  email_verified_at: string | null;
 }
 
 interface AuthContextType {

@@ -22,11 +22,12 @@ Usage:
 import argparse
 import asyncio
 import sys
+from datetime import datetime, timezone
 
 from src.auth.constants import DEFAULT_USER_ROLE, TENANT_OWNER_ROLE
 from src.auth.schemas import UserOut
 from src.auth.service import _create_user_internal, create_tenant_with_owner
-from src.tenant.schemas import TenantWithUserCreateIn, TenantCreateIn
+from src.tenant.schemas import TenantCreateIn, TenantWithUserCreateIn
 from src.unit_of_work import UnitOfWork
 
 
@@ -38,7 +39,7 @@ async def add_user_to_existing_tenant(
     role: str,
 ) -> UserOut:
     async with UnitOfWork() as uow:
-        return await _create_user_internal(
+        user = await _create_user_internal(
             fullname=fullname,
             email=email,
             password=password,
@@ -46,6 +47,11 @@ async def add_user_to_existing_tenant(
             tenant_id=tenant_id,
             uow=uow,
         )
+        # CLI-created users are pre-verified
+        await uow.auth_users.update_by_id(
+            user.id, email_verified_at=datetime.now(timezone.utc)
+        )
+        return user
 
 
 async def add_user_with_new_tenant(
@@ -63,6 +69,10 @@ async def add_user_with_new_tenant(
                 user_password=password,
             ),
             uow,
+        )
+        # CLI-created users are pre-verified
+        await uow.auth_users.update_by_id(
+            result.user_id, email_verified_at=datetime.now(timezone.utc)
         )
         print(  # noqa: T201 — CLI script output
             f"Created tenant '{tenant_name}' (id={result.tenant.id}) "
@@ -99,7 +109,11 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Add a user to the database.")
     parser.add_argument("--fullname", required=True, help="User's full name")
     parser.add_argument("--email", required=True, help="User's email address")
-    parser.add_argument("--password", required=True, help="User's password (must meet strength requirements)")
+    parser.add_argument(
+        "--password",
+        required=True,
+        help="User's password (must meet strength requirements)",
+    )
 
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--tenant-id", type=int, help="Add user to an existing tenant")

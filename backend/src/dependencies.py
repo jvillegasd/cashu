@@ -163,11 +163,13 @@ def _get_valid_user():
     - src/auth/dependencies.py needs UnitOfWorkDependency from src/dependencies.py
     - Direct import would create a circular dependency
 
-    By lazily importing valid_user only when needed, we break the cycle.
+    By lazily importing verified_user only when needed, we break the cycle.
+    Uses verified_user (not valid_user) to gate all tenantable endpoints
+    behind email verification when the feature flag is enabled.
     """
-    from src.auth.dependencies import valid_user
+    from src.auth.dependencies import verified_user
 
-    return valid_user
+    return verified_user
 
 
 async def get_tenantable_tenant_id(
