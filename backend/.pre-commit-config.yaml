@@ -51,6 +51,7 @@ repos:
           "--disable-error-code=unused-ignore",
           "--disable-error-code=no-any-return",
           "--disable-error-code=misc",
+          "--disable-error-code=untyped-decorator",
           "--exclude",
           "^(seeds/|alembic/|.*alembic/|.*generated_models/|tests/|.*/tests/|test_.*\\.py)",
           "."

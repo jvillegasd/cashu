@@ -1,9 +1,18 @@
+from unittest.mock import patch
+
 import pytest
 import pytest_asyncio
 from src.auth.models import AuthUser
 from src.auth.security import hash_password
 from src.security.models import SecurityRole
 from src.tenant.models import Tenant
+
+
+@pytest.fixture(autouse=True)
+def _enable_registration():
+    """Enable registration feature flag for all auth integration tests."""
+    with patch("src.auth.router.auth_settings.FEATURE_FLAG_REGISTRATION", True):
+        yield
 
 
 @pytest_asyncio.fixture
