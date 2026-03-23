@@ -46,23 +46,32 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  // Try to restore session on mount (refresh token cookie may still be valid)
+  // Try to restore session on mount
   useEffect(() => {
     async function init() {
-      // If access token is already in memory, just fetch user
+      // If access token exists in sessionStorage, use it directly
       if (getToken()) {
         await refreshUser();
         setIsLoading(false);
         return;
       }
 
+      // No token — only attempt refresh if we're on a protected page
+      // (middleware ensures cookie exists for protected pages)
+      const isPublicPage = ["/login", "/register"].some((p) =>
+        window.location.pathname.startsWith(p)
+      );
+      if (isPublicPage) {
+        setIsLoading(false);
+        return;
+      }
+
       try {
-        // No access token — attempt refresh via cookie
+        // On a protected page with no token — refresh via cookie
         const { data } = await apiClient.put("/auth/tokens");
         setToken(data.access_token);
         await refreshUser();
       } catch {
-        // No valid session
         setUser(null);
       } finally {
         setIsLoading(false);
