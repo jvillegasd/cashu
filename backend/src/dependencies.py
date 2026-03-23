@@ -13,7 +13,6 @@ from src.exceptions import (
 from src.interfaces import IUnitOfWork
 from src.pagination import PaginationParams
 from src.schemas import BaseFilterSet, QueryFilter
-from src.tenant.exceptions import TenantAccessDenied
 from src.unit_of_work import UnitOfWork
 
 

@@ -14,7 +14,7 @@ class ErrorCode:
     EMAIL_NOT_VERIFIED = (
         "Tu correo electrónico no ha sido verificado. Por favor verifica tu email."
     )
-    VERIFICATION_TOKEN_INVALID = "El token de verificación es inválido o ha expirado."
+    VERIFICATION_TOKEN_INVALID = "El token de verificación es inválido o ha expirado."  # nosec: B105
 
 
 HOUR_IN_SECONDS: int = 60 * 60
