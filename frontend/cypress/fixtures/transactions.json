@@ -1,0 +1,8 @@
+{
+  "items": [
+    { "id": 1, "date": "2024-03-15", "payee": "Landlord", "amount": -1500.00, "currency": "USD", "notes": "March rent", "is_income": false, "account_id": 1, "category_id": 10, "recurrent_id": null, "created_at": "2024-03-15T00:00:00Z", "updated_at": null },
+    { "id": 2, "date": "2024-03-01", "payee": "ACME Corp", "amount": 5000.00, "currency": "USD", "notes": "March salary", "is_income": true, "account_id": 1, "category_id": 20, "recurrent_id": null, "created_at": "2024-03-01T00:00:00Z", "updated_at": null },
+    { "id": 3, "date": "2024-03-10", "payee": "Grocery Store", "amount": -85.50, "currency": "USD", "notes": "", "is_income": false, "account_id": 1, "category_id": null, "recurrent_id": null, "created_at": "2024-03-10T00:00:00Z", "updated_at": null }
+  ],
+  "total": 3, "page": 1, "page_size": 10, "total_pages": 1, "has_next": false, "has_prev": false
+}

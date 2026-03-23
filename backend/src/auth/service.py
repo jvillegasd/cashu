@@ -187,14 +187,18 @@ async def create_user_from_invitation(
         # Check if email already exists (should match invitation email)
         existing_user = await uow.auth_users.get_by_email(invitation_token_data.email)
         if existing_user:
-            # User exists but has no tenant, associate them with the tenant
             if existing_user.tenant_id is not None:
                 raise EmailTaken()
 
-            # Update existing user with tenant
+            # Auto-create a personal tenant for the invited user
+            personal_tenant = await uow.tenants.create(
+                name=f"{existing_user.fullname}'s Budget",
+            )
+
+            # Update existing user with their own tenant
             updated_user = await uow.auth_users.update_by_id(
                 existing_user.id,
-                tenant_id=invitation_token_data.tenant_id,
+                tenant_id=personal_tenant.id,
             )
 
             # Mark invitation as used
@@ -202,13 +206,18 @@ async def create_user_from_invitation(
 
             return UserOut.model_validate(updated_user)
         else:
-            # Create new user
+            # Auto-create a personal tenant for the new user
+            personal_tenant = await uow.tenants.create(
+                name=f"{user_data.fullname}'s Budget",
+            )
+
+            # Create new user with their own tenant
             new_user = await uow.auth_users.create(
                 fullname=user_data.fullname,
                 email=invitation_token_data.email,
                 password=hash_password(user_data.password),
                 role_id=role.id if role else None,
-                tenant_id=invitation_token_data.tenant_id,
+                tenant_id=personal_tenant.id,
             )
 
             # Mark invitation as used
@@ -324,6 +333,57 @@ async def send_welcome_email(fullname: str, email: str):
         "from": settings.RESEND_SENDER_EMAIL,
         "to": [email],
         "subject": f"¡Bienvenido(a) a {settings.TITLE}!",
+        "html": html_content,
+    }
+
+    return await send_email(params)
+
+
+async def verify_email(user_id: int, uow: IUnitOfWork) -> UserOut:
+    """Mark a user's email as verified.
+
+    Idempotent — returns the user unchanged if already verified.
+
+    Args:
+        user_id: ID of the user to verify
+        uow: Unit of work instance
+
+    Returns:
+        Updated user data
+
+    Raises:
+        InvalidCredentials: If user not found
+    """
+    user = await uow.auth_users.get_by_id(user_id)
+    if not user:
+        raise InvalidCredentials()
+
+    if user.email_verified_at is not None:
+        return UserOut.model_validate(user)
+
+    updated_user = await uow.auth_users.update_by_id(
+        user_id, email_verified_at=datetime.now(timezone.utc)
+    )
+    return UserOut.model_validate(updated_user)
+
+
+async def send_verification_email(user: UserOut, verification_token: str):
+    """Send email verification link.
+
+    Args:
+        user: User to send the verification email to
+        verification_token: JWT token for email verification
+    """
+    verify_link: str = f"{settings.SITE_DOMAIN}/verify-email?token={verification_token}"
+    html_content = templates.get_template("verify_email.html").render(
+        user_fullname=user.fullname,
+        verify_link=verify_link,
+        site_name=settings.TITLE,
+    )
+    params: resend.Emails.SendParams = {
+        "from": settings.RESEND_SENDER_EMAIL,
+        "to": [user.email],
+        "subject": f"Verifica tu correo electrónico - {settings.TITLE}",
         "html": html_content,
     }
 

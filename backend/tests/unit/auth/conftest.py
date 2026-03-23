@@ -75,7 +75,10 @@ def sample_user_login_in(sample_user_data):
 def sample_user_out(sample_user_data):
     """Sample UserOut object."""
     return UserOut(
-        id=1, fullname=sample_user_data["fullname"], email=sample_user_data["email"]
+        id=1,
+        fullname=sample_user_data["fullname"],
+        email=sample_user_data["email"],
+        tenant_id=1,
     )
 
 
@@ -228,8 +231,8 @@ def test_client():
     # Also override the JWT dependency for tests that need it
     from src.auth.jwt_utils import parse_jwt_user_data
 
-    app.dependency_overrides[parse_jwt_user_data] = (
-        lambda: None
+    app.dependency_overrides[parse_jwt_user_data] = lambda: (
+        None
     )  # Will be overridden in individual tests
 
     # Create patches for dependencies

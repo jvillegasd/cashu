@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import { formatCurrency } from "@/lib/currency";
 import {
   startOfMonth,
@@ -38,30 +38,31 @@ function groupByDate(transactions: Transaction[]): Record<string, CalendarEntry[
 function DayPopover({
   dateKey,
   entries,
-  anchorRef,
+  cellRefs,
   onClose,
 }: {
   dateKey: string;
   entries: CalendarEntry[];
-  anchorRef: React.RefObject<HTMLDivElement | null>;
+  cellRefs: React.RefObject<Record<string, HTMLDivElement | null>>;
   onClose: () => void;
 }) {
   const popoverRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     function handleClick(e: MouseEvent) {
+      const anchorEl = cellRefs.current[dateKey] ?? null;
       if (
         popoverRef.current &&
         !popoverRef.current.contains(e.target as Node) &&
-        anchorRef.current &&
-        !anchorRef.current.contains(e.target as Node)
+        anchorEl &&
+        !anchorEl.contains(e.target as Node)
       ) {
         onClose();
       }
     }
     document.addEventListener("mousedown", handleClick);
     return () => document.removeEventListener("mousedown", handleClick);
-  }, [onClose, anchorRef]);
+  }, [onClose, cellRefs, dateKey]);
 
   const dayTotal = entries.reduce((s, e) => s + e.amount, 0);
   const date = new Date(dateKey + "T12:00:00");
@@ -138,6 +139,10 @@ export function FinancialCalendar({ transactions, month }: FinancialCalendarProp
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const cellRefs = useRef<Record<string, HTMLDivElement | null>>({});
 
+  const setCellRef = useCallback((dateKey: string) => (el: HTMLDivElement | null) => {
+    cellRefs.current[dateKey] = el;
+  }, []);
+
   const monthStart = startOfMonth(month);
   const monthEnd = endOfMonth(month);
   const calendarStart = startOfWeek(monthStart, { weekStartsOn: 1 });
@@ -175,7 +180,7 @@ export function FinancialCalendar({ transactions, month }: FinancialCalendarProp
           return (
             <div
               key={dateKey}
-              ref={(el) => { cellRefs.current[dateKey] = el; }}
+              ref={setCellRef(dateKey)}
               onClick={() => {
                 if (hasEntries) setSelectedDay(isSelected ? null : dateKey);
               }}
@@ -236,7 +241,7 @@ export function FinancialCalendar({ transactions, month }: FinancialCalendarProp
                 <DayPopover
                   dateKey={dateKey}
                   entries={entries}
-                  anchorRef={{ current: cellRefs.current[dateKey] ?? null }}
+                  cellRefs={cellRefs}
                   onClose={() => setSelectedDay(null)}
                 />
               )}

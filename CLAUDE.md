@@ -19,9 +19,9 @@ When working on a specific side of the stack, defer to the subfolder's CLAUDE.md
 
 ## Project Overview
 
-- **Backend**: Multi-tenant FastAPI with JWT auth, RBAC, tenant isolation, repository pattern, Unit of Work, Django-inspired filtering, and pagination. No budget/expense domain models yet — only auth, tenant, and security domains exist.
-- **Frontend**: Next.js 15 App Router with mock data. Pages: Dashboard, Transactions, Accounts, Budgets, Recurrent, Categories, Settings, Login, Register. Design follows the "Architectural Ledger" system (DESIGN.md).
-- **Design mockups**: 27 HTML references in `stitch_budget_expense_tracker/` (not part of the build). Design system doc at `stitch_budget_expense_tracker/equinox_ledger/DESIGN.md`.
+- **Backend**: Multi-tenant FastAPI with JWT auth, RBAC, tenant isolation, repository pattern, Unit of Work, Django-inspired filtering, and pagination. Domains: auth, tenant, security, account, category, transaction, recurrent, budget_allocation — all with full CRUD endpoints.
+- **Frontend**: Next.js 15 App Router wired to the backend API via TanStack Query hooks. Pages: Dashboard, Transactions, Accounts, Budgets, Recurrent, Categories, Settings, Login, Register. Dashboard components still use mock data (no backend endpoints yet). Design follows the "Architectural Ledger" system.
+- **Design mockups**: 27 HTML references in `stitch_budget_expense_tracker/` (not part of the build).
 
 ## Full Stack Commands
 

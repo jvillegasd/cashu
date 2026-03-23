@@ -178,7 +178,10 @@ class UserOut(UserBase):
     role: RoleBasicInfo | None = Field(
         default=None, description="User's role information"
     )
-    tenant_id: int | None = Field(default=None, description="Tenant ID")
+    tenant_id: int = Field(description="Tenant ID")
+    email_verified_at: UTCDatetime | None = Field(
+        default=None, description="When the user's email was verified"
+    )
 
 
 class UserWithPasswordOut(UserOut):

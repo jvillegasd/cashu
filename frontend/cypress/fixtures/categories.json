@@ -1,0 +1,6 @@
+{
+  "items": [
+    { "id": 99, "name": "Miscellaneous", "description": "Uncategorized", "treat_as_income": false, "hidden": false, "category_group_id": null, "created_at": "2024-01-01T00:00:00Z", "updated_at": null }
+  ],
+  "total": 1, "page": -1, "page_size": 20, "total_pages": 1, "has_next": false, "has_prev": false
+}

@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import { cn } from "@/lib/utils";
-import { categoryGroups, standaloneCategories } from "@/lib/mock-data";
+import { useAllCategoryGroups, useStandaloneCategories } from "@/hooks/use-categories";
+import { TableSkeleton, QueryError } from "@/components/shared/page-skeleton";
 import { CategorySheet } from "@/components/categories/category-sheet";
 import { CategoryGroupSheet } from "@/components/categories/category-group-sheet";
 import {
@@ -15,9 +16,17 @@ import {
 import type { Category, CategoryGroup } from "@/types";
 
 export default function CategoriesPage() {
-  const [expandedGroups, setExpandedGroups] = useState<Set<number>>(
-    new Set(categoryGroups.map((g) => g.id))
+  const { data: categoryGroups = [], isLoading: groupsLoading, isError: groupsError, refetch: refetchGroups } = useAllCategoryGroups();
+  const { data: standaloneCategories = [], isLoading: standaloneLoading } = useStandaloneCategories();
+
+  const isLoading = groupsLoading || standaloneLoading;
+
+  const allGroupIds = useMemo(
+    () => new Set(categoryGroups.map((g) => g.id)),
+    [categoryGroups]
   );
+  const [expandedGroups, setExpandedGroups] = useState<Set<number> | null>(null);
+  const effectiveExpanded = expandedGroups ?? allGroupIds;
   const [addCategoryOpen, setAddCategoryOpen] = useState(false);
   const [addGroupOpen, setAddGroupOpen] = useState(false);
   const [editCategory, setEditCategory] = useState<Category | null>(null);
@@ -59,12 +68,11 @@ export default function CategoriesPage() {
   }
 
   const toggleGroup = (id: number) => {
-    setExpandedGroups((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
+    const current = effectiveExpanded;
+    const next = new Set(current);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    setExpandedGroups(next);
   };
 
   return (
@@ -100,6 +108,13 @@ export default function CategoriesPage() {
           </DropdownMenu>
         }
       />
+
+      {isLoading ? (
+        <TableSkeleton rows={8} />
+      ) : groupsError ? (
+        <QueryError message="Failed to load categories." onRetry={() => refetchGroups()} />
+      ) : (
+      <>
       <div className="bg-surface-container-lowest shadow-ambient rounded-xl overflow-hidden">
         {/* Table header */}
         <div className="grid grid-cols-12 gap-4 px-6 py-4 text-[10px] font-bold uppercase tracking-widest text-on-surface-variant border-b border-outline-variant/10 bg-surface-container-low/30">
@@ -119,7 +134,7 @@ export default function CategoriesPage() {
                 <button onClick={(e) => { e.stopPropagation(); toggleGroup(group.id); }} className="hover:bg-surface-container-high rounded-lg p-0.5 transition-colors">
                   <span
                     className="material-symbols-outlined text-on-surface-variant text-sm transition-transform duration-200"
-                    style={{ transform: expandedGroups.has(group.id) ? "rotate(0deg)" : "rotate(-90deg)" }}
+                    style={{ transform: effectiveExpanded.has(group.id) ? "rotate(0deg)" : "rotate(-90deg)" }}
                   >
                     expand_more
                   </span>
@@ -141,7 +156,7 @@ export default function CategoriesPage() {
                 )}
               </div>
             </div>
-            {expandedGroups.has(group.id) && cats.map((cat) => (
+            {effectiveExpanded.has(group.id) && cats.map((cat) => (
               <div
                 key={cat.id}
                 onClick={() => setEditCategory(cat)}
@@ -260,12 +275,14 @@ export default function CategoriesPage() {
           </div>
         </div>
       </div>
+      </>
+      )}
 
       {/* Modals */}
-      <CategorySheet open={addCategoryOpen} onOpenChange={setAddCategoryOpen} />
-      <CategorySheet open={!!editCategory} onOpenChange={(v) => { if (!v) setEditCategory(null); }} category={editCategory} />
-      <CategoryGroupSheet open={addGroupOpen} onOpenChange={setAddGroupOpen} />
-      <CategoryGroupSheet open={!!editGroup} onOpenChange={(v) => { if (!v) setEditGroup(null); }} group={editGroup} />
+      <CategorySheet key="add-cat" open={addCategoryOpen} onOpenChange={setAddCategoryOpen} />
+      <CategorySheet key={editCategory?.id ?? "edit-cat"} open={!!editCategory} onOpenChange={(v) => { if (!v) setEditCategory(null); }} category={editCategory} />
+      <CategoryGroupSheet key="add-group" open={addGroupOpen} onOpenChange={setAddGroupOpen} />
+      <CategoryGroupSheet key={editGroup?.id ?? "edit-group"} open={!!editGroup} onOpenChange={(v) => { if (!v) setEditGroup(null); }} group={editGroup} />
     </div>
   );
 }

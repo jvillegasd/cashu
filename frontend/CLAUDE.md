@@ -216,3 +216,12 @@ HTML reference designs are in `../stitch_budget_expense_tracker/` (27 mockups). 
 - Mock data dates use `d(day)` helper in `lib/mock-data.ts` to generate current-month dates
 - Form validation: inline error messages (`text-xs font-medium text-error`) + red ring on field (`ring-2 ring-error/30`) + toast for first error
 - Pagination: default page size 10, options [10, 20, 50], styled toggle matching the view toggle pattern
+
+## Documentation
+
+Detailed docs in `docs/`:
+- `building_the_project.md` — Dev setup, environment variables, commands, testing
+- `app_architecture.md` — Request lifecycle, data fetching, hooks, types, providers, component patterns
+- `design_system.md` — Full design system reference: colors, typography, component recipes, layout patterns
+
+Project-wide rules and workflows are in `.claude/rules/` (auto-loaded).

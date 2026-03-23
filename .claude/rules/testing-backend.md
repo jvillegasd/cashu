@@ -1,4 +1,4 @@
-# Running Tests
+# Backend Testing
 
 ## Framework & Tools
 
@@ -11,22 +11,19 @@
 
 ```bash
 # Run all tests
-make test
-
-# Or directly with uv
-uv run pytest
+cd backend && uv run pytest
 
 # Verbose output
-uv run pytest -v
+cd backend && uv run pytest -v
 
 # Run a specific domain
-uv run pytest tests/unit/auth/
+cd backend && uv run pytest tests/unit/auth/
 
 # Run a specific file
-uv run pytest tests/auth/test_auth_service.py
+cd backend && uv run pytest tests/unit/auth/test_auth_service.py
 
 # Run a specific test
-uv run pytest tests/auth/test_auth_service.py::test_function_name
+cd backend && uv run pytest tests/unit/auth/test_auth_service.py::test_function_name
 ```
 
 ## Test Database
@@ -38,7 +35,7 @@ For tests that require a real database:
 docker compose up -d db
 
 # Run tests
-uv run pytest
+cd backend && uv run pytest
 ```
 
 ### Fixtures
@@ -62,16 +59,16 @@ docker compose up -d db
 
 ```bash
 # Run only integration tests
-uv run pytest tests/integration/
+cd backend && uv run pytest tests/integration/
 
 # Run only integration tests by marker
-uv run pytest -m integration
+cd backend && uv run pytest -m integration
 
 # Exclude integration tests (fast unit-test feedback loop)
-uv run pytest -m "not integration"
+cd backend && uv run pytest -m "not integration"
 
 # Run all tests (unit + integration)
-uv run pytest
+cd backend && uv run pytest
 ```
 
 ### Integration test fixtures
@@ -85,7 +82,7 @@ uv run pytest
 
 ### Writing new integration tests
 
-1. Create `tests/integration/<domain>/` with an `__init__.py`
+1. Create `backend/tests/integration/<domain>/` with an `__init__.py`
 2. Add a `conftest.py` that:
    - Provides a seed-data fixture to insert required rows via `_test_session`
    - Exposes `tenant_id` and `user_id` fixtures consumed by `integration_client`
@@ -93,7 +90,7 @@ uv run pytest
 4. All inserted data is rolled back automatically — no cleanup needed
 
 ```python
-# tests/integration/<domain>/conftest.py
+# backend/tests/integration/<domain>/conftest.py
 @pytest_asyncio.fixture
 async def my_test_data(_test_session):
     tenant = Tenant(name="Test Corp")
@@ -114,7 +111,7 @@ def user_id(my_test_data):
 ## Test Structure
 
 ```
-tests/
+backend/tests/
 ├── conftest.py                    # Infrastructure fixtures only:
 │                                  #   sa_engine, db_session, TestUnitOfWork,
 │                                  #   _test_connection, _test_session, integration_client
@@ -181,10 +178,6 @@ Instantiate repositories with a mocked `AsyncSession`:
 mock_session = AsyncMock()
 repo = TenantInvitationRepository(session=mock_session, tenant_id=1)
 ```
-
-### Integration Tests
-
-Test service functions with a fully mocked `UnitOfWork` to verify correct repository calls and return value transformations.
 
 ## Conventions
 

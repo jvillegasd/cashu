@@ -2,7 +2,8 @@
 
 import { useState, Fragment } from "react";
 import { PageHeader } from "@/components/layout/page-header";
-import { recurrentTransactions, transactions } from "@/lib/mock-data";
+import { useRecurrentForDisplay, useDeleteRecurrent } from "@/hooks/use-recurrent";
+import { TableSkeleton, QueryError } from "@/components/shared/page-skeleton";
 import { formatCurrency } from "@/lib/currency";
 import { cn } from "@/lib/utils";
 import { RecurrentItemSheet } from "@/components/recurrent/recurrent-item-sheet";
@@ -13,12 +14,10 @@ import type { RecurrentTransaction } from "@/types";
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
 
-function BurnIndicator({ monthlyBurn }: { monthlyBurn: number }) {
+function BurnIndicator({ monthlyBurn, totalRecurrentIncome }: { monthlyBurn: number; totalRecurrentIncome: number }) {
   const [open, setOpen] = useState(false);
 
-  const totalIncome = recurrentTransactions
-    .filter((t) => t.amount < 0)
-    .reduce((s, t) => s + Math.abs(t.amount), 0);
+  const totalIncome = totalRecurrentIncome;
   const net = totalIncome - monthlyBurn;
 
   return (
@@ -78,11 +77,10 @@ function BurnIndicator({ monthlyBurn }: { monthlyBurn: number }) {
 }
 
 export default function RecurrentPage() {
-  const [expandedGroups, setExpandedGroups] = useState<Set<string>>(
-    new Set(Object.keys(
-      recurrentTransactions.reduce((acc, tx) => { acc[tx.categoryGroup] = true; return acc; }, {} as Record<string, boolean>)
-    ))
-  );
+  const { recurrentTransactions, isLoading, isError, refetch } = useRecurrentForDisplay({ page: -1 });
+  const deleteRecurrent = useDeleteRecurrent();
+
+  const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [addOpen, setAddOpen] = useState(false);
@@ -103,6 +101,12 @@ export default function RecurrentPage() {
       return next;
     });
   };
+
+  // Expand all groups when data first loads
+  if (recurrentTransactions.length > 0 && expandedGroups.size === 0) {
+    const allGroups = new Set(recurrentTransactions.map((tx) => tx.categoryGroup).filter(Boolean));
+    if (allGroups.size > 0) setExpandedGroups(allGroups);
+  }
 
   // Apply filters
   const now = new Date();
@@ -130,10 +134,11 @@ export default function RecurrentPage() {
       acc[tx.categoryGroup].push(tx);
       return acc;
     },
-    {} as Record<string, typeof recurrentTransactions>
+    {} as Record<string, RecurrentTransaction[]>
   );
 
   const monthlyBurn = filtered.filter((t) => t.amount > 0).reduce((s, t) => s + t.amount, 0);
+  const totalRecurrentIncome = filtered.filter((t) => t.amount < 0).reduce((s, t) => s + Math.abs(t.amount), 0);
 
   // Month overview: expected vs received (from filtered set)
   const recurrentExpenses = filtered.filter((t) => t.amount > 0);
@@ -141,17 +146,9 @@ export default function RecurrentPage() {
   const expectedExpenses = recurrentExpenses.reduce((s, t) => s + t.amount, 0);
   const expectedIncome = recurrentIncomes.reduce((s, t) => s + Math.abs(t.amount), 0);
 
-  const currentMonthStr = currentMonthPrefix;
-  const filteredIds = new Set(filtered.map((t) => t.id));
-  const linkedThisMonth = transactions.filter(
-    (t) => t.recurrentId && filteredIds.has(t.recurrentId) && t.date.startsWith(currentMonthStr)
-  );
-  const receivedIncome = linkedThisMonth
-    .filter((t) => t.isIncome)
-    .reduce((s, t) => s + t.amount, 0);
-  const receivedExpenses = linkedThisMonth
-    .filter((t) => !t.isIncome)
-    .reduce((s, t) => s + Math.abs(t.amount), 0);
+  // Linked transactions tracking — these are placeholders until a dashboard endpoint exists
+  const receivedIncome = 0;
+  const receivedExpenses = 0;
 
   const hasActiveFilters = !!filterMerchant || !!filterCadence || filterCurrentMonth;
 
@@ -160,13 +157,16 @@ export default function RecurrentPage() {
     setPage(1);
   }
 
+  if (isLoading) return <div className="max-w-7xl mx-auto"><PageHeader title="Recurrent" subtitle="Manage your subscriptions and recurring commitments." /><TableSkeleton rows={8} /></div>;
+  if (isError) return <div className="max-w-7xl mx-auto"><PageHeader title="Recurrent" subtitle="Manage your subscriptions and recurring commitments." /><QueryError message="Failed to load recurrent transactions." onRetry={() => refetch()} /></div>;
+
   return (
     <div className="max-w-7xl mx-auto">
       <PageHeader
         title={
           <span className="flex items-center gap-3">
             Recurrent
-            <BurnIndicator monthlyBurn={monthlyBurn} />
+            <BurnIndicator monthlyBurn={monthlyBurn} totalRecurrentIncome={totalRecurrentIncome} />
           </span>
         }
         subtitle="Manage your subscriptions and recurring commitments."
@@ -213,7 +213,6 @@ export default function RecurrentPage() {
           </thead>
           <tbody className="text-sm">
             {Object.entries(grouped).map(([groupName, items]) => {
-              const groupTotal = items.reduce((s, t) => s + t.amount, 0);
               const isExpanded = expandedGroups.has(groupName);
 
               return (
@@ -417,8 +416,8 @@ export default function RecurrentPage() {
       </div>
 
       {/* Modals */}
-      <RecurrentItemSheet open={addOpen} onOpenChange={setAddOpen} />
-      <RecurrentItemSheet open={!!editItem} onOpenChange={(v) => { if (!v) setEditItem(null); }} item={editItem} />
+      <RecurrentItemSheet key="add" open={addOpen} onOpenChange={setAddOpen} />
+      <RecurrentItemSheet key={editItem?.id ?? "edit"} open={!!editItem} onOpenChange={(v) => { if (!v) setEditItem(null); }} item={editItem} />
       <RecurrentFilterSheet
         open={filterOpen}
         onOpenChange={setFilterOpen}
@@ -448,19 +447,24 @@ export default function RecurrentPage() {
               </button>
               <button
                 onClick={() => {
-                  const name = deleteItem?.merchant;
-                  setDeleteItem(null);
-                  toast.custom(() => (
-                    <div className="flex items-center gap-4 bg-surface-container-lowest shadow-ambient p-4 pr-6 rounded-xl border-l-4 border-[#4edea3]">
-                      <div className="w-10 h-10 bg-tertiary-fixed rounded-lg flex items-center justify-center shrink-0">
-                        <span className="material-symbols-outlined text-on-tertiary-fixed font-bold">check</span>
-                      </div>
-                      <div className="flex flex-col">
-                        <p className="text-on-surface font-bold text-sm tracking-tight">Recurrent Item Deleted</p>
-                        <p className="text-on-surface-variant text-xs font-medium">{name}</p>
-                      </div>
-                    </div>
-                  ), { position: "bottom-left", duration: 4000 });
+                  if (!deleteItem) return;
+                  const name = deleteItem.merchant;
+                  deleteRecurrent.mutate(deleteItem.id, {
+                    onSuccess: () => {
+                      setDeleteItem(null);
+                      toast.custom(() => (
+                        <div className="flex items-center gap-4 bg-surface-container-lowest shadow-ambient p-4 pr-6 rounded-xl border-l-4 border-[#4edea3]">
+                          <div className="w-10 h-10 bg-tertiary-fixed rounded-lg flex items-center justify-center shrink-0">
+                            <span className="material-symbols-outlined text-on-tertiary-fixed font-bold">check</span>
+                          </div>
+                          <div className="flex flex-col">
+                            <p className="text-on-surface font-bold text-sm tracking-tight">Recurrent Item Deleted</p>
+                            <p className="text-on-surface-variant text-xs font-medium">{name}</p>
+                          </div>
+                        </div>
+                      ), { position: "bottom-left", duration: 4000 });
+                    },
+                  });
                 }}
                 className="w-full py-3 rounded-lg bg-error text-on-primary font-semibold hover:opacity-90 transition-opacity"
               >

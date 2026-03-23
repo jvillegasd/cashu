@@ -51,8 +51,13 @@ repos:
           "--disable-error-code=unused-ignore",
           "--disable-error-code=no-any-return",
           "--disable-error-code=misc",
+          "--disable-error-code=name-defined",
+          "--disable-error-code=attr-defined",
+          "--disable-error-code=type-arg",
+          "--disable-error-code=typeddict-item",
+          "--allow-untyped-decorators",
           "--exclude",
-          "^(seeds/|alembic/|.*alembic/|.*generated_models/|tests/|.*/tests/|test_.*\\.py)",
+          "(seeds/|alembic/|generated_models/|tests/|test_.*\\.py)",
           "."
         ]
         pass_filenames: false

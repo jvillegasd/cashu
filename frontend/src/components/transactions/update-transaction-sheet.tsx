@@ -1,12 +1,15 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { formatCurrency } from "@/lib/currency";
-import { categoryGroups, accountGroups, recurrentTransactions } from "@/lib/mock-data";
-import type { Transaction } from "@/types";
+import { useAllCategoryGroups } from "@/hooks/use-categories";
+import { useAllAccounts } from "@/hooks/use-accounts";
+import { useUpdateTransaction } from "@/hooks/use-transactions";
+import { useRecurrentTransactions } from "@/hooks/use-recurrent";
+import type { Transaction, RecurrentTransaction } from "@/types";
 
 interface UpdateTransactionSheetProps {
   open: boolean;
@@ -56,19 +59,21 @@ function RecurrenceOptionsView({
   onCreateNew,
   onClose,
   onLink,
+  recurrentItems,
 }: {
   onBack: () => void;
   onCreateNew: () => void;
   onClose: () => void;
   onLink: (recurrentId: number) => void;
+  recurrentItems: RecurrentTransaction[];
 }) {
   const [search, setSearch] = useState("");
 
-  const filtered = recurrentTransactions.filter((rt) =>
+  const filtered = recurrentItems.filter((rt) =>
     rt.merchant.toLowerCase().includes(search.toLowerCase())
   );
 
-  function handleLink(rt: typeof recurrentTransactions[0]) {
+  function handleLink(rt: RecurrentTransaction) {
     onLink(rt.id);
     showSuccessToast("Transaction Linked", `Linked to "${rt.merchant}" recurring plan`);
   }
@@ -196,10 +201,14 @@ function CreateRecurrentView({
   onBack,
   onClose,
   transaction,
+  allCategories,
+  allAccounts,
 }: {
   onBack: () => void;
   onClose: () => void;
   transaction: Transaction;
+  allCategories: { id: number; name: string }[];
+  allAccounts: { id: number; name: string }[];
 }) {
   const [merchant, setMerchant] = useState(transaction.payee);
   const [cadence, setCadence] = useState("Monthly");
@@ -373,8 +382,8 @@ function CreateRecurrentView({
               onChange={(e) => setCategory(e.target.value)}
               className={cn(inputBase, "appearance-none")}
             >
-              {categoryGroups.flatMap((g) => g.categories).map((c) => (
-                <option key={c.id}>{c.name}</option>
+              {allCategories.map((c) => (
+                <option key={c.id} value={c.id}>{c.name}</option>
               ))}
             </select>
           </div>
@@ -385,8 +394,8 @@ function CreateRecurrentView({
               onChange={(e) => setAccount(e.target.value)}
               className={cn(inputBase, "appearance-none")}
             >
-              {accountGroups.flatMap((g) => g.accounts).map((a) => (
-                <option key={a.id}>{a.name}</option>
+              {allAccounts.map((a) => (
+                <option key={a.id} value={a.id}>{a.name}</option>
               ))}
             </select>
           </div>
@@ -454,49 +463,51 @@ function CreateRecurrentView({
 
 /* ─── Main Update Transaction Sheet ─── */
 export function UpdateTransactionSheet({ open, onOpenChange, transaction }: UpdateTransactionSheetProps) {
-  const [view, setView] = useState<SheetView>("edit");
-  const [type, setType] = useState<"expense" | "income">("expense");
-  const [amount, setAmount] = useState("");
-  const [date, setDate] = useState("");
-  const [payee, setPayee] = useState("");
-  const [category, setCategory] = useState("");
-  const [account, setAccount] = useState("");
-  const [notes, setNotes] = useState("");
-  const [errors, setErrors] = useState<FormErrors>({});
-  const [linkedRecurrentId, setLinkedRecurrentId] = useState<number | null>(null);
+  const { data: categoryGroups = [] } = useAllCategoryGroups();
+  const { data: accountsList = [] } = useAllAccounts();
+  const { data: recurrentData } = useRecurrentTransactions({ page: -1 });
+  const updateTransaction = useUpdateTransaction();
 
   const allCategories = categoryGroups.flatMap((g) => g.categories);
-  const allAccounts = accountGroups.flatMap((g) => g.accounts);
-  const linkedRecurrent = linkedRecurrentId
-    ? recurrentTransactions.find((rt) => rt.id === linkedRecurrentId) ?? null
+  const allAccounts = accountsList;
+  const recurrentItems: RecurrentTransaction[] = (recurrentData?.items ?? []).map((rt) => ({
+    id: rt.id,
+    merchant: rt.merchant,
+    cadence: rt.cadence as RecurrentTransaction["cadence"],
+    nextBillingDate: rt.next_billing_date,
+    amount: rt.expected_amount,
+    currency: rt.currency,
+    status: rt.status as RecurrentTransaction["status"],
+    category: "",
+    categoryGroup: "",
+    account: "",
+  }));
+
+  const initialLinkedId = transaction?.recurrentId ?? null;
+  const initialRt = initialLinkedId
+    ? recurrentItems.find((r) => r.id === initialLinkedId)
     : null;
 
-  useEffect(() => {
-    if (transaction) {
-      setType(transaction.isIncome ? "income" : "expense");
-      setAmount(String(Math.abs(transaction.amount)));
-      setDate(transaction.date);
-      setLinkedRecurrentId(transaction.recurrentId ?? null);
+  const [view, setView] = useState<SheetView>("edit");
+  const [type, setType] = useState<"expense" | "income">(transaction?.isIncome ? "income" : "expense");
+  const [amount, setAmount] = useState(transaction ? String(Math.abs(transaction.amount)) : "");
+  const [date, setDate] = useState(transaction?.date ?? "");
+  const [payee, setPayee] = useState(initialRt ? initialRt.merchant : (transaction?.payee ?? ""));
+  const [category, setCategory] = useState(transaction?.category ?? "");
+  const [account, setAccount] = useState(transaction?.account ?? "");
+  const [notes, setNotes] = useState(transaction?.notes ?? "");
+  const [errors, setErrors] = useState<FormErrors>({});
+  const [linkedRecurrentId, setLinkedRecurrentId] = useState<number | null>(initialLinkedId);
 
-      // If linked, use recurrent item's merchant and category
-      const rt = transaction.recurrentId
-        ? recurrentTransactions.find((r) => r.id === transaction.recurrentId)
-        : null;
-      setPayee(rt ? rt.merchant : transaction.payee);
-      setCategory(rt ? rt.category : transaction.category);
-      setAccount(transaction.account);
-      setNotes(transaction.notes);
-      setErrors({});
-      setView("edit");
-    }
-  }, [transaction]);
+  const linkedRecurrent = linkedRecurrentId
+    ? recurrentItems.find((rt) => rt.id === linkedRecurrentId) ?? null
+    : null;
 
   function handleLink(recurrentId: number) {
-    const rt = recurrentTransactions.find((r) => r.id === recurrentId);
+    const rt = recurrentItems.find((r) => r.id === recurrentId);
     if (rt) {
       setLinkedRecurrentId(recurrentId);
       setPayee(rt.merchant);
-      setCategory(rt.category);
     }
     setView("edit");
   }
@@ -526,9 +537,29 @@ export function UpdateTransactionSheet({ open, onOpenChange, transaction }: Upda
 
   function handleSave() {
     if (!validate()) return;
-    const formatted = formatCurrency(parseFloat(amount));
-    onOpenChange(false);
-    showSuccessToast("Transaction Updated", `${formatted} — ${payee}`);
+    if (!transaction) return;
+    const parsed = parseFloat(amount);
+    updateTransaction.mutate(
+      {
+        id: transaction.id,
+        date,
+        payee: payee.trim(),
+        amount: type === "expense" ? -parsed : parsed,
+        currency: "USD",
+        notes: notes.trim(),
+        is_income: type === "income",
+        account_id: account ? Number(account) : null,
+        category_id: category ? Number(category) : null,
+        recurrent_id: linkedRecurrentId,
+      },
+      {
+        onSuccess: () => {
+          onOpenChange(false);
+          showSuccessToast("Transaction Updated", `${formatCurrency(parsed)} — ${payee}`);
+        },
+        onError: () => showErrorToast("Failed to update transaction"),
+      },
+    );
   }
 
   function handleClose() {
@@ -547,6 +578,7 @@ export function UpdateTransactionSheet({ open, onOpenChange, transaction }: Upda
             onCreateNew={() => setView("create-recurrent")}
             onClose={handleClose}
             onLink={handleLink}
+            recurrentItems={recurrentItems}
           />
         )}
 
@@ -556,6 +588,8 @@ export function UpdateTransactionSheet({ open, onOpenChange, transaction }: Upda
             onBack={() => setView("recurrence-options")}
             onClose={handleClose}
             transaction={transaction}
+            allCategories={allCategories}
+            allAccounts={allAccounts}
           />
         )}
 
@@ -663,7 +697,8 @@ export function UpdateTransactionSheet({ open, onOpenChange, transaction }: Upda
                   ) : (
                     <select value={category} onChange={(e) => setCategory(e.target.value)}
                       className="w-full bg-surface-container-low border-none rounded-lg p-4 text-on-surface focus:ring-2 focus:ring-primary-container/10 appearance-none outline-none">
-                      {allCategories.map((c) => (<option key={c.id} value={c.name}>{c.name}</option>))}
+                      <option value="">Select...</option>
+                      {allCategories.map((c) => (<option key={c.id} value={c.id}>{c.name}</option>))}
                     </select>
                   )}
                 </div>
@@ -671,7 +706,8 @@ export function UpdateTransactionSheet({ open, onOpenChange, transaction }: Upda
                   <label className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant">Account</label>
                   <select value={account} onChange={(e) => setAccount(e.target.value)}
                     className="w-full bg-surface-container-low border-none rounded-lg p-4 text-on-surface focus:ring-2 focus:ring-primary-container/10 appearance-none outline-none">
-                    {allAccounts.map((a) => (<option key={a.id} value={a.name}>{a.name}</option>))}
+                    <option value="">Select...</option>
+                    {allAccounts.map((a) => (<option key={a.id} value={a.id}>{a.name}</option>))}
                   </select>
                 </div>
               </div>

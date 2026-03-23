@@ -1,9 +1,10 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { useCreateAccount, useUpdateAccount } from "@/hooks/use-accounts";
 import type { Account } from "@/types";
 
 interface AccountSheetProps {
@@ -50,29 +51,16 @@ const CURRENCIES = ["USD ($)", "EUR (\u20AC)", "GBP (\u00A3)", "COP ($)"];
 
 export function AccountSheet({ open, onOpenChange, account }: AccountSheetProps) {
   const isEditing = !!account;
-  const [name, setName] = useState("");
-  const [type, setType] = useState("Cash");
-  const [balance, setBalance] = useState("");
-  const [currency, setCurrency] = useState("USD ($)");
-  const [status, setStatus] = useState<"active" | "closed">("active");
-  const [errors, setErrors] = useState<FormErrors>({});
+  const createAccount = useCreateAccount();
+  const updateAccount = useUpdateAccount();
+  const isSaving = createAccount.isPending || updateAccount.isPending;
 
-  useEffect(() => {
-    if (account) {
-      setName(account.name);
-      setType(account.type.charAt(0).toUpperCase() + account.type.slice(1));
-      setBalance(String(Math.abs(account.balance)));
-      setCurrency("USD ($)");
-      setStatus(account.status);
-    } else {
-      setName("");
-      setType("Cash");
-      setBalance("");
-      setCurrency("USD ($)");
-      setStatus("active");
-    }
-    setErrors({});
-  }, [account, open]);
+  const [name, setName] = useState(account ? account.name : "");
+  const [type, setType] = useState(account ? account.type.charAt(0).toUpperCase() + account.type.slice(1) : "Cash");
+  const [balance, setBalance] = useState(account ? String(Math.abs(account.balance)) : "");
+  const [currency, setCurrency] = useState("USD ($)");
+  const [status, setStatus] = useState<"active" | "closed">(account?.status ?? "active");
+  const [errors, setErrors] = useState<FormErrors>({});
 
   function clearError(field: keyof FormErrors) {
     setErrors((prev) => ({ ...prev, [field]: undefined }));
@@ -93,11 +81,25 @@ export function AccountSheet({ open, onOpenChange, account }: AccountSheetProps)
 
   function handleSave() {
     if (!validate()) return;
-    onOpenChange(false);
-    showSuccessToast(
-      isEditing ? "Account Updated" : "Account Created",
-      name
-    );
+    const payload = {
+      name: name.trim(),
+      type: type.toLowerCase().replace(/ /g, "_"),
+      balance: parseFloat(balance),
+      currency: currency.slice(0, 3),
+      status,
+    };
+    const callbacks = {
+      onSuccess: () => {
+        onOpenChange(false);
+        showSuccessToast(isEditing ? "Account Updated" : "Account Created", name);
+      },
+      onError: () => showErrorToast("Failed to save account"),
+    };
+    if (isEditing) {
+      updateAccount.mutate({ id: account!.id, ...payload }, callbacks);
+    } else {
+      createAccount.mutate(payload, callbacks);
+    }
   }
 
   const inputClass = "w-full bg-surface-container-low border-none rounded-lg p-4 text-sm text-on-surface focus:ring-2 focus:ring-primary-container/10 outline-none transition-all";
@@ -223,9 +225,10 @@ export function AccountSheet({ open, onOpenChange, account }: AccountSheetProps)
         <div className="px-8 py-8 border-t border-outline-variant/10 flex flex-col gap-3">
           <button
             onClick={handleSave}
-            className="w-full py-4 bg-primary-container text-on-primary font-bold text-sm rounded-lg hover:shadow-lg transition-all active:scale-[0.98]"
+            disabled={isSaving}
+            className="w-full py-4 bg-primary-container text-on-primary font-bold text-sm rounded-lg hover:shadow-lg transition-all active:scale-[0.98] disabled:opacity-60"
           >
-            {isEditing ? "Update Account" : "Save Account"}
+            {isSaving ? "Saving..." : isEditing ? "Update Account" : "Save Account"}
           </button>
           <button
             onClick={() => onOpenChange(false)}

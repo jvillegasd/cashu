@@ -124,15 +124,146 @@ Join table linking roles to permissions.
 
 Relationships: `role` (SecurityRole), `permission` (SecurityPermission).
 
+### `account`
+
+Financial accounts (bank, credit card, investment, loan). Extends `TenantableBase`.
+
+| Column | Type | Constraints |
+|---|---|---|
+| `id` | BigInteger | PK |
+| `tenant_id` | Integer | FK `tenant.id`, NOT NULL, indexed |
+| `name` | String(255) | NOT NULL |
+| `type` | String(50) | NOT NULL (cash, credit, investment, loan) |
+| `balance` | Numeric(19,4) | NOT NULL, default 0 |
+| `currency` | String(3) | NOT NULL, default "USD" |
+| `status` | String(20) | NOT NULL, default "active" (active, closed) |
+| `created_at` | DateTime(tz) | NOT NULL, default `now()` |
+| `updated_at` | DateTime(tz) | nullable |
+| `deleted_at` | DateTime(tz) | nullable, indexed |
+
+### `category_group`
+
+Category group container. Extends `TenantableBase`.
+
+| Column | Type | Constraints |
+|---|---|---|
+| `id` | BigInteger | PK |
+| `tenant_id` | Integer | FK `tenant.id`, NOT NULL, indexed |
+| `name` | String(255) | NOT NULL |
+| `description` | String(500) | nullable, default "" |
+| `treat_as_income` | Boolean | NOT NULL, default false |
+| `hidden` | Boolean | NOT NULL, default false |
+| `created_at` | DateTime(tz) | NOT NULL, default `now()` |
+| `updated_at` | DateTime(tz) | nullable |
+| `deleted_at` | DateTime(tz) | nullable, indexed |
+
+Relationships: `categories` (Category[], lazy="selectin").
+
+### `category`
+
+Expense or income classification. Extends `TenantableBase`.
+
+| Column | Type | Constraints |
+|---|---|---|
+| `id` | BigInteger | PK |
+| `tenant_id` | Integer | FK `tenant.id`, NOT NULL, indexed |
+| `name` | String(255) | NOT NULL |
+| `description` | String(500) | nullable, default "" |
+| `treat_as_income` | Boolean | NOT NULL, default false |
+| `hidden` | Boolean | NOT NULL, default false |
+| `category_group_id` | Integer | FK `category_group.id`, nullable |
+| `created_at` | DateTime(tz) | NOT NULL, default `now()` |
+| `updated_at` | DateTime(tz) | nullable |
+| `deleted_at` | DateTime(tz) | nullable, indexed |
+
+Relationships: `category_group` (CategoryGroup, lazy="selectin").
+
+### `transaction`
+
+A single financial movement. Extends `TenantableBase`.
+
+| Column | Type | Constraints |
+|---|---|---|
+| `id` | BigInteger | PK |
+| `tenant_id` | Integer | FK `tenant.id`, NOT NULL, indexed |
+| `date` | Date | NOT NULL, indexed |
+| `payee` | String(255) | NOT NULL |
+| `amount` | Numeric(19,4) | NOT NULL |
+| `currency` | String(3) | NOT NULL, default "USD" |
+| `notes` | String(1000) | nullable, default "" |
+| `is_income` | Boolean | NOT NULL, default false |
+| `account_id` | Integer | FK `account.id`, NOT NULL |
+| `category_id` | Integer | FK `category.id`, nullable |
+| `recurrent_id` | Integer | FK `recurrent_transaction.id`, nullable |
+| `created_at` | DateTime(tz) | NOT NULL, default `now()` |
+| `updated_at` | DateTime(tz) | nullable |
+| `deleted_at` | DateTime(tz) | nullable, indexed |
+
+Relationships: `account` (Account), `category` (Category), `recurrent` (RecurrentTransaction). All lazy="selectin".
+
+### `recurrent_transaction`
+
+Recurring financial commitments (subscriptions, bills). Extends `TenantableBase`.
+
+| Column | Type | Constraints |
+|---|---|---|
+| `id` | BigInteger | PK |
+| `tenant_id` | Integer | FK `tenant.id`, NOT NULL, indexed |
+| `merchant` | String(255) | NOT NULL |
+| `cadence` | String(20) | NOT NULL (weekly, monthly, quarterly, yearly) |
+| `next_billing_date` | Date | NOT NULL |
+| `expected_amount` | Numeric(19,4) | NOT NULL |
+| `currency` | String(3) | NOT NULL, default "USD" |
+| `status` | String(20) | NOT NULL, default "active" (active, pending) |
+| `category_id` | Integer | FK `category.id`, nullable |
+| `account_id` | Integer | FK `account.id`, nullable |
+| `description` | String(500) | nullable, default "" |
+| `notes` | String(1000) | nullable, default "" |
+| `last_day_of_month` | Boolean | NOT NULL, default false |
+| `start_month` | Date | nullable |
+| `end_month` | Date | nullable |
+| `created_at` | DateTime(tz) | NOT NULL, default `now()` |
+| `updated_at` | DateTime(tz) | nullable |
+| `deleted_at` | DateTime(tz) | nullable, indexed |
+
+### `budget`
+
+Monthly budget allocation per category. Table name: `budget`. Extends `TenantableBase`.
+
+| Column | Type | Constraints |
+|---|---|---|
+| `id` | BigInteger | PK |
+| `tenant_id` | Integer | FK `tenant.id`, NOT NULL, indexed |
+| `month` | Date | NOT NULL |
+| `budgeted` | Numeric(19,4) | NOT NULL, default 0 |
+| `activity` | Numeric(19,4) | NOT NULL, default 0 |
+| `available` | Numeric(19,4) | NOT NULL, default 0 |
+| `category_id` | Integer | FK `category.id`, NOT NULL |
+| `created_at` | DateTime(tz) | NOT NULL, default `now()` |
+| `updated_at` | DateTime(tz) | nullable |
+| `deleted_at` | DateTime(tz) | nullable, indexed |
+
 ## Entity Relationships
 
 ```
 Tenant (1) ──< AuthUser (many)
 Tenant (1) ──< TenantInvitation (many)
+Tenant (1) ──< Account (many)
+Tenant (1) ──< CategoryGroup (many)
+Tenant (1) ──< Category (many)
+Tenant (1) ──< Transaction (many)
+Tenant (1) ──< RecurrentTransaction (many)
+Tenant (1) ──< Budget (many)
 
 SecurityRole (1) ──< AuthUser (many)
 SecurityRole (1) ──< SecurityRolePermission (many)
 SecurityPermission (1) ──< SecurityRolePermission (many)
 
 AuthUser (1) ──< AuthRefreshToken (many)
+
+CategoryGroup (1) ──< Category (many)
+Account (1) ──< Transaction (many)
+Category (1) ──< Transaction (many)
+RecurrentTransaction (1) ──< Transaction (many)
+Category (1) ──< Budget (many)
 ```

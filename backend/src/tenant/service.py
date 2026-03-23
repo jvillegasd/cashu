@@ -175,12 +175,7 @@ async def accept_invitation(
         # Fallback (shouldn't reach here, but safety check)
         raise InvitationAlreadyUsed()
 
-    # Associate user with tenant (only after successful atomic update)
-    if user:
-        await uow.auth_users.update_by_id(
-            user.id, tenant_id=invitation_token_data.tenant_id
-        )
-
+    # Note: tenant association is handled by auth service (auto-creates personal tenant)
     return updated_invitation
 
 

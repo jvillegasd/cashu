@@ -1,0 +1,71 @@
+"""Transaction domain API endpoints."""
+
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, status
+from src.dependencies import (
+    PaginationDependency,
+    TenantableUnitOfWorkDependency,
+    get_filters_with_filter_set,
+)
+from src.pagination import PaginationResponse
+from src.schemas import QueryFilter
+from src.transaction.dependencies import TransactionFilterSet
+from src.transaction.schemas import (
+    TransactionCreateIn,
+    TransactionOut,
+    TransactionUpdateIn,
+)
+
+TransactionFiltersDep = Annotated[
+    list[QueryFilter], Depends(get_filters_with_filter_set(TransactionFilterSet))
+]
+
+router = APIRouter(prefix="/transactions", tags=["Transactions"])
+
+
+@router.get("", response_model=PaginationResponse[TransactionOut])
+async def list_transactions(
+    uow: TenantableUnitOfWorkDependency,
+    pagination: PaginationDependency,
+    filters: TransactionFiltersDep,
+):
+    result = await uow.transactions.find_all(
+        filters=filters,
+        pagination=pagination,
+        sort_by=pagination.sort_by or "date",
+        sort_order=pagination.sort_order,
+    )
+    return PaginationResponse.from_pagination_result(
+        result,
+        [TransactionOut.model_validate(i, from_attributes=True) for i in result.items],
+    )
+
+
+@router.post("", status_code=status.HTTP_201_CREATED, response_model=TransactionOut)
+async def create_transaction(
+    data: TransactionCreateIn, uow: TenantableUnitOfWorkDependency
+):
+    transaction = await uow.transactions.create(**data.model_dump())
+    return TransactionOut.model_validate(transaction, from_attributes=True)
+
+
+@router.get("/{transaction_id}", response_model=TransactionOut)
+async def get_transaction(transaction_id: int, uow: TenantableUnitOfWorkDependency):
+    transaction = await uow.transactions.get_by_id(transaction_id)
+    return TransactionOut.model_validate(transaction, from_attributes=True)
+
+
+@router.put("/{transaction_id}", response_model=TransactionOut)
+async def update_transaction(
+    transaction_id: int, data: TransactionUpdateIn, uow: TenantableUnitOfWorkDependency
+):
+    transaction = await uow.transactions.update_by_id(
+        transaction_id, **data.model_dump(exclude_unset=True)
+    )
+    return TransactionOut.model_validate(transaction, from_attributes=True)
+
+
+@router.delete("/{transaction_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_transaction(transaction_id: int, uow: TenantableUnitOfWorkDependency):
+    await uow.transactions.delete_by_id(transaction_id)

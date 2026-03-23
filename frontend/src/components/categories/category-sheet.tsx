@@ -1,10 +1,10 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { categoryGroups } from "@/lib/mock-data";
+import { useAllCategoryGroups, useCreateCategory, useUpdateCategory } from "@/hooks/use-categories";
 import type { Category } from "@/types";
 
 interface CategorySheetProps {
@@ -43,34 +43,25 @@ function showErrorToast(message: string) {
 
 export function CategorySheet({ open, onOpenChange, category }: CategorySheetProps) {
   const isEditing = !!category;
-  const [name, setName] = useState("");
-  const [description, setDescription] = useState("");
-  const [groupId, setGroupId] = useState<string>("");
-  const [ownTreatAsIncome, setOwnTreatAsIncome] = useState(false);
-  const [ownHidden, setOwnHidden] = useState(false);
+  const { data: categoryGroups = [] } = useAllCategoryGroups();
+  const createCategory = useCreateCategory();
+  const updateCategory = useUpdateCategory();
+
+  const parentGroup = category
+    ? categoryGroups.find((g) => g.categories.some((c) => c.id === category.id))
+    : null;
+
+  const [name, setName] = useState(category?.name ?? "");
+  const [description, setDescription] = useState(category?.description ?? "");
+  const [groupId, setGroupId] = useState<string>(parentGroup ? String(parentGroup.id) : "");
+  const [ownTreatAsIncome, setOwnTreatAsIncome] = useState(category?.treatAsIncome ?? false);
+  const [ownHidden, setOwnHidden] = useState(category?.hidden ?? false);
   const [error, setError] = useState("");
 
   const selectedGroup = categoryGroups.find((g) => String(g.id) === groupId);
   const treatAsIncome = selectedGroup ? selectedGroup.treatAsIncome : ownTreatAsIncome;
   const hidden = selectedGroup ? selectedGroup.hidden : ownHidden;
-
-  useEffect(() => {
-    if (category) {
-      setName(category.name);
-      setDescription(category.description);
-      setOwnTreatAsIncome(category.treatAsIncome);
-      setOwnHidden(category.hidden);
-      const parentGroup = categoryGroups.find((g) => g.categories.some((c) => c.id === category.id));
-      setGroupId(parentGroup ? String(parentGroup.id) : "");
-    } else {
-      setName("");
-      setDescription("");
-      setGroupId("");
-      setOwnTreatAsIncome(false);
-      setOwnHidden(false);
-    }
-    setError("");
-  }, [category, open]);
+  const isSaving = createCategory.isPending || updateCategory.isPending;
 
   function handleSave() {
     if (!name.trim()) {
@@ -78,11 +69,25 @@ export function CategorySheet({ open, onOpenChange, category }: CategorySheetPro
       showErrorToast("Category name is required");
       return;
     }
-    onOpenChange(false);
-    showSuccessToast(
-      isEditing ? "Category Updated" : "Category Created",
-      name
-    );
+    const payload = {
+      name: name.trim(),
+      description: description.trim(),
+      treat_as_income: selectedGroup ? selectedGroup.treatAsIncome : ownTreatAsIncome,
+      hidden: selectedGroup ? selectedGroup.hidden : ownHidden,
+      category_group_id: groupId ? Number(groupId) : null,
+    };
+    const callbacks = {
+      onSuccess: () => {
+        onOpenChange(false);
+        showSuccessToast(isEditing ? "Category Updated" : "Category Created", name);
+      },
+      onError: () => showErrorToast("Failed to save category"),
+    };
+    if (isEditing) {
+      updateCategory.mutate({ id: category!.id, ...payload }, callbacks);
+    } else {
+      createCategory.mutate(payload, callbacks);
+    }
   }
 
   const inputClass = "w-full bg-surface-container-low border-none rounded-lg p-4 text-sm text-on-surface focus:ring-2 focus:ring-primary-container/10 outline-none transition-all";
@@ -197,8 +202,8 @@ export function CategorySheet({ open, onOpenChange, category }: CategorySheetPro
         </div>
 
         <div className="px-8 py-8 border-t border-outline-variant/10 flex flex-col gap-3">
-          <button onClick={handleSave} className="w-full py-4 bg-primary-container text-on-primary font-bold text-sm rounded-lg hover:shadow-lg transition-all active:scale-[0.98] uppercase tracking-widest">
-            {isEditing ? "Update Category" : "Create Category"}
+          <button onClick={handleSave} disabled={isSaving} className="w-full py-4 bg-primary-container text-on-primary font-bold text-sm rounded-lg hover:shadow-lg transition-all active:scale-[0.98] uppercase tracking-widest disabled:opacity-60">
+            {isSaving ? "Saving..." : isEditing ? "Update Category" : "Create Category"}
           </button>
           <button onClick={() => onOpenChange(false)} className="w-full py-3 text-on-surface-variant font-bold text-sm rounded-lg hover:bg-surface-container-low transition-all uppercase tracking-widest">
             Cancel

@@ -1,28 +1,33 @@
 "use client";
 
-import { useState, Fragment } from "react";
+import { useState, useMemo, Fragment } from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import { AccountSheet } from "@/components/accounts/account-sheet";
 import { DeleteAccountDialog } from "@/components/accounts/delete-account-dialog";
-import { accountGroups } from "@/lib/mock-data";
+import { useAccountGroups } from "@/hooks/use-accounts";
+import { TableSkeleton, QueryError } from "@/components/shared/page-skeleton";
 import { formatCurrency } from "@/lib/currency";
 import type { Account } from "@/types";
 
 export default function AccountsPage() {
+  const { data: accountGroups = [], isLoading, isError, refetch } = useAccountGroups();
+
   const [addOpen, setAddOpen] = useState(false);
   const [editAccount, setEditAccount] = useState<Account | null>(null);
   const [deleteAccount, setDeleteAccount] = useState<Account | null>(null);
-  const [expandedGroups, setExpandedGroups] = useState<Set<string>>(
-    new Set(accountGroups.map((g) => g.label))
+  const allGroupLabels = useMemo(
+    () => new Set(accountGroups.map((g) => g.label)),
+    [accountGroups]
   );
+  const [expandedGroups, setExpandedGroups] = useState<Set<string> | null>(null);
+  const effectiveExpanded = expandedGroups ?? allGroupLabels;
 
   const toggleGroup = (label: string) => {
-    setExpandedGroups((prev) => {
-      const next = new Set(prev);
-      if (next.has(label)) next.delete(label);
-      else next.add(label);
-      return next;
-    });
+    const current = effectiveExpanded;
+    const next = new Set(current);
+    if (next.has(label)) next.delete(label);
+    else next.add(label);
+    setExpandedGroups(next);
   };
 
   const netWorth = accountGroups.reduce(
@@ -46,6 +51,11 @@ export default function AccountsPage() {
         </button>
       </div>
 
+      {isLoading ? (
+        <TableSkeleton rows={6} />
+      ) : isError ? (
+        <QueryError message="Failed to load accounts." onRetry={() => refetch()} />
+      ) : (
       <div className="grid grid-cols-12 gap-8 items-start">
         {/* Main table */}
         <div className="col-span-12 lg:col-span-8">
@@ -61,8 +71,7 @@ export default function AccountsPage() {
               </thead>
               <tbody className="text-sm">
                 {accountGroups.map((group) => {
-                  const groupTotal = group.accounts.reduce((s, a) => s + a.balance, 0);
-                  const isExpanded = expandedGroups.has(group.label);
+                  const isExpanded = effectiveExpanded.has(group.label);
 
                   return (
                     <Fragment key={group.label}>
@@ -193,10 +202,11 @@ export default function AccountsPage() {
           </div>
         </div>
       </div>
+      )}
 
       {/* Modals */}
-      <AccountSheet open={addOpen} onOpenChange={setAddOpen} />
-      <AccountSheet open={!!editAccount} onOpenChange={(v) => { if (!v) setEditAccount(null); }} account={editAccount} />
+      <AccountSheet key="add" open={addOpen} onOpenChange={setAddOpen} />
+      <AccountSheet key={editAccount?.id ?? "edit"} open={!!editAccount} onOpenChange={(v) => { if (!v) setEditAccount(null); }} account={editAccount} />
       <DeleteAccountDialog open={!!deleteAccount} onOpenChange={(v) => { if (!v) setDeleteAccount(null); }} account={deleteAccount} />
     </div>
   );

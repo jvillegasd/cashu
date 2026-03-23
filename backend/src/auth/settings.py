@@ -5,6 +5,7 @@ from src.auth.constants import (
     ACCESS_TOKEN_EXP_TIME_IN_SECONDS,
     DAY_IN_SECONDS,
     RESET_PASSWORD_TOKEN_EXP_TIME_IN_SECONDS,
+    VERIFICATION_TOKEN_EXP_TIME_IN_SECONDS,
 )
 
 
@@ -28,7 +29,11 @@ class AuthSettings(BaseSettings):
 
     MAX_ACTIVE_SESSIONS_PER_USER: int = 5  # Maximum active sessions per user
 
+    VERIFICATION_TOKEN_EXP: int = VERIFICATION_TOKEN_EXP_TIME_IN_SECONDS
+
     FEATURE_FLAG_WELCOME_EMAIL: bool = False
+    FEATURE_FLAG_REGISTRATION: bool = False
+    FEATURE_FLAG_EMAIL_VERIFICATION: bool = False
 
 
 auth_settings = AuthSettings()  # type: ignore[call-arg]

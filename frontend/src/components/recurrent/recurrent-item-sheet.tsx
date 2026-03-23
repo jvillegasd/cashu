@@ -1,10 +1,12 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { categoryGroups, accountGroups, transactions } from "@/lib/mock-data";
+import { useAllCategoryGroups } from "@/hooks/use-categories";
+import { useAllAccounts } from "@/hooks/use-accounts";
+import { useCreateRecurrent, useUpdateRecurrent } from "@/hooks/use-recurrent";
 import { formatCurrency } from "@/lib/currency";
 import type { RecurrentTransaction } from "@/types";
 
@@ -52,14 +54,20 @@ function showErrorToast(message: string) {
 
 export function RecurrentItemSheet({ open, onOpenChange, item }: RecurrentItemSheetProps) {
   const isEditing = !!item;
-  const [merchant, setMerchant] = useState("");
-  const [expectedAmount, setExpectedAmount] = useState("");
-  const [cadence, setCadence] = useState("Monthly");
-  const [initialDate, setInitialDate] = useState("");
+  const { data: categoryGroups = [] } = useAllCategoryGroups();
+  const { data: accounts = [] } = useAllAccounts();
+  const createRecurrent = useCreateRecurrent();
+  const updateRecurrent = useUpdateRecurrent();
+  const isSaving = createRecurrent.isPending || updateRecurrent.isPending;
+
+  const [merchant, setMerchant] = useState(item?.merchant ?? "");
+  const [expectedAmount, setExpectedAmount] = useState(item ? String(item.amount) : "");
+  const [cadence, setCadence] = useState(item ? item.cadence.charAt(0).toUpperCase() + item.cadence.slice(1) : "Monthly");
+  const [initialDate, setInitialDate] = useState(item?.nextBillingDate ?? "");
   const [billingDate, setBillingDate] = useState("");
   const [lastDayOfMonth, setLastDayOfMonth] = useState(false);
-  const [category, setCategory] = useState("");
-  const [account, setAccount] = useState("");
+  const [category, setCategory] = useState(item?.category ?? "");
+  const [account, setAccount] = useState(item?.account ?? "");
   const [startMonth, setStartMonth] = useState("");
   const [endMonth, setEndMonth] = useState("");
   const [description, setDescription] = useState("");
@@ -67,38 +75,6 @@ export function RecurrentItemSheet({ open, onOpenChange, item }: RecurrentItemSh
   const [errors, setErrors] = useState<FormErrors>({});
 
   const allCategories = categoryGroups.flatMap((g) => g.categories);
-  const allAccounts = accountGroups.flatMap((g) => g.accounts);
-
-  useEffect(() => {
-    if (item) {
-      setMerchant(item.merchant);
-      setExpectedAmount(String(item.amount));
-      setCadence(item.cadence.charAt(0).toUpperCase() + item.cadence.slice(1));
-      setInitialDate(item.nextBillingDate);
-      setBillingDate("");
-      setLastDayOfMonth(false);
-      setCategory(item.category);
-      setAccount(item.account);
-      setStartMonth("");
-      setEndMonth("");
-      setDescription("");
-      setNotes("");
-    } else {
-      setMerchant("");
-      setExpectedAmount("");
-      setCadence("Monthly");
-      setInitialDate("");
-      setBillingDate("");
-      setLastDayOfMonth(false);
-      setCategory("");
-      setAccount("");
-      setStartMonth("");
-      setEndMonth("");
-      setDescription("");
-      setNotes("");
-    }
-    setErrors({});
-  }, [item, open]);
 
   function clearError(field: keyof FormErrors) {
     setErrors((prev) => ({ ...prev, [field]: undefined }));
@@ -124,11 +100,36 @@ export function RecurrentItemSheet({ open, onOpenChange, item }: RecurrentItemSh
 
   function handleSave() {
     if (!validate()) return;
-    onOpenChange(false);
-    showSuccessToast(
-      isEditing ? "Recurrent item updated" : "Recurrent item created",
-      `${merchant} — ${cadence}`
-    );
+    const payload = {
+      merchant: merchant.trim(),
+      cadence: cadence.toLowerCase(),
+      next_billing_date: initialDate,
+      expected_amount: parseFloat(expectedAmount),
+      currency: "USD",
+      status: "active",
+      category_id: category ? Number(category) : null,
+      account_id: account ? Number(account) : null,
+      description: description.trim(),
+      notes: notes.trim(),
+      last_day_of_month: lastDayOfMonth,
+      start_month: startMonth || null,
+      end_month: endMonth || null,
+    };
+    const callbacks = {
+      onSuccess: () => {
+        onOpenChange(false);
+        showSuccessToast(
+          isEditing ? "Recurrent item updated" : "Recurrent item created",
+          `${merchant} — ${cadence}`
+        );
+      },
+      onError: () => showErrorToast("Failed to save recurrent item"),
+    };
+    if (isEditing) {
+      updateRecurrent.mutate({ id: item!.id, ...payload }, callbacks);
+    } else {
+      createRecurrent.mutate(payload, callbacks);
+    }
   }
 
   const inputBase = "w-full bg-surface-container-low border-none rounded-lg p-4 text-sm text-on-surface focus:ring-2 focus:ring-primary-container/10 outline-none";
@@ -157,9 +158,9 @@ export function RecurrentItemSheet({ open, onOpenChange, item }: RecurrentItemSh
 
         {/* Form */}
         <div className="flex-1 overflow-y-auto p-8 space-y-8">
-          {/* Linked Transactions (edit only) */}
+          {/* Linked Transactions (edit only) — requires dedicated API endpoint */}
           {isEditing && (() => {
-            const linked = transactions.filter((t) => t.recurrentId === item!.id);
+            const linked: { id: number; date: string; account: string; amount: number; isIncome: boolean }[] = [];
             if (linked.length === 0) return null;
             return (
               <div className="bg-surface-container-low p-5 rounded-xl space-y-4">
@@ -293,14 +294,14 @@ export function RecurrentItemSheet({ open, onOpenChange, item }: RecurrentItemSh
               <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Category</label>
               <select value={category} onChange={(e) => setCategory(e.target.value)} className={cn(inputBase, "appearance-none")}>
                 <option value="">Select...</option>
-                {allCategories.map((c) => (<option key={c.id} value={c.name}>{c.name}</option>))}
+                {allCategories.map((c) => (<option key={c.id} value={c.id}>{c.name}</option>))}
               </select>
             </div>
             <div className="space-y-2">
               <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Paid From</label>
               <select value={account} onChange={(e) => setAccount(e.target.value)} className={cn(inputBase, "appearance-none")}>
                 <option value="">Select...</option>
-                {allAccounts.map((a) => (<option key={a.id} value={a.name}>{a.name}</option>))}
+                {accounts.map((a) => (<option key={a.id} value={a.id}>{a.name}</option>))}
               </select>
             </div>
           </div>
@@ -349,10 +350,11 @@ export function RecurrentItemSheet({ open, onOpenChange, item }: RecurrentItemSh
         <div className="p-8 border-t border-outline-variant/15 glass-nav flex items-center gap-4">
           <button
             onClick={handleSave}
-            className="flex-1 py-4 bg-primary-container text-on-primary font-bold rounded-lg shadow-ambient hover:opacity-90 transition-all flex items-center justify-center gap-2"
+            disabled={isSaving}
+            className="flex-1 py-4 bg-primary-container text-on-primary font-bold rounded-lg shadow-ambient hover:opacity-90 transition-all flex items-center justify-center gap-2 disabled:opacity-60"
           >
             <span className="material-symbols-outlined text-sm">save</span>
-            {isEditing ? "Save Changes" : "Save Transaction"}
+            {isSaving ? "Saving..." : isEditing ? "Save Changes" : "Save Transaction"}
           </button>
           <button
             onClick={() => onOpenChange(false)}

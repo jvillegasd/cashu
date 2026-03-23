@@ -2,13 +2,18 @@ from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from src.account.router import router as account_router
 from src.auth.router import router as auth_router
+from src.budget_allocation.router import router as budget_router
+from src.category.router import category_group_router, category_router
 from src.middlewares import (
     ResponseTimeMiddleware,
     SecurityHeadersMiddleware,
 )
+from src.recurrent.router import router as recurrent_router
 from src.settings import app_configs, settings
 from src.tenant.router import router as tenant_router
+from src.transaction.router import router as transaction_router
 from starlette.middleware import Middleware
 from starlette.middleware.cors import CORSMiddleware
 from starlette_context import plugins
@@ -45,6 +50,12 @@ app = FastAPI(
 
 app.include_router(auth_router)
 app.include_router(tenant_router)
+app.include_router(account_router)
+app.include_router(category_group_router)
+app.include_router(category_router)
+app.include_router(transaction_router)
+app.include_router(recurrent_router)
+app.include_router(budget_router)
 
 
 @app.get("/healthcheck", include_in_schema=False)

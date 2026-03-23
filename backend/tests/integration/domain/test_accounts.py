@@ -1,0 +1,85 @@
+"""Integration tests for account CRUD endpoints."""
+
+import pytest
+
+
+@pytest.mark.integration
+async def test_create_account(integration_client):
+    """POST /accounts creates a new account and returns 201."""
+    resp = await integration_client.post(
+        "/accounts",
+        json={
+            "name": "New Savings",
+            "type": "cash",
+            "balance": 2500.00,
+            "currency": "USD",
+        },
+    )
+    assert resp.status_code == 201
+    body = resp.json()
+    assert body["name"] == "New Savings"
+    assert body["type"] == "cash"
+    assert body["balance"] == 2500.00
+    assert body["status"] == "active"
+    assert "id" in body
+    assert "created_at" in body
+
+
+@pytest.mark.integration
+async def test_list_accounts(integration_client):
+    """GET /accounts returns paginated list including seeded account."""
+    resp = await integration_client.get("/accounts")
+    assert resp.status_code == 200
+    body = resp.json()
+    assert "items" in body
+    assert body["total"] >= 1
+    assert body["items"][0]["name"] == "Test Checking"
+
+
+@pytest.mark.integration
+async def test_get_account_by_id(integration_client, account_id):
+    """GET /accounts/{id} returns the specific account."""
+    resp = await integration_client.get(f"/accounts/{account_id}")
+    assert resp.status_code == 200
+    assert resp.json()["id"] == account_id
+
+
+@pytest.mark.integration
+async def test_update_account(integration_client, account_id):
+    """PUT /accounts/{id} updates fields and returns the updated account."""
+    resp = await integration_client.put(
+        f"/accounts/{account_id}",
+        json={
+            "name": "Renamed Checking",
+            "balance": 9999.99,
+        },
+    )
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["name"] == "Renamed Checking"
+    assert body["balance"] == 9999.99
+
+
+@pytest.mark.integration
+async def test_delete_account(integration_client, account_id):
+    """DELETE /accounts/{id} soft-deletes and returns 204."""
+    resp = await integration_client.delete(f"/accounts/{account_id}")
+    assert resp.status_code == 204
+
+    # Should no longer appear in list (soft-deleted)
+    resp = await integration_client.get("/accounts")
+    ids = [item["id"] for item in resp.json()["items"]]
+    assert account_id not in ids
+
+
+@pytest.mark.integration
+async def test_create_account_invalid_type(integration_client):
+    """POST /accounts with invalid type returns 422."""
+    resp = await integration_client.post(
+        "/accounts",
+        json={
+            "name": "Bad",
+            "type": "checking",
+        },
+    )
+    assert resp.status_code == 422

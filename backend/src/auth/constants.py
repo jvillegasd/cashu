@@ -11,6 +11,10 @@ class ErrorCode:
     ACCOUNT_LOCKED = (
         "Cuenta temporalmente bloqueada debido a múltiples intentos fallidos."
     )
+    EMAIL_NOT_VERIFIED = (
+        "Tu correo electrónico no ha sido verificado. Por favor verifica tu email."
+    )
+    VERIFICATION_TOKEN_INVALID = "El token de verificación es inválido o ha expirado."  # nosec: B105
 
 
 HOUR_IN_SECONDS: int = 60 * 60
@@ -24,3 +28,5 @@ RESET_PASSWORD_TOKEN_EXP_TIME_IN_SECONDS: int = HOUR_IN_SECONDS * 1
 DEFAULT_USER_ROLE: str = "user"
 
 TENANT_OWNER_ROLE: str = "tenant_owner"
+
+VERIFICATION_TOKEN_EXP_TIME_IN_SECONDS: int = DAY_IN_SECONDS * 1

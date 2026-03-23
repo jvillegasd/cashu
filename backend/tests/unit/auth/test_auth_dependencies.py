@@ -16,8 +16,14 @@ from src.auth.dependencies import (
     valid_user_create,
     valid_user_request_password_reset,
     valid_user_reset_password_confirmation,
+    verified_user,
 )
-from src.auth.exceptions import EmailTaken, InvalidCredentials, RefreshTokenNotValid
+from src.auth.exceptions import (
+    EmailNotVerified,
+    EmailTaken,
+    InvalidCredentials,
+    RefreshTokenNotValid,
+)
 from src.auth.schemas import (
     JWTData,
     JWTDataWithPassword,
@@ -25,6 +31,7 @@ from src.auth.schemas import (
     PasswordResetRequestIn,
     RefreshTokenOut,
     UserCreateIn,
+    UserOut,
 )
 
 
@@ -387,3 +394,61 @@ class TestAuthDependencyEdgeCases:
                 password="weak",  # Weak password
                 confirm_password="weak",
             )
+
+
+class TestVerifiedUserDependency:
+    """Test cases for the verified_user dependency."""
+
+    @pytest.mark.asyncio
+    async def test_verified_user_passes_when_verified(self):
+        """Test that a verified user passes through the dependency."""
+        user = UserOut(
+            id=1,
+            fullname="John Doe",
+            email="john@test.com",
+            tenant_id=1,
+            email_verified_at=datetime.now(timezone.utc),
+        )
+
+        with patch(
+            "src.auth.dependencies.auth_settings.FEATURE_FLAG_EMAIL_VERIFICATION",
+            True,
+        ):
+            result = await verified_user(user)
+            assert result == user
+
+    @pytest.mark.asyncio
+    async def test_verified_user_raises_when_unverified(self):
+        """Test that an unverified user is rejected with 403."""
+        user = UserOut(
+            id=1,
+            fullname="John Doe",
+            email="john@test.com",
+            tenant_id=1,
+            email_verified_at=None,
+        )
+
+        with patch(
+            "src.auth.dependencies.auth_settings.FEATURE_FLAG_EMAIL_VERIFICATION",
+            True,
+        ):
+            with pytest.raises(EmailNotVerified):
+                await verified_user(user)
+
+    @pytest.mark.asyncio
+    async def test_verified_user_skips_check_when_flag_disabled(self):
+        """Test that unverified users pass when feature flag is off."""
+        user = UserOut(
+            id=1,
+            fullname="John Doe",
+            email="john@test.com",
+            tenant_id=1,
+            email_verified_at=None,
+        )
+
+        with patch(
+            "src.auth.dependencies.auth_settings.FEATURE_FLAG_EMAIL_VERIFICATION",
+            False,
+        ):
+            result = await verified_user(user)
+            assert result == user

@@ -8,8 +8,12 @@ and provides transaction management capabilities similar to C#'s DbContext.
 from typing import Optional, TypeVar
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from src.account.repositories import AccountRepository
 from src.auth.repositories import AuthRefreshTokenRepository, AuthUserRepository
+from src.budget_allocation.repositories import BudgetRepository
+from src.category.repositories import CategoryGroupRepository, CategoryRepository
 from src.interfaces import IUnitOfWork
+from src.recurrent.repositories import RecurrentTransactionRepository
 from src.security.repositories import (
     SecurityPermissionRepository,
     SecurityRolePermissionRepository,
@@ -22,6 +26,7 @@ from src.tenant.repositories import (
     TenantInvitationRepository,
     TenantRepository,
 )
+from src.transaction.repositories import TransactionRepository
 
 # Database engine and session factory
 DATABASE_URL = str(settings.DATABASE_URL)
@@ -50,6 +55,12 @@ class UnitOfWork(IUnitOfWork):
         self._session: AsyncSession | None = None
         self._tenant_id = tenant_id
         self._tenant_invitations: TenantInvitationRepository | None = None
+        self._accounts: AccountRepository | None = None
+        self._category_groups: CategoryGroupRepository | None = None
+        self._categories: CategoryRepository | None = None
+        self._transactions: TransactionRepository | None = None
+        self._recurrent_transactions: RecurrentTransactionRepository | None = None
+        self._budgets: BudgetRepository | None = None
 
     @property
     def session(self) -> AsyncSession:
@@ -91,6 +102,58 @@ class UnitOfWork(IUnitOfWork):
             )
 
         return self._tenant_invitations
+
+    @property
+    def accounts(self) -> AccountRepository:
+        if self._tenant_id is None:
+            raise TenantNotFound()
+        if self._accounts is None:
+            self._accounts = AccountRepository(self.session, self._tenant_id)
+        return self._accounts
+
+    @property
+    def category_groups(self) -> CategoryGroupRepository:
+        if self._tenant_id is None:
+            raise TenantNotFound()
+        if self._category_groups is None:
+            self._category_groups = CategoryGroupRepository(
+                self.session, self._tenant_id
+            )
+        return self._category_groups
+
+    @property
+    def categories(self) -> CategoryRepository:
+        if self._tenant_id is None:
+            raise TenantNotFound()
+        if self._categories is None:
+            self._categories = CategoryRepository(self.session, self._tenant_id)
+        return self._categories
+
+    @property
+    def transactions(self) -> TransactionRepository:
+        if self._tenant_id is None:
+            raise TenantNotFound()
+        if self._transactions is None:
+            self._transactions = TransactionRepository(self.session, self._tenant_id)
+        return self._transactions
+
+    @property
+    def recurrent_transactions(self) -> RecurrentTransactionRepository:
+        if self._tenant_id is None:
+            raise TenantNotFound()
+        if self._recurrent_transactions is None:
+            self._recurrent_transactions = RecurrentTransactionRepository(
+                self.session, self._tenant_id
+            )
+        return self._recurrent_transactions
+
+    @property
+    def budgets(self) -> BudgetRepository:
+        if self._tenant_id is None:
+            raise TenantNotFound()
+        if self._budgets is None:
+            self._budgets = BudgetRepository(self.session, self._tenant_id)
+        return self._budgets
 
     async def begin(self):
         """
