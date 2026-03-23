@@ -1,6 +1,6 @@
 from datetime import timedelta
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Response, status
+from fastapi import APIRouter, BackgroundTasks, Cookie, Depends, HTTPException, Response, status
 from src.auth import jwt_utils, service, utils
 from src.auth.dependencies import (
     valid_refresh_token,
@@ -184,14 +184,18 @@ async def refresh_tokens(
 async def logout_user(
     response: Response,
     uow: UnitOfWorkDependency,
-    refresh_token: RefreshTokenOut = Depends(valid_refresh_token),
+    refresh_token: str = Cookie(None, alias="refreshToken"),
 ) -> None:
-    await service.expire_refresh_token(refresh_token.uuid, uow)
+    if refresh_token:
+        try:
+            db_token = await service.get_refresh_token(refresh_token, uow)
+            if db_token:
+                await service.expire_refresh_token(db_token.uuid, uow)
+        except Exception:
+            pass
 
     response.delete_cookie(
-        **utils.get_refresh_token_cookie_settings(
-            refresh_token.refresh_token, expired=True
-        )
+        **utils.get_refresh_token_cookie_settings("", expired=True)
     )
 
 
