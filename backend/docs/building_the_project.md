@@ -58,7 +58,7 @@ uv run alembic upgrade head
 uv run python -m seeds.seeder
 
 # Start the dev server (hot reload)
-uv run uvicorn src.main:app --reload --port 8000
+uv run granian --interface asgi --reload --reload-paths src --port 8000 src.main:app
 ```
 
 The API will be available at `http://localhost:8000`. In `DEV` mode, Swagger docs are at `/docs`.
@@ -80,7 +80,7 @@ make down      # Stop all containers
 make build     # Builds the production Docker image
 ```
 
-The production image uses Gunicorn with UvicornWorker (configured in `config/gunicorn.py`). In `PROD` mode, OpenAPI docs are disabled.
+The production image uses [Granian](https://github.com/emmett-framework/granian), a Rust-based HTTP server for Python. In `PROD` mode, OpenAPI docs are disabled.
 
 ### Dockerfile Stages
 
@@ -88,8 +88,29 @@ The production image uses Gunicorn with UvicornWorker (configured in `config/gun
 |---|---|
 | `base` | `python:3.12-slim-bookworm` with system dependencies (`gcc`, `libpq-dev`) |
 | `builder` | Installs Python dependencies via `uv sync --locked --no-dev` |
-| `development` | Copies venv from builder, runs Uvicorn with `--reload` |
-| `production` | Full copy from builder, runs Gunicorn + UvicornWorker |
+| `development` | Copies venv from builder, runs Granian with `--reload` |
+| `production` | Full copy from builder, runs Granian with multiple workers |
+
+### Server Configuration
+
+Granian replaces the previous Gunicorn + Uvicorn stack with a single Rust-based server.
+
+**Development** (`scripts/start.dev.sh`):
+
+| Env Variable | Purpose | Default |
+|---|---|---|
+| `HOST` | Bind address | `0.0.0.0` |
+| `API_PORT` | HTTP port | `8000` |
+| `LOG_LEVEL` | Log verbosity | `info` |
+
+**Production** (`scripts/start.prod.sh`):
+
+| Env Variable | Purpose | Default |
+|---|---|---|
+| `HOST` | Bind address | `0.0.0.0` |
+| `API_PORT` | HTTP port | `8000` |
+| `LOG_LEVEL` | Log verbosity | `info` |
+| `WEB_CONCURRENCY` | Number of workers | CPU count |
 
 ## Code Quality
 

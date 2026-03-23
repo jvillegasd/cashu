@@ -30,14 +30,14 @@ ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy
 RUN --mount=type=cache,target=/root/.cache/uv \
     --mount=type=bind,source=uv.lock,target=uv.lock \
     --mount=type=bind,source=pyproject.toml,target=pyproject.toml \
-    uv sync --locked --no-dev --group prod --no-install-project --no-editable
+    uv sync --locked --no-dev --no-install-project --no-editable
 
 # Copy source and install the project itself
 COPY . /backend
 
 # Sync the project
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --locked --no-dev --group prod --no-editable
+    uv sync --locked --no-dev --no-editable
 
 # =============================================================================
 # Stage 3: Development - Local dev with hot reload (extends base)
