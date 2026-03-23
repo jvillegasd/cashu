@@ -30,7 +30,8 @@ Features follow a spec-driven process using these skills in sequence:
 2. `/spec-design` — Document technical architecture (no code)
 3. `/spec-tasks` — Break into discrete, trackable implementation tasks
 4. `/spec-execute` — Implement tasks one by one with incremental verification
-5. `/spec-review` — Review code against spec, fix issues, iterate until clean
+5. `/spec-review` — Review code against spec, identify issues
+6. `/spec-fix` — Fix issues and iterate until all quality checks pass (also usable standalone)
 
 Spec files are stored in `docs/specs/<feature_name>/` within the relevant app:
 - Backend-only → `backend/docs/specs/<feature>/`

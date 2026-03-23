@@ -80,17 +80,9 @@ cd frontend && pnpm cy:component
 
 ### Step 4: Fix and Iterate
 
-If **any issues are found** (review findings or failing checks):
+If **any issues are found** (review findings or failing checks), invoke `/spec-fix` to fix all issues and iterate until all checks pass.
 
-1. List each issue:
-   - **File**: path to the file
-   - **Issue**: what's wrong
-   - **Fix**: what needs to change
-2. Apply all fixes
-3. Re-run the quality checks from Step 3
-4. **Repeat Steps 2-4 until all checks pass and no issues remain**
-
-Do NOT stop after one round. Keep iterating. The review is only complete when:
+The review is only complete when:
 - All acceptance criteria are verified
 - All quality checks pass (zero errors)
 - No convention violations remain
