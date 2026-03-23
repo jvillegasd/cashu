@@ -34,7 +34,7 @@ class AuthUser(Base):
     )
 
     # Relationships
-    role: Mapped["SecurityRole"] = relationship("SecurityRole", back_populates="users")
+    role: Mapped["SecurityRole"] = relationship("SecurityRole", back_populates="users", lazy="selectin")
     tenant: Mapped["Tenant"] = relationship("Tenant")
     refresh_tokens: Mapped[List["AuthRefreshToken"]] = relationship(
         "AuthRefreshToken", back_populates="user"
