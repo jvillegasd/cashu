@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -483,40 +483,25 @@ export function UpdateTransactionSheet({ open, onOpenChange, transaction }: Upda
     account: "",
   }));
 
+  const initialLinkedId = transaction?.recurrentId ?? null;
+  const initialRt = initialLinkedId
+    ? recurrentItems.find((r) => r.id === initialLinkedId)
+    : null;
+
   const [view, setView] = useState<SheetView>("edit");
-  const [type, setType] = useState<"expense" | "income">("expense");
-  const [amount, setAmount] = useState("");
-  const [date, setDate] = useState("");
-  const [payee, setPayee] = useState("");
-  const [category, setCategory] = useState("");
-  const [account, setAccount] = useState("");
-  const [notes, setNotes] = useState("");
+  const [type, setType] = useState<"expense" | "income">(transaction?.isIncome ? "income" : "expense");
+  const [amount, setAmount] = useState(transaction ? String(Math.abs(transaction.amount)) : "");
+  const [date, setDate] = useState(transaction?.date ?? "");
+  const [payee, setPayee] = useState(initialRt ? initialRt.merchant : (transaction?.payee ?? ""));
+  const [category, setCategory] = useState(transaction?.category ?? "");
+  const [account, setAccount] = useState(transaction?.account ?? "");
+  const [notes, setNotes] = useState(transaction?.notes ?? "");
   const [errors, setErrors] = useState<FormErrors>({});
-  const [linkedRecurrentId, setLinkedRecurrentId] = useState<number | null>(null);
+  const [linkedRecurrentId, setLinkedRecurrentId] = useState<number | null>(initialLinkedId);
 
   const linkedRecurrent = linkedRecurrentId
     ? recurrentItems.find((rt) => rt.id === linkedRecurrentId) ?? null
     : null;
-
-  useEffect(() => {
-    if (transaction) {
-      setType(transaction.isIncome ? "income" : "expense");
-      setAmount(String(Math.abs(transaction.amount)));
-      setDate(transaction.date);
-      setLinkedRecurrentId(transaction.recurrentId ?? null);
-
-      // If linked, use recurrent item's merchant
-      const rt = transaction.recurrentId
-        ? recurrentItems.find((r) => r.id === transaction.recurrentId)
-        : null;
-      setPayee(rt ? rt.merchant : transaction.payee);
-      setCategory(transaction.category);
-      setAccount(transaction.account);
-      setNotes(transaction.notes);
-      setErrors({});
-      setView("edit");
-    }
-  }, [transaction, recurrentItems.length]);
 
   function handleLink(recurrentId: number) {
     const rt = recurrentItems.find((r) => r.id === recurrentId);

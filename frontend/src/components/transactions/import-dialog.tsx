@@ -41,7 +41,7 @@ export function ImportDialog({ open, onOpenChange }: ImportDialogProps) {
     return null;
   }
 
-  function handleFile(file: File) {
+  const handleFile = useCallback((file: File) => {
     const error = validateFile(file);
     if (error) {
       toast.custom(() => (
@@ -58,7 +58,7 @@ export function ImportDialog({ open, onOpenChange }: ImportDialogProps) {
       return;
     }
     setSelectedFile(file);
-  }
+  }, []);
 
   const handleDragOver = useCallback((e: React.DragEvent) => {
     e.preventDefault();
@@ -75,7 +75,7 @@ export function ImportDialog({ open, onOpenChange }: ImportDialogProps) {
     setIsDragging(false);
     const file = e.dataTransfer.files[0];
     if (file) handleFile(file);
-  }, []);
+  }, [handleFile]);
 
   function handleInputChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, Suspense } from "react";
+import { useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { PageHeader } from "@/components/layout/page-header";
 import { toast } from "sonner";
@@ -187,14 +187,11 @@ function BudgetSection() {
 
 function SettingsContent() {
   const searchParams = useSearchParams();
-  const [activeTab, setActiveTab] = useState<Tab>("profile");
-
-  useEffect(() => {
-    const tab = searchParams.get("tab");
-    if (tab && tabs.some((t) => t.id === tab)) {
-      setActiveTab(tab as Tab);
-    }
-  }, [searchParams]);
+  const tabParam = searchParams.get("tab");
+  const tabFromUrl = tabParam && tabs.some((t) => t.id === tabParam) ? (tabParam as Tab) : null;
+  const [activeTab, setActiveTab] = useState<Tab>(tabFromUrl ?? "profile");
+  // Sync tab when URL changes (e.g., navigation from user menu links)
+  const effectiveTab = tabFromUrl ?? activeTab;
 
   const saveMessages: Record<Tab, string> = {
     profile: "Profile updated successfully",
@@ -220,7 +217,7 @@ function SettingsContent() {
                 onClick={() => setActiveTab(tab.id)}
                 className={cn(
                   "w-full flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium transition-all text-left",
-                  activeTab === tab.id
+                  effectiveTab === tab.id
                     ? "bg-primary-container text-on-primary shadow-sm"
                     : "text-on-surface-variant hover:bg-surface-container-high"
                 )}
@@ -239,19 +236,19 @@ function SettingsContent() {
             <div className="flex items-center gap-3 mb-8">
               <span className="w-1 h-6 bg-primary rounded-full" />
               <h3 className="text-xs font-bold uppercase tracking-[0.2em] text-on-surface-variant">
-                {tabs.find((t) => t.id === activeTab)?.label}
+                {tabs.find((t) => t.id === effectiveTab)?.label}
               </h3>
             </div>
 
-            {activeTab === "profile" && <ProfileSection />}
-            {activeTab === "security" && <SecuritySection />}
-            {activeTab === "language" && <LanguageSection />}
-            {activeTab === "budget" && <BudgetSection />}
+            {effectiveTab === "profile" && <ProfileSection />}
+            {effectiveTab === "security" && <SecuritySection />}
+            {effectiveTab === "language" && <LanguageSection />}
+            {effectiveTab === "budget" && <BudgetSection />}
 
             {/* Save */}
             <div className="mt-10 pt-6 border-t border-outline-variant/15 flex gap-4">
               <button
-                onClick={() => showSaveToast(saveMessages[activeTab])}
+                onClick={() => showSaveToast(saveMessages[effectiveTab])}
                 className="flex-1 bg-primary text-on-primary py-4 px-6 rounded-lg font-bold tracking-widest text-xs hover:opacity-95 active:scale-[0.98] transition-all shadow-xl shadow-primary/20 uppercase flex items-center justify-center gap-2"
               >
                 <span className="material-symbols-outlined text-sm">save</span>

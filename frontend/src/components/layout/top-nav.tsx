@@ -75,10 +75,6 @@ function UserMenuPopover({ open, onClose }: { open: boolean; onClose: () => void
   const { user, logout } = useAuth();
   if (!open) return null;
 
-  const initials = user?.fullname
-    ? user.fullname.split(" ").map((n) => n[0]).join("").toUpperCase().slice(0, 2)
-    : "??";
-
   return (
     <>
       <div className="fixed inset-0 z-40" onClick={onClose} />

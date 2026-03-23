@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, Fragment } from "react";
+import { useState, useMemo, Fragment } from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import { AccountSheet } from "@/components/accounts/account-sheet";
 import { DeleteAccountDialog } from "@/components/accounts/delete-account-dialog";
@@ -15,21 +15,19 @@ export default function AccountsPage() {
   const [addOpen, setAddOpen] = useState(false);
   const [editAccount, setEditAccount] = useState<Account | null>(null);
   const [deleteAccount, setDeleteAccount] = useState<Account | null>(null);
-  const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
-
-  useEffect(() => {
-    if (accountGroups.length > 0) {
-      setExpandedGroups((prev) => prev.size === 0 ? new Set(accountGroups.map((g) => g.label)) : prev);
-    }
-  }, [accountGroups]);
+  const allGroupLabels = useMemo(
+    () => new Set(accountGroups.map((g) => g.label)),
+    [accountGroups]
+  );
+  const [expandedGroups, setExpandedGroups] = useState<Set<string> | null>(null);
+  const effectiveExpanded = expandedGroups ?? allGroupLabels;
 
   const toggleGroup = (label: string) => {
-    setExpandedGroups((prev) => {
-      const next = new Set(prev);
-      if (next.has(label)) next.delete(label);
-      else next.add(label);
-      return next;
-    });
+    const current = effectiveExpanded;
+    const next = new Set(current);
+    if (next.has(label)) next.delete(label);
+    else next.add(label);
+    setExpandedGroups(next);
   };
 
   const netWorth = accountGroups.reduce(
@@ -73,8 +71,7 @@ export default function AccountsPage() {
               </thead>
               <tbody className="text-sm">
                 {accountGroups.map((group) => {
-                  const groupTotal = group.accounts.reduce((s, a) => s + a.balance, 0);
-                  const isExpanded = expandedGroups.has(group.label);
+                  const isExpanded = effectiveExpanded.has(group.label);
 
                   return (
                     <Fragment key={group.label}>
@@ -208,8 +205,8 @@ export default function AccountsPage() {
       )}
 
       {/* Modals */}
-      <AccountSheet open={addOpen} onOpenChange={setAddOpen} />
-      <AccountSheet open={!!editAccount} onOpenChange={(v) => { if (!v) setEditAccount(null); }} account={editAccount} />
+      <AccountSheet key="add" open={addOpen} onOpenChange={setAddOpen} />
+      <AccountSheet key={editAccount?.id ?? "edit"} open={!!editAccount} onOpenChange={(v) => { if (!v) setEditAccount(null); }} account={editAccount} />
       <DeleteAccountDialog open={!!deleteAccount} onOpenChange={(v) => { if (!v) setDeleteAccount(null); }} account={deleteAccount} />
     </div>
   );

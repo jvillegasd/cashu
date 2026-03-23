@@ -213,7 +213,6 @@ export default function RecurrentPage() {
           </thead>
           <tbody className="text-sm">
             {Object.entries(grouped).map(([groupName, items]) => {
-              const groupTotal = items.reduce((s, t) => s + t.amount, 0);
               const isExpanded = expandedGroups.has(groupName);
 
               return (
@@ -417,8 +416,8 @@ export default function RecurrentPage() {
       </div>
 
       {/* Modals */}
-      <RecurrentItemSheet open={addOpen} onOpenChange={setAddOpen} />
-      <RecurrentItemSheet open={!!editItem} onOpenChange={(v) => { if (!v) setEditItem(null); }} item={editItem} />
+      <RecurrentItemSheet key="add" open={addOpen} onOpenChange={setAddOpen} />
+      <RecurrentItemSheet key={editItem?.id ?? "edit"} open={!!editItem} onOpenChange={(v) => { if (!v) setEditItem(null); }} item={editItem} />
       <RecurrentFilterSheet
         open={filterOpen}
         onOpenChange={setFilterOpen}

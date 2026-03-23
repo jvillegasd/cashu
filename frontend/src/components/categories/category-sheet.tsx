@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -47,35 +47,21 @@ export function CategorySheet({ open, onOpenChange, category }: CategorySheetPro
   const createCategory = useCreateCategory();
   const updateCategory = useUpdateCategory();
 
-  const [name, setName] = useState("");
-  const [description, setDescription] = useState("");
-  const [groupId, setGroupId] = useState<string>("");
-  const [ownTreatAsIncome, setOwnTreatAsIncome] = useState(false);
-  const [ownHidden, setOwnHidden] = useState(false);
+  const parentGroup = category
+    ? categoryGroups.find((g) => g.categories.some((c) => c.id === category.id))
+    : null;
+
+  const [name, setName] = useState(category?.name ?? "");
+  const [description, setDescription] = useState(category?.description ?? "");
+  const [groupId, setGroupId] = useState<string>(parentGroup ? String(parentGroup.id) : "");
+  const [ownTreatAsIncome, setOwnTreatAsIncome] = useState(category?.treatAsIncome ?? false);
+  const [ownHidden, setOwnHidden] = useState(category?.hidden ?? false);
   const [error, setError] = useState("");
 
   const selectedGroup = categoryGroups.find((g) => String(g.id) === groupId);
   const treatAsIncome = selectedGroup ? selectedGroup.treatAsIncome : ownTreatAsIncome;
   const hidden = selectedGroup ? selectedGroup.hidden : ownHidden;
   const isSaving = createCategory.isPending || updateCategory.isPending;
-
-  useEffect(() => {
-    if (category) {
-      setName(category.name);
-      setDescription(category.description);
-      setOwnTreatAsIncome(category.treatAsIncome);
-      setOwnHidden(category.hidden);
-      const parentGroup = categoryGroups.find((g) => g.categories.some((c) => c.id === category.id));
-      setGroupId(parentGroup ? String(parentGroup.id) : "");
-    } else {
-      setName("");
-      setDescription("");
-      setGroupId("");
-      setOwnTreatAsIncome(false);
-      setOwnHidden(false);
-    }
-    setError("");
-  }, [category, open, categoryGroups]);
 
   function handleSave() {
     if (!name.trim()) {

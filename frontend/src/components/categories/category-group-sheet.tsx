@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -47,11 +47,13 @@ export function CategoryGroupSheet({ open, onOpenChange, group }: CategoryGroupS
   const createGroup = useCreateCategoryGroup();
   const updateGroup = useUpdateCategoryGroup();
 
-  const [name, setName] = useState("");
-  const [description, setDescription] = useState("");
-  const [treatAsIncome, setTreatAsIncome] = useState(false);
-  const [hidden, setHidden] = useState(false);
-  const [linkedCategories, setLinkedCategories] = useState<Set<number>>(new Set());
+  const [name, setName] = useState(group?.name ?? "");
+  const [description, setDescription] = useState(group?.description ?? "");
+  const [treatAsIncome, setTreatAsIncome] = useState(group?.treatAsIncome ?? false);
+  const [hidden, setHidden] = useState(group?.hidden ?? false);
+  const [linkedCategories, setLinkedCategories] = useState<Set<number>>(
+    group ? new Set(group.categories.map((c) => c.id)) : new Set()
+  );
   const [error, setError] = useState("");
 
   const isSaving = createGroup.isPending || updateGroup.isPending;
@@ -60,23 +62,6 @@ export function CategoryGroupSheet({ open, onOpenChange, group }: CategoryGroupS
   const unassigned = categoryGroups
     .flatMap((g) => g.categories.map((c) => ({ ...c, groupId: g.id })))
     .filter((c) => !group || c.groupId === group.id);
-
-  useEffect(() => {
-    if (group) {
-      setName(group.name);
-      setDescription(group.description);
-      setTreatAsIncome(group.treatAsIncome);
-      setHidden(group.hidden);
-      setLinkedCategories(new Set(group.categories.map((c) => c.id)));
-    } else {
-      setName("");
-      setDescription("");
-      setTreatAsIncome(false);
-      setHidden(false);
-      setLinkedCategories(new Set());
-    }
-    setError("");
-  }, [group, open]);
 
   function toggleCategory(id: number) {
     setLinkedCategories((prev) => {

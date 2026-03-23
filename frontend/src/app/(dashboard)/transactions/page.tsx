@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useCallback, Fragment } from "react";
-import { addMonths, subMonths, startOfMonth, isSameMonth } from "date-fns";
+import { useState, useCallback } from "react";
+import { addMonths, subMonths, startOfMonth } from "date-fns";
 import { PageHeader } from "@/components/layout/page-header";
 import { MonthNavigator } from "@/components/shared/month-navigator";
 import { FinancialCalendar } from "@/components/transactions/financial-calendar";
@@ -511,7 +511,7 @@ export default function TransactionsPage() {
 
       {/* Modals */}
       <AddTransactionSheet open={addOpen} onOpenChange={setAddOpen} />
-      <UpdateTransactionSheet open={!!editTx} onOpenChange={(v) => { if (!v) setEditTx(null); }} transaction={editTx} />
+      <UpdateTransactionSheet key={editTx?.id ?? "edit"} open={!!editTx} onOpenChange={(v) => { if (!v) setEditTx(null); }} transaction={editTx} />
       <ImportDialog open={importOpen} onOpenChange={setImportOpen} />
       <FilterSheet open={filterOpen} onOpenChange={setFilterOpen} />
       <ExportDialog open={exportOpen} onOpenChange={setExportOpen} />

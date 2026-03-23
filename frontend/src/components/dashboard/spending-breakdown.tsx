@@ -14,7 +14,6 @@ function ProgressBar({ percent, color }: { percent: number; color: string }) {
 
 export function SpendingBreakdown() {
   const data = periodSummary;
-  const incomePercent = (data.incomeEarned / data.incomeProjected) * 100;
   const totalExpenses = data.expensesRecurring + data.expensesOther;
 
   return (

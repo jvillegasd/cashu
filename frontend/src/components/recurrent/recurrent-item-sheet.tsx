@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -60,14 +60,14 @@ export function RecurrentItemSheet({ open, onOpenChange, item }: RecurrentItemSh
   const updateRecurrent = useUpdateRecurrent();
   const isSaving = createRecurrent.isPending || updateRecurrent.isPending;
 
-  const [merchant, setMerchant] = useState("");
-  const [expectedAmount, setExpectedAmount] = useState("");
-  const [cadence, setCadence] = useState("Monthly");
-  const [initialDate, setInitialDate] = useState("");
+  const [merchant, setMerchant] = useState(item?.merchant ?? "");
+  const [expectedAmount, setExpectedAmount] = useState(item ? String(item.amount) : "");
+  const [cadence, setCadence] = useState(item ? item.cadence.charAt(0).toUpperCase() + item.cadence.slice(1) : "Monthly");
+  const [initialDate, setInitialDate] = useState(item?.nextBillingDate ?? "");
   const [billingDate, setBillingDate] = useState("");
   const [lastDayOfMonth, setLastDayOfMonth] = useState(false);
-  const [category, setCategory] = useState("");
-  const [account, setAccount] = useState("");
+  const [category, setCategory] = useState(item?.category ?? "");
+  const [account, setAccount] = useState(item?.account ?? "");
   const [startMonth, setStartMonth] = useState("");
   const [endMonth, setEndMonth] = useState("");
   const [description, setDescription] = useState("");
@@ -75,37 +75,6 @@ export function RecurrentItemSheet({ open, onOpenChange, item }: RecurrentItemSh
   const [errors, setErrors] = useState<FormErrors>({});
 
   const allCategories = categoryGroups.flatMap((g) => g.categories);
-
-  useEffect(() => {
-    if (item) {
-      setMerchant(item.merchant);
-      setExpectedAmount(String(item.amount));
-      setCadence(item.cadence.charAt(0).toUpperCase() + item.cadence.slice(1));
-      setInitialDate(item.nextBillingDate);
-      setBillingDate("");
-      setLastDayOfMonth(false);
-      setCategory(item.category);
-      setAccount(item.account);
-      setStartMonth("");
-      setEndMonth("");
-      setDescription("");
-      setNotes("");
-    } else {
-      setMerchant("");
-      setExpectedAmount("");
-      setCadence("Monthly");
-      setInitialDate("");
-      setBillingDate("");
-      setLastDayOfMonth(false);
-      setCategory("");
-      setAccount("");
-      setStartMonth("");
-      setEndMonth("");
-      setDescription("");
-      setNotes("");
-    }
-    setErrors({});
-  }, [item, open]);
 
   function clearError(field: keyof FormErrors) {
     setErrors((prev) => ({ ...prev, [field]: undefined }));
