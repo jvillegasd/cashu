@@ -55,7 +55,7 @@ class AuthRefreshToken(Base):
 
     __tablename__ = "auth_refresh_token"
 
-    uuid: Mapped[str] = mapped_column(UUID, primary_key=True)
+    uuid: Mapped[str] = mapped_column(UUID, unique=True, nullable=False, index=True)
     user_id: Mapped[int] = mapped_column(
         ForeignKey("auth_user.id", ondelete="CASCADE"), nullable=False
     )

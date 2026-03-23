@@ -166,9 +166,18 @@ class AuthRefreshTokenRepository(BaseRepository[AuthRefreshToken]):
         Args:
             token_uuid: The UUID of the token to expire
         """
-        # Set expiration to past to invalidate the token
         past_time = datetime.now(timezone.utc) - timedelta(seconds=1)
-        await self.update_by_id(token_uuid, expires_at=past_time)
+        token = await self.find_one(
+            [
+                QueryFilter(
+                    field_name="uuid",
+                    operation=BRACKET_OPERATORS["[eq]"],
+                    value=token_uuid,
+                )
+            ]
+        )
+        if token:
+            await self.update_by_id(token.id, expires_at=past_time)
 
     async def expire_all_user_tokens(self, user_id: int):
         """
