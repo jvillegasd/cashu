@@ -60,7 +60,9 @@ class AuthRefreshToken(Base):
         ForeignKey("auth_user.id", ondelete="CASCADE"), nullable=False
     )
     refresh_token: Mapped[str] = mapped_column(String, nullable=False)
-    expires_at: Mapped[DateTime] = mapped_column(DateTime, nullable=False)
+    expires_at: Mapped[DateTime] = mapped_column(
+        DateTime(timezone=True), nullable=False
+    )
 
     # Relationships
     user: Mapped["AuthUser"] = relationship("AuthUser", back_populates="refresh_tokens")
