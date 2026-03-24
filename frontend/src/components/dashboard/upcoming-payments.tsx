@@ -1,9 +1,31 @@
+"use client";
+
 import Link from "next/link";
-import { upcomingPayments } from "@/lib/mock-data";
+import { useUpcomingPayments } from "@/hooks/use-dashboard";
 import { formatCurrency } from "@/lib/currency";
 import { format } from "date-fns";
 
 export function UpcomingPayments() {
+  const { data: upcomingPayments, isLoading } = useUpcomingPayments();
+
+  if (isLoading || !upcomingPayments) {
+    return (
+      <section className="bg-surface-container-lowest shadow-ambient rounded-xl p-6 animate-pulse">
+        <div className="h-4 bg-surface-container-low rounded w-24 mb-8" />
+        <div className="space-y-6">
+          {[...Array(3)].map((_, i) => (
+            <div key={i} className="flex gap-4">
+              <div className="w-12 h-12 bg-surface-container-low rounded" />
+              <div className="flex-1 space-y-2">
+                <div className="h-4 bg-surface-container-low rounded w-32" />
+                <div className="h-3 bg-surface-container-low rounded w-20" />
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+    );
+  }
   return (
     <section className="bg-surface-container-lowest shadow-ambient rounded-xl p-6">
       <div className="flex items-center justify-between mb-8">
@@ -51,7 +73,6 @@ export function UpcomingPayments() {
                       payment.isIncome ? "text-on-tertiary-fixed-variant" : "text-error"
                     }`}
                   >
-                    {payment.isIncome ? "" : "-"}
                     {formatCurrency(payment.amount)}
                   </span>
                 </div>

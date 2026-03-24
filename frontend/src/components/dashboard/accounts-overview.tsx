@@ -2,10 +2,11 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { accountGroups } from "@/lib/mock-data";
+import { useAccountGroups } from "@/hooks/use-accounts";
 import { formatCurrency } from "@/lib/currency";
 
 export function AccountsOverview() {
+  const { data: accountGroups, isLoading } = useAccountGroups();
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
 
   const toggle = (label: string) => {
@@ -16,6 +17,19 @@ export function AccountsOverview() {
       return next;
     });
   };
+
+  if (isLoading || !accountGroups) {
+    return (
+      <section className="bg-surface-container-lowest shadow-ambient rounded-xl p-6 animate-pulse">
+        <div className="h-4 bg-surface-container-low rounded w-24 mb-6" />
+        <div className="space-y-3">
+          {[...Array(4)].map((_, i) => (
+            <div key={i} className="h-6 bg-surface-container-low rounded" />
+          ))}
+        </div>
+      </section>
+    );
+  }
 
   const netWorth = accountGroups.reduce(
     (sum, group) => sum + group.accounts.reduce((s, a) => s + a.balance, 0),

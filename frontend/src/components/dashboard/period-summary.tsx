@@ -1,8 +1,23 @@
-import { periodSummary } from "@/lib/mock-data";
+"use client";
+
+import { usePeriodSummary } from "@/hooks/use-dashboard";
 import { formatCurrency } from "@/lib/currency";
 
 export function PeriodSummaryCard() {
-  const data = periodSummary;
+  const { data, isLoading } = usePeriodSummary();
+
+  if (isLoading || !data) {
+    return (
+      <section className="bg-surface-container-lowest shadow-ambient rounded-xl p-6 animate-pulse">
+        <div className="h-4 bg-surface-container-low rounded w-32 mb-6" />
+        <div className="space-y-3">
+          {[...Array(5)].map((_, i) => (
+            <div key={i} className="h-4 bg-surface-container-low rounded" />
+          ))}
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section className="bg-surface-container-lowest shadow-ambient rounded-xl p-6">

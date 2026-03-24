@@ -1,4 +1,6 @@
-import { periodSummary, incomeBreakdown, expenseBreakdown } from "@/lib/mock-data";
+"use client";
+
+import { usePeriodSummary, useSpendingBreakdown } from "@/hooks/use-dashboard";
 import { formatCurrency } from "@/lib/currency";
 
 function ProgressBar({ percent, color }: { percent: number; color: string }) {
@@ -13,7 +15,25 @@ function ProgressBar({ percent, color }: { percent: number; color: string }) {
 }
 
 export function SpendingBreakdown() {
-  const data = periodSummary;
+  const { data: summary } = usePeriodSummary();
+  const { data: breakdown, isLoading } = useSpendingBreakdown();
+
+  if (isLoading || !summary || !breakdown) {
+    return (
+      <section className="bg-surface-container-lowest shadow-ambient rounded-xl p-8 h-full animate-pulse">
+        <div className="h-4 bg-surface-container-low rounded w-40 mb-10" />
+        <div className="space-y-4">
+          {[...Array(6)].map((_, i) => (
+            <div key={i} className="h-6 bg-surface-container-low rounded" />
+          ))}
+        </div>
+      </section>
+    );
+  }
+
+  const data = summary;
+  const incomeBreakdown = breakdown.income;
+  const expenseBreakdown = breakdown.expenses;
   const totalExpenses = data.expensesRecurring + data.expensesOther;
 
   return (
