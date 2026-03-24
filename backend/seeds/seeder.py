@@ -140,9 +140,7 @@ class DataSeeder:
         try:
             table = self.local_metadata.tables[table_name]
             with self.engine.begin() as conn:
-                cursor: CursorResult = conn.execute(
-                    select(table.c[column_name])
-                )
+                cursor: CursorResult = conn.execute(select(table.c[column_name]))
                 return [row._asdict() for row in cursor.all()]
         except Exception as e:
             logger.error(f"Error getting column data from '{table_name}': {e}")
@@ -353,6 +351,11 @@ def _main():
         action="store_true",
         help="Silently handle errors instead of raising them",
     )
+    parser.add_argument(
+        "--json-only",
+        action="store_true",
+        help="Only seed from JSON files, skip random data generation",
+    )
 
     args = parser.parse_args()
 
@@ -363,7 +366,10 @@ def _main():
         silent_error=args.silent_error,
     )
 
-    seeder.seed_and_generate()
+    if args.json_only:
+        seeder.seed()
+    else:
+        seeder.seed_and_generate()
 
 
 if __name__ == "__main__":
