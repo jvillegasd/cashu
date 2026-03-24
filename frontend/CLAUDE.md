@@ -214,9 +214,7 @@ Server-side auth using Next.js `cookies()` API and Server Actions. No client-sid
 
 ## API Client
 
-Class-based `ApiClient` in `src/lib/api-client.ts`. Two instances: `serverApi` (backend direct) and `clientApi` (`/api` proxy). Server-side code uses `serverApi`, client-side uses `clientApi`. Never use raw `fetch()`.
-
-Full documentation: `docs/api_client.md`
+Class-based `ApiClient` in `src/lib/api-client.ts`. Two instances: `serverApi` (backend direct) and `clientApi` (`/api` proxy). Server-side code uses `serverApi`, client-side uses `clientApi`. Never use raw `fetch()`. See `docs/api_client.md` for full reference.
 
 ## Data Fetching Pattern
 
