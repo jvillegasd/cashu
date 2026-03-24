@@ -46,9 +46,9 @@ src/<domain>/
 | File | Purpose |
 |------|---------|
 | `src/repository.py` | Generic CRUD base (create, find_all, search, bulk ops) |
-| `src/unit_of_work.py` | Transaction manager, repository access |
+| `src/unit_of_work.py` | Transaction manager, repository access, `get_unit_of_work`, `UnitOfWorkDependency` |
 | `src/models.py` | Base model with soft delete + timestamps |
-| `src/dependencies.py` | UoW, pagination, RBAC dependency injection |
+| `src/dependencies.py` | Tenantable UoW, pagination, filters, RBAC (re-exports `UnitOfWorkDependency` from `unit_of_work`) |
 | `src/middlewares.py` | CORS, security headers, response time |
 | `src/settings.py` | Environment config loader |
 
