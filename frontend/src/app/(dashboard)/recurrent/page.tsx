@@ -11,15 +11,27 @@ import { RecurrentItemSheet } from "@/components/recurrent/recurrent-item-sheet"
 import { RecurrentFilterSheet } from "@/components/recurrent/recurrent-filter-sheet";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { toast } from "sonner";
+import { format, subMonths } from "date-fns";
+import { usePeriodSummary } from "@/hooks/use-dashboard";
+import { TrendBadge } from "@/components/shared/trend-badge";
 import type { RecurrentTransaction } from "@/types";
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
 
 function BurnIndicator({ monthlyBurn, totalRecurrentIncome }: { monthlyBurn: number; totalRecurrentIncome: number }) {
   const [open, setOpen] = useState(false);
+  const now = new Date();
+  const currentMonthStr = format(now, "yyyy-MM");
+  const prevMonthStr = format(subMonths(now, 1), "yyyy-MM");
+  const { data: currentSummary } = usePeriodSummary(currentMonthStr);
+  const { data: prevSummary } = usePeriodSummary(prevMonthStr);
 
   const totalIncome = totalRecurrentIncome;
   const net = totalIncome - monthlyBurn;
+
+  // Use actual recurring expense data from dashboard for trend
+  const currentRecurringExpenses = currentSummary?.expensesRecurring ?? 0;
+  const prevRecurringExpenses = prevSummary?.expensesRecurring ?? 0;
 
   return (
     <div className="relative">
@@ -63,10 +75,11 @@ function BurnIndicator({ monthlyBurn, totalRecurrentIncome }: { monthlyBurn: num
               </div>
 
               <div className="flex items-center gap-1.5">
-                <div className="bg-surface-container-low text-on-surface-variant/40 px-2 py-0.5 text-[10px] font-bold flex items-center gap-1 rounded">
-                  <span className="material-symbols-outlined text-[12px]">trending_flat</span>
-                  --%
-                </div>
+                <TrendBadge
+                  current={currentRecurringExpenses}
+                  previous={prevRecurringExpenses}
+                  variant="dark"
+                />
                 <span className="text-[10px] text-on-surface-variant">vs last month</span>
               </div>
             </div>

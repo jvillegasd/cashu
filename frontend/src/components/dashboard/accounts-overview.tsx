@@ -3,10 +3,13 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useAccountGroups } from "@/hooks/use-accounts";
+import { usePeriodSummary } from "@/hooks/use-dashboard";
+import { TrendBadge } from "@/components/shared/trend-badge";
 import { formatCurrency } from "@/lib/currency";
 
 export function AccountsOverview() {
   const { data: accountGroups, isLoading } = useAccountGroups();
+  const { data: summary } = usePeriodSummary();
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
 
   const toggle = (label: string) => {
@@ -75,6 +78,8 @@ export function AccountsOverview() {
     (sum, group) => sum + group.accounts.reduce((s, a) => s + a.balance, 0),
     0
   );
+  // Approximate previous net worth: current net worth minus this month's net change
+  const prevNetWorth = summary ? netWorth - summary.currentNet : 0;
 
   return (
     <section className="bg-surface-container-lowest shadow-ambient rounded-xl overflow-hidden">
@@ -160,10 +165,7 @@ export function AccountsOverview() {
           <span className="text-2xl font-black tracking-tight">
             {formatCurrency(netWorth)}
           </span>
-          <div className="bg-on-primary/10 text-on-primary/40 px-2 py-1 text-[10px] font-bold flex items-center gap-1 rounded">
-            <span className="material-symbols-outlined text-xs">trending_flat</span>
-            --%
-          </div>
+          <TrendBadge current={netWorth} previous={prevNetWorth} variant="light" />
         </div>
       </div>
     </section>
