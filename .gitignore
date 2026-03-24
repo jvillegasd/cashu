@@ -163,3 +163,4 @@ layer-output.txt
 
 # Design mockups (not part of the app)
 stitch_budget_expense_tracker/
+.playwright-mcp/
