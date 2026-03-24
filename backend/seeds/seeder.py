@@ -15,7 +15,6 @@ from sqlalchemy import (
     Column,
     CursorResult,
     DateTime,
-    Engine,
     Float,
     Integer,
     Interval,
@@ -91,15 +90,8 @@ class DataSeeder:
         # Exclude alembic table
         self.exclude_list.append("alembic_version")
 
-    @staticmethod
-    def save_record(
-        table_name: str,
-        row_data: dict,
-        engine: Engine,
-        silent_error: bool = False,
-    ):
-        """It takes a table name and a dictionary of data, and saves the data
-        to the database if it does not violate any constraints.
+    def save_record(self, table_name: str, row_data: dict) -> bool:
+        """Save a record to the database.
 
         Parameters
         ----------
@@ -109,12 +101,6 @@ class DataSeeder:
         row_data: dict
             The data to save to the database.
 
-        engine: sqlalchemy.Engine
-            The database engine to use.
-
-        silent_error: bool, optional
-            If True, errors will be logged but not raised (default False)
-
         Returns
         -------
         bool:
@@ -122,12 +108,13 @@ class DataSeeder:
         """
 
         try:
-            with engine.begin() as conn:
-                conn.execute(insert(table_name), row_data)
+            table = self.local_metadata.tables[table_name]
+            with self.engine.begin() as conn:
+                conn.execute(insert(table), row_data)
                 logger.debug(f"Record saved to '{table_name}' table.")
                 return True
         except Exception as e:
-            if not silent_error:
+            if not self.silent_error:
                 logger.error(f"Error saving record to '{table_name}': {e}")
                 raise
             logger.warning(f"Error saving record to '{table_name}': {e}")
@@ -151,9 +138,10 @@ class DataSeeder:
         """
 
         try:
+            table = self.local_metadata.tables[table_name]
             with self.engine.begin() as conn:
                 cursor: CursorResult = conn.execute(
-                    select(column_name).select_from(table_name)
+                    select(table.c[column_name])
                 )
                 return [row._asdict() for row in cursor.all()]
         except Exception as e:
@@ -269,7 +257,7 @@ class DataSeeder:
         for table_name in self.get_tables_from_registry():
             for _ in range(self.number_of_records):
                 row_data = self.generate_fake_row_data(table_name)
-                self.save_record(table_name, row_data, self.engine, self.silent_error)
+                self.save_record(table_name, row_data)
             logger.info(
                 f"{self.number_of_records} records in '{table_name}' added to db"
             )
@@ -321,7 +309,7 @@ class DataSeeder:
                 if table.name == "auth_user":
                     row["password"] = hash_password(row["password"])
 
-                self.save_record(table.name, row, self.engine, self.silent_error)
+                self.save_record(table.name, row)
             logger.info(f"Inserted data from JSON into '{table.name}' table.")
 
     def seed(self):
