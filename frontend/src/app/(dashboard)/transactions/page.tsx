@@ -327,10 +327,6 @@ function TableSidebar({ month, onPrev, onNext, onSelect, transactions: txs }: { 
                 {net >= 0 ? "+" : "-"}{formatCurrency(Math.abs(net))}
               </p>
             </div>
-            <div className={`${net >= 0 ? "bg-[#059669]/20 text-[#34d399]" : "bg-error/20 text-error"} px-2 py-1 text-[10px] font-bold flex items-center gap-1`}>
-              <span className="material-symbols-outlined text-xs">{net >= 0 ? "trending_up" : "trending_down"}</span>
-              {net >= 0 ? "+" : "-"}{formatCurrency(Math.abs(net))}
-            </div>
           </div>
         </div>
 
