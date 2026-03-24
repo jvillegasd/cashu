@@ -339,7 +339,7 @@ function CreateRecurrentView({
                 <input
                   value={billingDate}
                   onChange={(e) => { setBillingDate(e.target.value); clearError("billingDate"); }}
-                  className={cn(inputBase, errors.billingDate && inputError)}
+                  className={cn(inputBase, "pr-12 [&::-webkit-calendar-picker-indicator]:opacity-0 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:right-0 [&::-webkit-calendar-picker-indicator]:w-12 [&::-webkit-calendar-picker-indicator]:h-full [&::-webkit-calendar-picker-indicator]:cursor-pointer", errors.billingDate && inputError)}
                   type="date"
                 />
                 <span className="material-symbols-outlined absolute right-4 top-1/2 -translate-y-1/2 text-on-surface-variant text-sm pointer-events-none">
@@ -655,7 +655,7 @@ export function UpdateTransactionSheet({ open, onOpenChange, transaction }: Upda
                   <label className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant">Date</label>
                   <div className="relative">
                     <input value={date} onChange={(e) => { setDate(e.target.value); setErrors((p) => ({ ...p, date: undefined })); }}
-                      className={cn("w-full bg-surface-container-low border-none rounded-lg p-4 text-on-surface focus:ring-2 focus:ring-primary-container/10 transition-shadow outline-none", errors.date && "ring-2 ring-error/30")}
+                      className={cn("w-full bg-surface-container-low border-none rounded-lg p-4 pr-12 text-on-surface focus:ring-2 focus:ring-primary-container/10 transition-shadow outline-none [&::-webkit-calendar-picker-indicator]:opacity-0 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:right-0 [&::-webkit-calendar-picker-indicator]:w-12 [&::-webkit-calendar-picker-indicator]:h-full [&::-webkit-calendar-picker-indicator]:cursor-pointer", errors.date && "ring-2 ring-error/30")}
                       type="date" />
                     <span className="material-symbols-outlined absolute right-4 top-1/2 -translate-y-1/2 text-on-surface-variant pointer-events-none">calendar_today</span>
                   </div>

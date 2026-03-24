@@ -266,7 +266,7 @@ export function RecurrentItemSheet({ open, onOpenChange, item }: RecurrentItemSh
                   <input
                     value={billingDate}
                     onChange={(e) => { setBillingDate(e.target.value); clearError("billingDate"); }}
-                    className={cn(inputBase, errors.billingDate && inputError)}
+                    className={cn(inputBase, "pr-12 [&::-webkit-calendar-picker-indicator]:opacity-0 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:right-0 [&::-webkit-calendar-picker-indicator]:w-12 [&::-webkit-calendar-picker-indicator]:h-full [&::-webkit-calendar-picker-indicator]:cursor-pointer", errors.billingDate && inputError)}
                     type="date"
                   />
                   <span className="material-symbols-outlined absolute right-4 top-1/2 -translate-y-1/2 text-on-surface-variant text-sm pointer-events-none">calendar_today</span>
