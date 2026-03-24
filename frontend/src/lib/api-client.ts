@@ -1,11 +1,10 @@
 import axios from "axios";
 import { getToken, setToken, clearToken } from "@/lib/auth";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+const API_URL = "/api";
 
 const apiClient = axios.create({
   baseURL: API_URL,
-  withCredentials: true, // Send cookies (refresh token)
 });
 
 // Attach access token to every request
@@ -63,11 +62,7 @@ apiClient.interceptors.response.use(
     isRefreshing = true;
 
     try {
-      const { data } = await axios.put(
-        `${API_URL}/auth/tokens`,
-        {},
-        { withCredentials: true }
-      );
+      const { data } = await axios.put(`${API_URL}/auth/tokens`);
       const newToken = data.access_token;
       setToken(newToken);
       processQueue(null, newToken);

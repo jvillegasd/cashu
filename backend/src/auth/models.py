@@ -34,7 +34,9 @@ class AuthUser(Base):
     )
 
     # Relationships
-    role: Mapped["SecurityRole"] = relationship("SecurityRole", back_populates="users")
+    role: Mapped["SecurityRole"] = relationship(
+        "SecurityRole", back_populates="users", lazy="selectin"
+    )
     tenant: Mapped["Tenant"] = relationship("Tenant")
     refresh_tokens: Mapped[List["AuthRefreshToken"]] = relationship(
         "AuthRefreshToken", back_populates="user"
@@ -53,12 +55,14 @@ class AuthRefreshToken(Base):
 
     __tablename__ = "auth_refresh_token"
 
-    uuid: Mapped[str] = mapped_column(UUID, primary_key=True)
+    uuid: Mapped[str] = mapped_column(UUID, unique=True, nullable=False, index=True)
     user_id: Mapped[int] = mapped_column(
         ForeignKey("auth_user.id", ondelete="CASCADE"), nullable=False
     )
     refresh_token: Mapped[str] = mapped_column(String, nullable=False)
-    expires_at: Mapped[DateTime] = mapped_column(DateTime, nullable=False)
+    expires_at: Mapped[DateTime] = mapped_column(
+        DateTime(timezone=True), nullable=False
+    )
 
     # Relationships
     user: Mapped["AuthUser"] = relationship("AuthUser", back_populates="refresh_tokens")

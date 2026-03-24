@@ -1,7 +1,6 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState, useCallback } from "react";
-import { useRouter } from "next/navigation";
 import apiClient from "@/lib/api-client";
 import { setToken, clearToken } from "@/lib/auth";
 
@@ -34,8 +33,6 @@ export function useAuth() {
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const router = useRouter();
-
   const refreshUser = useCallback(async () => {
     try {
       const { data } = await apiClient.get("/auth/me");
@@ -46,20 +43,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  // Try to restore session on mount (refresh token cookie may still be valid)
+  // Restore session on mount — interceptor handles 401 refresh automatically
   useEffect(() => {
     async function init() {
-      try {
-        // Attempt token refresh
-        const { data } = await apiClient.put("/auth/tokens");
-        setToken(data.access_token);
-        await refreshUser();
-      } catch {
-        // No valid session
-        setUser(null);
-      } finally {
+      const isPublicPage = ["/login", "/register"].some((p) =>
+        window.location.pathname.startsWith(p)
+      );
+      if (isPublicPage) {
         setIsLoading(false);
+        return;
       }
+
+      // GET /auth/me — if token is valid, succeeds directly.
+      // If expired/missing, interceptor refreshes via cookie and retries.
+      // If refresh also fails, interceptor redirects to /login.
+      await refreshUser();
+      setIsLoading(false);
     }
     init();
   }, [refreshUser]);
@@ -68,8 +67,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const { data } = await apiClient.post("/auth/tokens", { email, password });
     setToken(data.access_token);
     await refreshUser();
-    router.push("/");
-  }, [refreshUser, router]);
+    window.location.href = "/";
+  }, [refreshUser]);
 
   const logout = useCallback(async () => {
     try {
@@ -79,8 +78,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     clearToken();
     setUser(null);
-    router.push("/login");
-  }, [router]);
+    window.location.href = "/login";
+  }, []);
 
   return (
     <AuthContext.Provider

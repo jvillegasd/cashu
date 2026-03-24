@@ -1,4 +1,5 @@
 import os
+import secrets
 import uuid
 from datetime import datetime, timedelta, timezone
 
@@ -6,7 +7,6 @@ import resend
 from fastapi.templating import Jinja2Templates
 from pydantic import UUID4
 from sqlalchemy.exc import IntegrityError
-from src import utils
 from src.auth.constants import DEFAULT_USER_ROLE, TENANT_OWNER_ROLE
 from src.auth.exceptions import EmailTaken, InvalidCredentials
 from src.auth.schemas import (
@@ -248,7 +248,7 @@ async def create_refresh_token(
     *, user_id: int, refresh_token: str | None = None, uow: IUnitOfWork
 ) -> str:
     if not refresh_token:
-        refresh_token = utils.generate_secure_random_alphanum(64)
+        refresh_token = secrets.token_urlsafe(48)
 
     active_tokens = await uow.auth_refresh_tokens.get_valid_tokens_for_user(user_id)
     if len(active_tokens) >= auth_settings.MAX_ACTIVE_SESSIONS_PER_USER:

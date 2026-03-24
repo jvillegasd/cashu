@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { Loader2 } from "lucide-react";
 import { useAuth } from "@/providers/auth-provider";
 import { ENABLE_REGISTRATION } from "@/lib/use-mock-or-api";
 import { toast } from "sonner";
@@ -75,9 +76,9 @@ export default function LoginPage() {
         <button
           type="submit"
           disabled={loading}
-          className="w-full bg-primary text-on-primary py-3 rounded font-bold text-sm hover:opacity-95 transition-all disabled:opacity-50"
+          className="w-full bg-primary text-on-primary py-3 rounded font-bold text-sm hover:opacity-95 transition-all disabled:opacity-50 flex items-center justify-center gap-2"
         >
-          {loading ? "Signing in..." : "Sign In"}
+          {loading ? <><Loader2 className="size-4 animate-spin" /> Signing in...</> : "Sign In"}
         </button>
       </form>
       {ENABLE_REGISTRATION && (

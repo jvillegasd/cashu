@@ -7,16 +7,21 @@ DEFAULT_VARIABLE_NAME=app
 DEFAULT_HOST=0.0.0.0
 DEFAULT_API_PORT=8000
 DEFAULT_LOG_LEVEL=info
-DEFAULT_LOG_CONFIG=config/logging.ini
 
 MODULE_NAME=${MODULE_NAME:-$DEFAULT_MODULE_NAME}
 VARIABLE_NAME=${VARIABLE_NAME:-$DEFAULT_VARIABLE_NAME}
-export APP_MODULE=${APP_MODULE:-"$MODULE_NAME:$VARIABLE_NAME"}
+APP_MODULE="${MODULE_NAME}:${VARIABLE_NAME}"
 
 HOST=${HOST:-$DEFAULT_HOST}
 PORT=${API_PORT:-$DEFAULT_API_PORT}
 LOG_LEVEL=${LOG_LEVEL:-$DEFAULT_LOG_LEVEL}
-LOG_CONFIG=${LOG_CONFIG:-$DEFAULT_LOG_CONFIG}
 
-# Start Uvicorn with live reload
-exec uvicorn --reload --proxy-headers --host $HOST --port $PORT --log-config $LOG_CONFIG "$APP_MODULE"
+# Start Granian with live reload
+exec python -m granian \
+    --interface asgi \
+    --host "$HOST" \
+    --port "$PORT" \
+    --log-level "$LOG_LEVEL" \
+    --reload \
+    --reload-paths src \
+    "$APP_MODULE"

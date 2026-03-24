@@ -169,7 +169,7 @@ class TestAuthService:
 
         with (
             patch(
-                "src.auth.service.utils.generate_secure_random_alphanum",
+                "src.auth.service.secrets.token_urlsafe",
                 return_value="new_token",
             ),
             patch("src.auth.service.uuid.uuid4", return_value=uuid4()),
@@ -220,7 +220,7 @@ class TestAuthService:
 
         with (
             patch(
-                "src.auth.service.utils.generate_secure_random_alphanum",
+                "src.auth.service.secrets.token_urlsafe",
                 return_value="new_token",
             ),
             patch("src.auth.service.uuid.uuid4", return_value=uuid4()),
@@ -521,7 +521,7 @@ class TestAuthServiceEdgeCases:
 
         with (
             patch(
-                "src.auth.service.utils.generate_secure_random_alphanum",
+                "src.auth.service.secrets.token_urlsafe",
                 return_value="new_token",
             ),
             patch("src.auth.service.uuid.uuid4", return_value=uuid4()),

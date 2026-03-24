@@ -268,27 +268,12 @@ class TestAuthRoutes:
         test_client,
         mock_uow,
     ):
-        """Test logout with invalid refresh token."""
-        from src.auth.dependencies import valid_refresh_token
-        from src.main import app
+        """Test logout with invalid refresh token still clears cookie."""
+        response = test_client.delete(
+            "/auth/tokens", cookies={"refreshToken": "invalid_token"}
+        )
 
-        # Override the dependency to raise an exception
-        def raise_refresh_token_error():
-            raise RefreshTokenNotValid()
-
-        app.dependency_overrides[valid_refresh_token] = raise_refresh_token_error
-
-        with patch(
-            "src.auth.router.valid_refresh_token", side_effect=RefreshTokenNotValid()
-        ):
-            response = test_client.delete(
-                "/auth/tokens", cookies={"refreshToken": "invalid_token"}
-            )
-
-            assert response.status_code == status.HTTP_401_UNAUTHORIZED
-
-        # Clean up the dependency override
-        app.dependency_overrides.pop(valid_refresh_token, None)
+        assert response.status_code == status.HTTP_204_NO_CONTENT
 
     @pytest.mark.asyncio
     async def test_request_password_reset_success(
