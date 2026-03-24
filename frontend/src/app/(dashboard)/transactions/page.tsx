@@ -414,14 +414,6 @@ function TableSidebar({ month, onPrev, onNext, onSelect, transactions: txs, isLo
 }
 
 
-function CalendarSidebar({ month, onPrev, onNext, onSelect }: { month: Date; onPrev: () => void; onNext: () => void; onSelect: (m: Date) => void }) {
-  return (
-    <div className="space-y-6">
-      <MonthNavigator month={month} onPrev={onPrev} onNext={onNext} onSelect={onSelect} />
-    </div>
-  );
-}
-
 export default function TransactionsPage() {
   const [view, setView] = useState<View>("table");
   const [month, setMonth] = useState(() => startOfMonth(new Date()));
@@ -480,10 +472,9 @@ export default function TransactionsPage() {
         }
       />
 
-      <div className="grid grid-cols-12 gap-8 items-start">
-        {/* Main content */}
-        <div className="col-span-12 lg:col-span-9">
-          {view === "table" ? (
+      {view === "table" ? (
+        <div className="grid grid-cols-12 gap-8 items-start">
+          <div className="col-span-12 lg:col-span-9">
             <TransactionTable
               onAdd={() => setAddOpen(true)}
               onImport={() => setImportOpen(true)}
@@ -502,22 +493,22 @@ export default function TransactionsPage() {
               onPageSizeChange={handlePageSizeChange}
               hasActiveFilters={Object.keys(filters).length > 0}
             />
-          ) : (
-            <FinancialCalendar
-              transactions={transactions}
-              month={month}
-            />
-          )}
+          </div>
+          <div className="col-span-12 lg:col-span-3">
+            <TableSidebar month={month} onPrev={prevMonth} onNext={nextMonth} onSelect={handleMonthSelect} transactions={transactions} isLoading={isLoading} />
+          </div>
         </div>
-
-        {/* Sidebar */}
-        <div className="col-span-12 lg:col-span-3">
-          {view === "table"
-            ? <TableSidebar month={month} onPrev={prevMonth} onNext={nextMonth} onSelect={handleMonthSelect} transactions={transactions} isLoading={isLoading} />
-            : <CalendarSidebar month={month} onPrev={prevMonth} onNext={nextMonth} onSelect={handleMonthSelect} />
-          }
+      ) : (
+        <div>
+          <div className="mb-4">
+            <MonthNavigator month={month} onPrev={prevMonth} onNext={nextMonth} onSelect={handleMonthSelect} />
+          </div>
+          <FinancialCalendar
+            transactions={transactions}
+            month={month}
+          />
         </div>
-      </div>
+      )}
 
       {/* Modals */}
       <AddTransactionSheet open={addOpen} onOpenChange={setAddOpen} />
