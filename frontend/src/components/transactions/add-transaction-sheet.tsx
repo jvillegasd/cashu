@@ -165,7 +165,7 @@ export function AddTransactionSheet({ open, onOpenChange }: AddTransactionSheetP
                         : "text-on-surface-variant hover:text-on-surface"
                     )}
                   >
-                    Expense
+                    Money Out
                   </button>
                   <button
                     onClick={() => setType("income")}
@@ -176,7 +176,7 @@ export function AddTransactionSheet({ open, onOpenChange }: AddTransactionSheetP
                         : "text-on-surface-variant hover:text-on-surface"
                     )}
                   >
-                    Income
+                    Money In
                   </button>
                 </div>
                 <select className="bg-surface-container-low border-none rounded-lg py-1 px-3 text-xs font-medium text-on-surface outline-none">

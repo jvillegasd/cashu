@@ -489,7 +489,7 @@ export function UpdateTransactionSheet({ open, onOpenChange, transaction }: Upda
     : null;
 
   const [view, setView] = useState<SheetView>("edit");
-  const [type, setType] = useState<"expense" | "income">(transaction?.isIncome ? "income" : "expense");
+  const [type, setType] = useState<"expense" | "income">(transaction && transaction.amount >= 0 ? "income" : "expense");
   const [amount, setAmount] = useState(transaction ? String(Math.abs(transaction.amount)) : "");
   const [date, setDate] = useState(transaction?.date ?? "");
   const [payee, setPayee] = useState(initialRt ? initialRt.merchant : (transaction?.payee ?? ""));
@@ -620,14 +620,14 @@ export function UpdateTransactionSheet({ open, onOpenChange, transaction }: Upda
                           "px-3 py-1 rounded text-xs font-medium transition-all",
                           type === "expense" ? "bg-surface-container-lowest shadow-sm text-on-surface" : "text-on-surface-variant hover:text-on-surface"
                         )}
-                      >Expense</button>
+                      >Money Out</button>
                       <button
                         onClick={() => setType("income")}
                         className={cn(
                           "px-3 py-1 rounded text-xs font-medium transition-all",
                           type === "income" ? "bg-surface-container-lowest shadow-sm text-on-surface" : "text-on-surface-variant hover:text-on-surface"
                         )}
-                      >Income</button>
+                      >Money In</button>
                     </div>
                     <select className="bg-surface-container-low border-none rounded-lg py-1 px-3 text-xs font-medium text-on-surface outline-none">
                       <option>USD</option><option>EUR</option><option>COP</option>
