@@ -3,9 +3,6 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import apiClient from "@/lib/api-client";
 import type { PaginatedResponse, ApiTransaction } from "@/types/api";
 import type { Transaction } from "@/types";
-import { useAllCategoryGroups } from "./use-categories";
-import { useAllAccounts } from "./use-accounts";
-import { buildCategoryLookup } from "@/lib/lookup";
 
 interface TransactionFilters {
   page?: number;
@@ -25,61 +22,26 @@ export function useTransactions(filters: TransactionFilters = {}) {
   });
 }
 
-/** Transactions with resolved category/account names + pagination metadata. */
+/** Transactions with names resolved by the backend + pagination metadata. */
 export function useTransactionsForDisplay(filters: TransactionFilters = {}) {
-  const { data: rawPage, isLoading: txLoading, isError, refetch } = useTransactions(filters);
-  const { data: groups = [] } = useAllCategoryGroups();
-  const { data: accounts = [] } = useAllAccounts();
-
-  const lookup = useMemo(() => {
-    if (!groups.length) return null;
-    return buildCategoryLookup(
-      groups.map((g) => ({
-        id: g.id,
-        name: g.name,
-        description: g.description,
-        treat_as_income: g.treatAsIncome,
-        hidden: g.hidden,
-        categories: g.categories.map((c) => ({
-          id: c.id,
-          name: c.name,
-          description: c.description,
-          treat_as_income: c.treatAsIncome,
-          hidden: c.hidden,
-          category_group_id: null,
-          created_at: "",
-          updated_at: null,
-        })),
-        created_at: "",
-        updated_at: null,
-      })),
-    );
-  }, [groups]);
-
-  const accountMap = useMemo(() => {
-    const m: Record<number, string> = {};
-    for (const a of accounts) m[a.id] = a.name;
-    return m;
-  }, [accounts]);
+  const { data: rawPage, isLoading, isError, refetch } = useTransactions(filters);
 
   const transactions = useMemo(() => {
-    if (!rawPage?.items || !lookup) return [];
+    if (!rawPage?.items) return [];
     return rawPage.items.map((t): Transaction => ({
       id: t.id,
       date: t.date,
-      category: t.category_id ? (lookup.categoryName[t.category_id] ?? "Uncategorized") : "Uncategorized",
-      categoryGroup: t.category_id
-        ? (lookup.categoryGroupName[lookup.categoryToGroup[t.category_id]] ?? "")
-        : "",
+      category: t.category_name ?? "Uncategorized",
+      categoryGroup: t.category_group_name ?? "",
       payee: t.payee,
       amount: t.amount,
       currency: t.currency,
-      account: t.account_id ? (accountMap[t.account_id] ?? "Unknown") : "Unknown",
+      account: t.account_name || "Unknown",
       notes: t.notes,
       isIncome: t.is_income,
       recurrentId: t.recurrent_id ?? undefined,
     }));
-  }, [rawPage, lookup, accountMap]);
+  }, [rawPage]);
 
   const pagination = rawPage
     ? {
@@ -95,7 +57,7 @@ export function useTransactionsForDisplay(filters: TransactionFilters = {}) {
   return {
     transactions,
     pagination,
-    isLoading: txLoading,
+    isLoading,
     isError,
     refetch,
   };

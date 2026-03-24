@@ -54,6 +54,9 @@ export interface ApiTransaction {
   account_id: number;
   category_id: number | null;
   recurrent_id: number | null;
+  account_name: string;
+  category_name: string | null;
+  category_group_name: string | null;
   created_at: string;
   updated_at: string | null;
 }
