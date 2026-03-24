@@ -3,6 +3,7 @@ import "server-only";
 import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { isRedirectError } from "next/dist/client/components/redirect-error";
 import { serverApi } from "@/lib/api-client";
 
 const ACCESS_TOKEN_COOKIE = "access_token";
@@ -73,6 +74,7 @@ export const verifySession = cache(async (): Promise<void> => {
   const refreshed = await refreshSession();
   if (refreshed) return;
 
+  await clearAuthCookies();
   redirect("/login");
 });
 
@@ -86,7 +88,8 @@ export const getUser = cache(async (): Promise<User | null> => {
     return await serverApi.get<User>("/auth/me", {
       headers: { Authorization: `Bearer ${accessToken}` },
     });
-  } catch {
+  } catch (error) {
+    if (isRedirectError(error)) throw error;
     return null;
   }
 });
