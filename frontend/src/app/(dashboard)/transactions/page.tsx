@@ -361,6 +361,14 @@ function TableSidebar({ month, onPrev, onNext, onSelect, transactions: txs }: { 
               );
             })}
           </div>
+          <div className="mt-8 pt-6 border-t border-outline-variant/15 flex justify-between items-baseline">
+            <span className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant">
+              Expenses Total
+            </span>
+            <span className="text-xl font-bold tracking-tight text-on-surface">
+              {formatCurrency(totalExpenses)}
+            </span>
+          </div>
         </div>
       </div>
     </div>
