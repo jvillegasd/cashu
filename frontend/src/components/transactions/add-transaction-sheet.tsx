@@ -18,6 +18,7 @@ interface FormErrors {
   amount?: string;
   payee?: string;
   date?: string;
+  account?: string;
 }
 
 function showSuccessToast(amount: string, payee: string) {
@@ -89,6 +90,9 @@ export function AddTransactionSheet({ open, onOpenChange }: AddTransactionSheetP
     }
     if (!date) {
       newErrors.date = "Date is required";
+    }
+    if (!account) {
+      newErrors.account = "Account is required";
     }
 
     setErrors(newErrors);
@@ -279,14 +283,20 @@ export function AddTransactionSheet({ open, onOpenChange }: AddTransactionSheetP
               </label>
               <select
                 value={account}
-                onChange={(e) => setAccount(e.target.value)}
-                className="w-full bg-surface-container-low border-none rounded-lg p-4 text-on-surface focus:ring-2 focus:ring-primary-container/10 appearance-none outline-none"
+                onChange={(e) => { setAccount(e.target.value); setErrors((p) => ({ ...p, account: undefined })); }}
+                className={cn(
+                  "w-full bg-surface-container-low border-none rounded-lg p-4 text-on-surface focus:ring-2 focus:ring-primary-container/10 appearance-none outline-none",
+                  errors.account && "ring-2 ring-error/30"
+                )}
               >
                 <option value="">Select...</option>
                 {accounts.map((a) => (
                   <option key={a.id} value={a.id}>{a.name}</option>
                 ))}
               </select>
+              {errors.account && (
+                <p className="text-xs font-medium text-error">{errors.account}</p>
+              )}
             </div>
           </div>
 

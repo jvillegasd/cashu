@@ -21,6 +21,7 @@ interface FormErrors {
   amount?: string;
   payee?: string;
   date?: string;
+  account?: string;
 }
 
 type SheetView = "edit" | "recurrence-options" | "create-recurrent";
@@ -527,6 +528,7 @@ export function UpdateTransactionSheet({ open, onOpenChange, transaction }: Upda
     if (!amount || isNaN(parsed) || parsed <= 0) newErrors.amount = "Enter a valid amount";
     if (!payee.trim()) newErrors.payee = "Payee is required";
     if (!date) newErrors.date = "Date is required";
+    if (!account) newErrors.account = "Account is required";
     setErrors(newErrors);
     if (Object.keys(newErrors).length > 0) {
       showErrorToast(Object.values(newErrors)[0]!);
@@ -703,11 +705,12 @@ export function UpdateTransactionSheet({ open, onOpenChange, transaction }: Upda
                 </div>
                 <div className="space-y-2">
                   <label className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant">Account</label>
-                  <select value={account} onChange={(e) => setAccount(e.target.value)}
-                    className="w-full bg-surface-container-low border-none rounded-lg p-4 text-on-surface focus:ring-2 focus:ring-primary-container/10 appearance-none outline-none">
+                  <select value={account} onChange={(e) => { setAccount(e.target.value); setErrors((p) => ({ ...p, account: undefined })); }}
+                    className={cn("w-full bg-surface-container-low border-none rounded-lg p-4 text-on-surface focus:ring-2 focus:ring-primary-container/10 appearance-none outline-none", errors.account && "ring-2 ring-error/30")}>
                     <option value="">Select...</option>
                     {allAccounts.map((a) => (<option key={a.id} value={a.id}>{a.name}</option>))}
                   </select>
+                  {errors.account && <p className="text-xs font-medium text-error">{errors.account}</p>}
                 </div>
               </div>
 
