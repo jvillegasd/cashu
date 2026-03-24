@@ -2,7 +2,6 @@ from datetime import date
 from typing import Optional
 
 from fastapi import APIRouter, Query
-
 from src.dashboard import service
 from src.dashboard.schemas import BreakdownOut, PeriodSummaryOut, UpcomingPaymentOut
 from src.dependencies import TenantableUnitOfWorkDependency
