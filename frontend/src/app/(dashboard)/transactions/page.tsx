@@ -327,6 +327,10 @@ function TableSidebar({ month, onPrev, onNext, onSelect, transactions: txs }: { 
                 {net >= 0 ? "+" : "-"}{formatCurrency(Math.abs(net))}
               </p>
             </div>
+            <div className="bg-on-primary/10 text-on-primary/40 px-2 py-1 text-[10px] font-bold flex items-center gap-1 rounded">
+              <span className="material-symbols-outlined text-xs">trending_flat</span>
+              --%
+            </div>
           </div>
         </div>
 
