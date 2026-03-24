@@ -7,7 +7,6 @@ import resend
 from fastapi.templating import Jinja2Templates
 from pydantic import UUID4
 from sqlalchemy.exc import IntegrityError
-from src import utils
 from src.auth.constants import DEFAULT_USER_ROLE, TENANT_OWNER_ROLE
 from src.auth.exceptions import EmailTaken, InvalidCredentials
 from src.auth.schemas import (
