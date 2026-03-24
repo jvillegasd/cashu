@@ -466,19 +466,11 @@ export default function TransactionsPage() {
     sort_order: "desc" as const,
   };
 
-  const tableQuery = useTransactionsForDisplay({
+  const { transactions, pagination, isLoading, isError, refetch } = useTransactionsForDisplay({
     ...dateFilters,
-    page,
-    page_size: pageSize,
+    page: view === "table" ? page : 1,
+    page_size: view === "table" ? pageSize : 100,
   });
-
-  const calendarQuery = useTransactionsForDisplay({
-    ...dateFilters,
-    page: -1,
-  });
-
-  const active = view === "table" ? tableQuery : calendarQuery;
-  const { transactions, pagination, isLoading, isError, refetch } = active;
 
   const prevMonth = useCallback(() => { setMonth((m) => subMonths(m, 1)); setPage(1); }, []);
   const nextMonth = useCallback(() => { setMonth((m) => addMonths(m, 1)); setPage(1); }, []);
