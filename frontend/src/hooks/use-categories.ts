@@ -51,7 +51,7 @@ export function useStandaloneCategories() {
     queryFn: () =>
       apiClient
         .get<PaginatedResponse<ApiCategory>>("/categories", {
-          params: { page: -1, "category_group_id[isnull]": true },
+          params: { page: -1, "category_group_id[is_null]": true },
         })
         .then((r) => r.items.map(toCategory)),
   });

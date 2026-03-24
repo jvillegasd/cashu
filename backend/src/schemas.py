@@ -1,13 +1,13 @@
 import html
 import json
 from collections.abc import Callable
-from datetime import datetime
+from datetime import date, datetime
 from typing import Annotated, Any, Optional
 from zoneinfo import ZoneInfo
 
 from fastapi.encoders import jsonable_encoder
 from pydantic import BaseModel, ConfigDict, PlainSerializer, field_validator
-from src.utils import string_is_float, string_is_list
+from src.utils import string_is_date, string_is_float, string_is_list
 
 
 def convert_datetime_to_utc_str(dt: datetime) -> str:
@@ -48,6 +48,8 @@ class QueryFilter(BaseModel):
                 return float(value)
             elif string_is_list(value):
                 return list(json.loads(value))
+            elif string_is_date(value):
+                return date.fromisoformat(value)
 
         return value
 
