@@ -3,20 +3,13 @@ import "server-only";
 import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { jwtVerify, type JWTPayload } from "jose";
 
 const BACKEND_URL = process.env.BACKEND_URL || "http://localhost:8000";
-const JWT_SECRET = process.env.JWT_SECRET || "test-secret-key-for-testing-only";
 
 const ACCESS_TOKEN_COOKIE = "access_token";
 const REFRESH_TOKEN_COOKIE = "refreshToken";
 const ACCESS_TOKEN_MAX_AGE = 86400; // 1 day
 const REFRESH_TOKEN_MAX_AGE = 1814400; // 21 days
-
-interface Session {
-  userId: number;
-  isAuth: true;
-}
 
 interface User {
   id: number;
@@ -65,37 +58,23 @@ export async function getRefreshToken(): Promise<string | undefined> {
   return cookieStore.get(REFRESH_TOKEN_COOKIE)?.value;
 }
 
-// --- JWT decode ---
-
-async function decodeJWT(token: string): Promise<JWTPayload | null> {
-  try {
-    const secret = new TextEncoder().encode(JWT_SECRET);
-    const { payload } = await jwtVerify(token, secret, {
-      algorithms: ["HS256"],
-    });
-    return payload;
-  } catch {
-    return null;
-  }
-}
-
 // --- Session verification (memoized per request) ---
 
-export const verifySession = cache(async (): Promise<Session> => {
+export const verifySession = cache(async (): Promise<void> => {
   const accessToken = await getAccessToken();
 
   if (accessToken) {
-    const payload = await decodeJWT(accessToken);
-    if (payload?.sub) {
-      return { userId: Number(payload.sub), isAuth: true };
-    }
+    // Validate token by calling the backend
+    const response = await fetch(`${BACKEND_URL}/auth/me`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+
+    if (response.ok) return;
   }
 
-  // Token missing or expired — try refresh
+  // Token missing or invalid — try refresh
   const refreshed = await refreshSession();
-  if (refreshed) {
-    return refreshed;
-  }
+  if (refreshed) return;
 
   redirect("/login");
 });
@@ -104,13 +83,11 @@ export const verifySession = cache(async (): Promise<Session> => {
 
 export const getUser = cache(async (): Promise<User | null> => {
   try {
-    const session = await verifySession();
+    await verifySession();
     const accessToken = await getAccessToken();
 
     const response = await fetch(`${BACKEND_URL}/auth/me`, {
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-      },
+      headers: { Authorization: `Bearer ${accessToken}` },
     });
 
     if (!response.ok) return null;
@@ -122,9 +99,9 @@ export const getUser = cache(async (): Promise<User | null> => {
 
 // --- Token refresh ---
 
-async function refreshSession(): Promise<Session | null> {
+async function refreshSession(): Promise<boolean> {
   const refreshToken = await getRefreshToken();
-  if (!refreshToken) return null;
+  if (!refreshToken) return false;
 
   try {
     const response = await fetch(`${BACKEND_URL}/auth/tokens`, {
@@ -135,7 +112,7 @@ async function refreshSession(): Promise<Session | null> {
       },
     });
 
-    if (!response.ok) return null;
+    if (!response.ok) return false;
 
     const data = await response.json();
 
@@ -148,14 +125,8 @@ async function refreshSession(): Promise<Session | null> {
     }
 
     await setAuthCookies(data.access_token, newRefreshToken);
-
-    const payload = await decodeJWT(data.access_token);
-    if (payload?.sub) {
-      return { userId: Number(payload.sub), isAuth: true };
-    }
+    return true;
   } catch {
-    // Refresh failed
+    return false;
   }
-
-  return null;
 }
