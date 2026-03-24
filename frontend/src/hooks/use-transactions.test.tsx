@@ -20,9 +20,9 @@ import type { PaginatedResponse, ApiTransaction } from "@/types/api";
 
 const mockTransactions: PaginatedResponse<ApiTransaction> = {
   items: [
-    { id: 1, date: "2024-03-15", payee: "Landlord", amount: -1500, currency: "USD", notes: "March rent", is_income: false, account_id: 100, category_id: 10, recurrent_id: null, account_name: "Main Checking", category_name: "Rent", category_group_name: "Housing", created_at: "", updated_at: null },
-    { id: 2, date: "2024-03-01", payee: "ACME Corp", amount: 5000, currency: "USD", notes: "", is_income: true, account_id: 100, category_id: 20, recurrent_id: 5, account_name: "Main Checking", category_name: "Salary", category_group_name: "Income", created_at: "", updated_at: null },
-    { id: 3, date: "2024-03-10", payee: "Unknown Shop", amount: -50, currency: "USD", notes: "", is_income: false, account_id: 100, category_id: null, recurrent_id: null, account_name: "Main Checking", category_name: null, category_group_name: null, created_at: "", updated_at: null },
+    { id: 1, date: "2024-03-15", payee: "Landlord", amount: -1500, currency: "USD", notes: "March rent", is_income: false, account_id: 100, category_id: 10, recurrent_id: null, account: { id: 100, name: "Main Checking" }, category: { id: 10, name: "Rent", category_group: { id: 1, name: "Housing" } }, created_at: "", updated_at: null },
+    { id: 2, date: "2024-03-01", payee: "ACME Corp", amount: 5000, currency: "USD", notes: "", is_income: true, account_id: 100, category_id: 20, recurrent_id: 5, account: { id: 100, name: "Main Checking" }, category: { id: 20, name: "Salary", category_group: { id: 2, name: "Income" } }, created_at: "", updated_at: null },
+    { id: 3, date: "2024-03-10", payee: "Unknown Shop", amount: -50, currency: "USD", notes: "", is_income: false, account_id: 100, category_id: null, recurrent_id: null, account: { id: 100, name: "Main Checking" }, category: null, created_at: "", updated_at: null },
   ],
   total: 3, page: 1, page_size: 10, total_pages: 1, has_next: false, has_prev: false,
 };
