@@ -323,13 +323,13 @@ function TableSidebar({ month, onPrev, onNext, onSelect, transactions: txs }: { 
               <span className="text-[10px] font-bold text-on-primary/40 uppercase tracking-widest">
                 Net
               </span>
-              <p className="text-lg font-semibold text-[#34d399]">
-                +{formatCurrency(net)}
+              <p className={`text-lg font-semibold ${net >= 0 ? "text-[#34d399]" : "text-error"}`}>
+                {net >= 0 ? "+" : "-"}{formatCurrency(Math.abs(net))}
               </p>
             </div>
-            <div className="bg-[#059669]/20 text-[#34d399] px-2 py-1 text-[10px] font-bold flex items-center gap-1">
-              <span className="material-symbols-outlined text-xs">trending_up</span>
-              14%
+            <div className={`${net >= 0 ? "bg-[#059669]/20 text-[#34d399]" : "bg-error/20 text-error"} px-2 py-1 text-[10px] font-bold flex items-center gap-1`}>
+              <span className="material-symbols-outlined text-xs">{net >= 0 ? "trending_up" : "trending_down"}</span>
+              {net >= 0 ? "+" : "-"}{formatCurrency(Math.abs(net))}
             </div>
           </div>
         </div>
