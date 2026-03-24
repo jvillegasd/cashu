@@ -214,34 +214,9 @@ Server-side auth using Next.js `cookies()` API and Server Actions. No client-sid
 
 ## API Client
 
-Class-based `ApiClient` in `src/lib/api-client.ts` with typed methods: `get<T>()`, `post<T>()`, `put<T>()`, `patch<T>()`, `delete<T>()`, `raw()`.
+Class-based `ApiClient` in `src/lib/api-client.ts`. Two instances: `serverApi` (backend direct) and `clientApi` (`/api` proxy). Server-side code uses `serverApi`, client-side uses `clientApi`. Never use raw `fetch()`.
 
-Two instances:
-
-| Instance | Base URL | Used By |
-|----------|----------|---------|
-| `serverApi` | `BACKEND_URL` (env) | Server Actions, session DAL, API proxy |
-| `clientApi` | `/api` | TanStack Query hooks, client components |
-
-```tsx
-// Server-side (session.ts, actions, proxy route)
-import { serverApi } from "@/lib/api-client";
-const user = await serverApi.get<User>("/auth/me", { headers: { Authorization: `Bearer ${token}` } });
-const response = await serverApi.raw("/auth/tokens", { method: "POST", body: ... });
-
-// Client-side (hooks, components)
-import { clientApi } from "@/lib/api-client";
-const accounts = await clientApi.get<Account[]>("/accounts");
-await clientApi.post<Account>("/accounts", { name: "Savings" });
-```
-
-### Rules
-
-- **Server-side code**: use `serverApi` — calls backend directly, can pass auth headers
-- **Client-side code**: use `clientApi` — calls `/api/*` proxy which handles auth via cookies
-- Use `raw()` when you need the `Response` object (e.g., reading `Set-Cookie` headers)
-- `ApiError` is thrown on non-2xx responses with `status`, `statusText`, and parsed `body`
-- Never use raw `fetch()` — always use `serverApi` or `clientApi`
+Full documentation: `docs/api_client.md`
 
 ## Data Fetching Pattern
 
@@ -252,7 +227,6 @@ await clientApi.post<Account>("/accounts", { name: "Savings" });
 5. The proxy handles auth — no token management in hooks
 
 ```tsx
-// Example pattern
 import { clientApi } from "@/lib/api-client";
 
 export function useTransactions(filters) {
