@@ -325,17 +325,17 @@ function TableSidebar({ month, onPrev, onNext, onSelect, transactions: txs, isLo
   if (isLoading) return <TableSidebarSkeleton month={month} onPrev={onPrev} onNext={onNext} onSelect={onSelect} />;
 
   const totalIncome = txs
-    .filter((t) => t.amount > 0)
+    .filter((t) => t.isIncome)
     .reduce((sum, t) => sum + t.amount, 0);
   const totalExpenses = txs
-    .filter((t) => t.amount < 0)
+    .filter((t) => !t.isIncome)
     .reduce((sum, t) => sum + t.amount, 0);
-  const net = txs.reduce((sum, t) => sum + t.amount, 0);
+  const net = totalIncome + totalExpenses;
 
   // Expense breakdown by category group
   const expensesByGroup: Record<string, number> = {};
   txs
-    .filter((t) => t.amount < 0)
+    .filter((t) => !t.isIncome)
     .forEach((t) => {
       expensesByGroup[t.categoryGroup] =
         (expensesByGroup[t.categoryGroup] || 0) + t.amount;
