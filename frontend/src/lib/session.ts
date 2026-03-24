@@ -3,8 +3,7 @@ import "server-only";
 import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-
-const BACKEND_URL = process.env.BACKEND_URL || "http://localhost:8000";
+import { backendFetch } from "@/lib/backend";
 
 const ACCESS_TOKEN_COOKIE = "access_token";
 const REFRESH_TOKEN_COOKIE = "refreshToken";
@@ -64,8 +63,7 @@ export const verifySession = cache(async (): Promise<void> => {
   const accessToken = await getAccessToken();
 
   if (accessToken) {
-    // Validate token by calling the backend
-    const response = await fetch(`${BACKEND_URL}/auth/me`, {
+    const response = await backendFetch("/auth/me", {
       headers: { Authorization: `Bearer ${accessToken}` },
     });
 
@@ -86,7 +84,7 @@ export const getUser = cache(async (): Promise<User | null> => {
     await verifySession();
     const accessToken = await getAccessToken();
 
-    const response = await fetch(`${BACKEND_URL}/auth/me`, {
+    const response = await backendFetch("/auth/me", {
       headers: { Authorization: `Bearer ${accessToken}` },
     });
 
@@ -104,12 +102,9 @@ async function refreshSession(): Promise<boolean> {
   if (!refreshToken) return false;
 
   try {
-    const response = await fetch(`${BACKEND_URL}/auth/tokens`, {
+    const response = await backendFetch("/auth/tokens", {
       method: "PUT",
-      headers: {
-        "Content-Type": "application/json",
-        Cookie: `refreshToken=${refreshToken}`,
-      },
+      headers: { Cookie: `refreshToken=${refreshToken}` },
     });
 
     if (!response.ok) return false;

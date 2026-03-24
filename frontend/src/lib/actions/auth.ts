@@ -1,9 +1,13 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { setAuthCookies, clearAuthCookies } from "@/lib/session";
-
-const BACKEND_URL = process.env.BACKEND_URL || "http://localhost:8000";
+import { backendFetch } from "@/lib/backend";
+import {
+  setAuthCookies,
+  clearAuthCookies,
+  getAccessToken,
+  getRefreshToken,
+} from "@/lib/session";
 
 export interface LoginState {
   error?: string;
@@ -21,9 +25,8 @@ export async function login(
   }
 
   try {
-    const response = await fetch(`${BACKEND_URL}/auth/tokens`, {
+    const response = await backendFetch("/auth/tokens", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email, password }),
     });
 
@@ -51,11 +54,10 @@ export async function login(
 
 export async function logout(): Promise<void> {
   try {
-    const { getAccessToken, getRefreshToken } = await import("@/lib/session");
     const accessToken = await getAccessToken();
     const refreshToken = await getRefreshToken();
 
-    await fetch(`${BACKEND_URL}/auth/tokens`, {
+    await backendFetch("/auth/tokens", {
       method: "DELETE",
       headers: {
         ...(accessToken && { Authorization: `Bearer ${accessToken}` }),
