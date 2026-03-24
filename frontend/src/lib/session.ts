@@ -3,7 +3,7 @@ import "server-only";
 import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { backendFetch } from "@/lib/backend";
+import { serverApi } from "@/lib/api-client";
 
 const ACCESS_TOKEN_COOKIE = "access_token";
 const REFRESH_TOKEN_COOKIE = "refreshToken";
@@ -63,14 +63,13 @@ export const verifySession = cache(async (): Promise<void> => {
   const accessToken = await getAccessToken();
 
   if (accessToken) {
-    const response = await backendFetch("/auth/me", {
+    const response = await serverApi.raw("/auth/me", {
       headers: { Authorization: `Bearer ${accessToken}` },
     });
 
     if (response.ok) return;
   }
 
-  // Token missing or invalid — try refresh
   const refreshed = await refreshSession();
   if (refreshed) return;
 
@@ -84,12 +83,9 @@ export const getUser = cache(async (): Promise<User | null> => {
     await verifySession();
     const accessToken = await getAccessToken();
 
-    const response = await backendFetch("/auth/me", {
+    return await serverApi.get<User>("/auth/me", {
       headers: { Authorization: `Bearer ${accessToken}` },
     });
-
-    if (!response.ok) return null;
-    return response.json();
   } catch {
     return null;
   }
@@ -102,7 +98,7 @@ async function refreshSession(): Promise<boolean> {
   if (!refreshToken) return false;
 
   try {
-    const response = await backendFetch("/auth/tokens", {
+    const response = await serverApi.raw("/auth/tokens", {
       method: "PUT",
       headers: { Cookie: `refreshToken=${refreshToken}` },
     });
@@ -111,7 +107,6 @@ async function refreshSession(): Promise<boolean> {
 
     const data = await response.json();
 
-    // Extract new refresh token from Set-Cookie header
     const setCookie = response.headers.get("set-cookie");
     let newRefreshToken = refreshToken;
     if (setCookie) {

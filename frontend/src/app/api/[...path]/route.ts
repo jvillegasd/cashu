@@ -1,25 +1,25 @@
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
-import { BACKEND_URL } from "@/lib/backend";
+import { serverApi } from "@/lib/api-client";
 
 async function proxyRequest(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
-  const backendPath = pathname.replace(/^\/api/, "");
-  const url = `${BACKEND_URL}${backendPath}${search}`;
+  const backendPath = pathname.replace(/^\/api/, "") + search;
 
   const cookieStore = await cookies();
   const accessToken = cookieStore.get("access_token")?.value;
   const refreshToken = cookieStore.get("refreshToken")?.value;
 
-  const headers = new Headers();
-  headers.set("content-type", request.headers.get("content-type") || "application/json");
+  const headers: Record<string, string> = {
+    "content-type": request.headers.get("content-type") || "application/json",
+  };
 
   if (accessToken) {
-    headers.set("authorization", `Bearer ${accessToken}`);
+    headers["authorization"] = `Bearer ${accessToken}`;
   }
 
   if (refreshToken) {
-    headers.set("cookie", `refreshToken=${refreshToken}`);
+    headers["cookie"] = `refreshToken=${refreshToken}`;
   }
 
   const body =
@@ -27,7 +27,7 @@ async function proxyRequest(request: NextRequest) {
       ? await request.text()
       : undefined;
 
-  let backendResponse = await fetch(url, {
+  let backendResponse = await serverApi.raw(backendPath, {
     method: request.method,
     headers,
     body: body || undefined,
@@ -35,19 +35,15 @@ async function proxyRequest(request: NextRequest) {
 
   // If 401 and we have a refresh token, try to refresh
   if (backendResponse.status === 401 && refreshToken) {
-    const refreshResponse = await fetch(`${BACKEND_URL}/auth/tokens`, {
+    const refreshResponse = await serverApi.raw("/auth/tokens", {
       method: "PUT",
-      headers: {
-        "Content-Type": "application/json",
-        Cookie: `refreshToken=${refreshToken}`,
-      },
+      headers: { Cookie: `refreshToken=${refreshToken}` },
     });
 
     if (refreshResponse.ok) {
       const refreshData = await refreshResponse.json();
       const newAccessToken = refreshData.access_token;
 
-      // Extract new refresh token from response
       let newRefreshToken = refreshToken;
       const setCookieHeader = refreshResponse.headers.get("set-cookie");
       if (setCookieHeader) {
@@ -56,14 +52,13 @@ async function proxyRequest(request: NextRequest) {
       }
 
       // Retry original request with new token
-      headers.set("authorization", `Bearer ${newAccessToken}`);
-      backendResponse = await fetch(url, {
+      headers["authorization"] = `Bearer ${newAccessToken}`;
+      backendResponse = await serverApi.raw(backendPath, {
         method: request.method,
         headers,
         body: body || undefined,
       });
 
-      // Build response and set new cookies
       const responseBody = await backendResponse.text();
       const response = new NextResponse(responseBody, {
         status: backendResponse.status,
@@ -92,7 +87,6 @@ async function proxyRequest(request: NextRequest) {
     }
   }
 
-  // Normal response (no refresh needed)
   const responseBody = await backendResponse.text();
   const response = new NextResponse(responseBody, {
     status: backendResponse.status,

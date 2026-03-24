@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { backendFetch } from "@/lib/backend";
+import { serverApi } from "@/lib/api-client";
 import {
   setAuthCookies,
   clearAuthCookies,
@@ -25,7 +25,7 @@ export async function login(
   }
 
   try {
-    const response = await backendFetch("/auth/tokens", {
+    const response = await serverApi.raw("/auth/tokens", {
       method: "POST",
       body: JSON.stringify({ email, password }),
     });
@@ -36,7 +36,6 @@ export async function login(
 
     const data = await response.json();
 
-    // Extract refresh token from Set-Cookie header
     const setCookie = response.headers.get("set-cookie");
     let refreshToken = data.refresh_token;
     if (setCookie) {
@@ -57,7 +56,7 @@ export async function logout(): Promise<void> {
     const accessToken = await getAccessToken();
     const refreshToken = await getRefreshToken();
 
-    await backendFetch("/auth/tokens", {
+    await serverApi.raw("/auth/tokens", {
       method: "DELETE",
       headers: {
         ...(accessToken && { Authorization: `Bearer ${accessToken}` }),
