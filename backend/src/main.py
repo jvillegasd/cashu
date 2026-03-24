@@ -6,6 +6,7 @@ from src.account.router import router as account_router
 from src.auth.router import router as auth_router
 from src.budget_allocation.router import router as budget_router
 from src.category.router import category_group_router, category_router
+from src.dashboard.router import router as dashboard_router
 from src.middlewares import (
     ResponseTimeMiddleware,
     SecurityHeadersMiddleware,
@@ -56,6 +57,7 @@ app.include_router(category_router)
 app.include_router(transaction_router)
 app.include_router(recurrent_router)
 app.include_router(budget_router)
+app.include_router(dashboard_router)
 
 
 @app.get("/healthcheck", include_in_schema=False)

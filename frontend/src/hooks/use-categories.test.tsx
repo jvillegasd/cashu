@@ -7,8 +7,10 @@ vi.mock("@/lib/api-client", () => ({
     get: vi.fn(),
     post: vi.fn(),
     put: vi.fn(),
+    patch: vi.fn(),
     delete: vi.fn(),
-    interceptors: { request: { use: vi.fn() }, response: { use: vi.fn() } },
+    request: vi.fn(),
+    raw: vi.fn(),
   },
 }));
 
@@ -68,8 +70,8 @@ const standaloneResponse: PaginatedResponse<ApiCategory> = {
 
 beforeEach(() => {
   vi.mocked(apiClient.get).mockImplementation((url: string) => {
-    if (url === "/category-groups") return Promise.resolve({ data: groupsResponse });
-    if (url === "/categories") return Promise.resolve({ data: standaloneResponse });
+    if (url === "/category-groups") return Promise.resolve(groupsResponse);
+    if (url === "/categories") return Promise.resolve(standaloneResponse);
     return Promise.reject(new Error(`Unexpected URL: ${url}`));
   });
 });

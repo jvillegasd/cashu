@@ -1,4 +1,6 @@
-import { periodSummary, incomeBreakdown, expenseBreakdown } from "@/lib/mock-data";
+"use client";
+
+import { usePeriodSummary, useSpendingBreakdown } from "@/hooks/use-dashboard";
 import { formatCurrency } from "@/lib/currency";
 
 function ProgressBar({ percent, color }: { percent: number; color: string }) {
@@ -13,8 +15,51 @@ function ProgressBar({ percent, color }: { percent: number; color: string }) {
 }
 
 export function SpendingBreakdown() {
-  const data = periodSummary;
+  const { data: summary } = usePeriodSummary();
+  const { data: breakdown, isLoading } = useSpendingBreakdown();
+
+  if (isLoading || !summary || !breakdown) {
+    return (
+      <section className="bg-surface-container-lowest shadow-ambient rounded-xl p-8 h-full animate-pulse">
+        <div className="h-4 bg-surface-container-low rounded w-40 mb-10" />
+        <div className="space-y-4">
+          {[...Array(6)].map((_, i) => (
+            <div key={i} className="h-6 bg-surface-container-low rounded" />
+          ))}
+        </div>
+      </section>
+    );
+  }
+
+  const data = summary;
+  const incomeBreakdown = breakdown.income;
+  const expenseBreakdown = breakdown.expenses;
   const totalExpenses = data.expensesRecurring + data.expensesOther;
+  const totalIncome = data.incomeEarned;
+
+  const incomeBarColors = ["bg-tertiary-fixed", "bg-[#34d399]", "bg-[#a78bfa]", "bg-[#60a5fa]", "bg-tertiary-fixed/50"];
+  const expenseBarColors = ["bg-primary", "bg-error/70", "bg-[#f59e0b]", "bg-secondary-container", "bg-primary/50"];
+
+  if (incomeBreakdown.length === 0 && expenseBreakdown.length === 0) {
+    return (
+      <section className="bg-surface-container-lowest shadow-ambient rounded-xl p-8 h-full flex flex-col" data-testid="spending-breakdown-empty">
+        <h2 className="text-xs font-bold uppercase tracking-widest text-on-surface-variant mb-10">
+          Spending Breakdown
+        </h2>
+        <div className="flex-1 flex flex-col items-center justify-center text-center">
+          <div className="w-16 h-16 bg-surface-container-low rounded-xl flex items-center justify-center mb-6">
+            <span className="material-symbols-outlined text-3xl text-on-surface-variant/50">
+              bar_chart
+            </span>
+          </div>
+          <h3 className="text-lg font-bold text-on-surface mb-2">No spending data yet</h3>
+          <p className="text-sm text-on-surface-variant max-w-sm">
+            Once you add transactions and categories, your income and expense breakdown will appear here.
+          </p>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section className="bg-surface-container-lowest shadow-ambient rounded-xl p-8 h-full">
@@ -43,11 +88,15 @@ export function SpendingBreakdown() {
             </div>
           </div>
           <div className="w-full h-8 bg-surface-container-low rounded-sm flex overflow-hidden">
-            <div className="h-full bg-tertiary-fixed" style={{ width: "58%" }} />
-            <div className="h-full bg-[#34d399]" style={{ width: "16%" }} />
-            <div className="h-full bg-[#a78bfa]" style={{ width: "6%" }} />
-            <div className="h-full bg-[#60a5fa]" style={{ width: "3%" }} />
-            <div className="h-full bg-tertiary-fixed/25" style={{ width: "17%" }} />
+            {incomeBreakdown.length > 0 ? incomeBreakdown.map((item, idx) => (
+              <div
+                key={item.category}
+                className={`h-full ${incomeBarColors[idx % incomeBarColors.length]}`}
+                style={{ width: `${item.percentTotal}%` }}
+              />
+            )) : (
+              <div className="h-full bg-tertiary-fixed/25 w-full" />
+            )}
           </div>
         </div>
 
@@ -64,10 +113,15 @@ export function SpendingBreakdown() {
             </div>
           </div>
           <div className="w-full h-8 bg-surface-container-low rounded-sm flex overflow-hidden">
-            <div className="h-full bg-primary" style={{ width: "55%" }} />
-            <div className="h-full bg-error/70" style={{ width: "25%" }} />
-            <div className="h-full bg-[#f59e0b]" style={{ width: "12%" }} />
-            <div className="h-full bg-secondary-container" style={{ width: "8%" }} />
+            {expenseBreakdown.length > 0 ? expenseBreakdown.map((item, idx) => (
+              <div
+                key={item.category}
+                className={`h-full ${expenseBarColors[idx % expenseBarColors.length]}`}
+                style={{ width: `${item.percentTotal}%` }}
+              />
+            )) : (
+              <div className="h-full bg-primary/25 w-full" />
+            )}
           </div>
         </div>
       </div>
@@ -84,15 +138,15 @@ export function SpendingBreakdown() {
           </div>
           <div className="space-y-6">
             {incomeBreakdown.map((item, idx) => {
-              const colors = ["bg-tertiary-fixed", "bg-[#34d399]", "bg-[#a78bfa]", "bg-[#60a5fa]"];
+              const barPercent = item.budgeted > 0 ? (item.actual / item.budgeted) * 100 : 0;
               return (
               <div key={item.category} className="grid grid-cols-12 gap-4 items-center">
                 <div className="col-span-6">
                   <div className="flex items-center gap-3">
                     <span className="text-xs font-bold">{item.category}</span>
                     <ProgressBar
-                      percent={(item.actual / item.budgeted) * 100}
-                      color={colors[idx] || "bg-tertiary-fixed"}
+                      percent={barPercent}
+                      color={incomeBarColors[idx % incomeBarColors.length]}
                     />
                   </div>
                 </div>
@@ -121,15 +175,15 @@ export function SpendingBreakdown() {
           </div>
           <div className="space-y-6">
             {expenseBreakdown.map((item, idx) => {
-              const colors = ["bg-primary", "bg-error/70", "bg-[#f59e0b]", "bg-secondary-container"];
+              const barPercent = item.budgeted > 0 ? (item.actual / item.budgeted) * 100 : 0;
               return (
               <div key={item.category} className="grid grid-cols-12 gap-4 items-center">
                 <div className="col-span-6">
                   <div className="flex items-center gap-3">
                     <span className="text-xs font-bold">{item.category}</span>
                     <ProgressBar
-                      percent={(item.actual / item.budgeted) * 100}
-                      color={colors[idx] || "bg-primary"}
+                      percent={barPercent}
+                      color={expenseBarColors[idx % expenseBarColors.length]}
                     />
                   </div>
                 </div>

@@ -4,6 +4,7 @@ import { useState, Fragment } from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import { useRecurrentForDisplay, useDeleteRecurrent } from "@/hooks/use-recurrent";
 import { TableSkeleton, QueryError } from "@/components/shared/page-skeleton";
+import { EmptyState } from "@/components/shared/empty-state";
 import { formatCurrency } from "@/lib/currency";
 import { cn } from "@/lib/utils";
 import { RecurrentItemSheet } from "@/components/recurrent/recurrent-item-sheet";
@@ -104,14 +105,14 @@ export default function RecurrentPage() {
 
   // Expand all groups when data first loads
   if (recurrentTransactions.length > 0 && expandedGroups.size === 0) {
-    const allGroups = new Set(recurrentTransactions.map((tx) => tx.categoryGroup).filter(Boolean));
+    const allGroups = new Set<string>(recurrentTransactions.map((tx: RecurrentTransaction) => tx.categoryGroup).filter(Boolean));
     if (allGroups.size > 0) setExpandedGroups(allGroups);
   }
 
   // Apply filters
   const now = new Date();
   const currentMonthPrefix = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-  const filtered = recurrentTransactions.filter((tx) => {
+  const filtered = recurrentTransactions.filter((tx: RecurrentTransaction) => {
     if (filterMerchant && !tx.merchant.toLowerCase().includes(filterMerchant.toLowerCase())) return false;
     if (filterCadence && tx.cadence !== filterCadence.toLowerCase()) return false;
     if (filterCurrentMonth && !tx.nextBillingDate.startsWith(currentMonthPrefix)) return false;
@@ -128,23 +129,20 @@ export default function RecurrentPage() {
   const hasNext = page < totalPages;
 
   // Group visible transactions
-  const grouped = visible.reduce(
-    (acc, tx) => {
-      if (!acc[tx.categoryGroup]) acc[tx.categoryGroup] = [];
-      acc[tx.categoryGroup].push(tx);
-      return acc;
-    },
-    {} as Record<string, RecurrentTransaction[]>
-  );
+  const grouped: Record<string, RecurrentTransaction[]> = {};
+  for (const tx of visible) {
+    if (!grouped[tx.categoryGroup]) grouped[tx.categoryGroup] = [];
+    grouped[tx.categoryGroup].push(tx);
+  }
 
-  const monthlyBurn = filtered.filter((t) => t.amount > 0).reduce((s, t) => s + t.amount, 0);
-  const totalRecurrentIncome = filtered.filter((t) => t.amount < 0).reduce((s, t) => s + Math.abs(t.amount), 0);
+  const monthlyBurn = filtered.filter((t: RecurrentTransaction) => t.amount > 0).reduce((s: number, t: RecurrentTransaction) => s + t.amount, 0);
+  const totalRecurrentIncome = filtered.filter((t: RecurrentTransaction) => t.amount < 0).reduce((s: number, t: RecurrentTransaction) => s + Math.abs(t.amount), 0);
 
   // Month overview: expected vs received (from filtered set)
-  const recurrentExpenses = filtered.filter((t) => t.amount > 0);
-  const recurrentIncomes = filtered.filter((t) => t.amount < 0);
-  const expectedExpenses = recurrentExpenses.reduce((s, t) => s + t.amount, 0);
-  const expectedIncome = recurrentIncomes.reduce((s, t) => s + Math.abs(t.amount), 0);
+  const recurrentExpenses = filtered.filter((t: RecurrentTransaction) => t.amount > 0);
+  const recurrentIncomes = filtered.filter((t: RecurrentTransaction) => t.amount < 0);
+  const expectedExpenses = recurrentExpenses.reduce((s: number, t: RecurrentTransaction) => s + t.amount, 0);
+  const expectedIncome = recurrentIncomes.reduce((s: number, t: RecurrentTransaction) => s + Math.abs(t.amount), 0);
 
   // Linked transactions tracking — these are placeholders until a dashboard endpoint exists
   const receivedIncome = 0;
@@ -159,6 +157,24 @@ export default function RecurrentPage() {
 
   if (isLoading) return <div className="max-w-7xl mx-auto"><PageHeader title="Recurrent" subtitle="Manage your subscriptions and recurring commitments." /><TableSkeleton rows={8} /></div>;
   if (isError) return <div className="max-w-7xl mx-auto"><PageHeader title="Recurrent" subtitle="Manage your subscriptions and recurring commitments." /><QueryError message="Failed to load recurrent transactions." onRetry={() => refetch()} /></div>;
+
+  if (recurrentTransactions.length === 0) {
+    return (
+      <div className="max-w-7xl mx-auto">
+        <PageHeader
+          title="Recurrent"
+          subtitle="Manage your subscriptions and recurring commitments."
+        />
+        <EmptyState
+          icon="autorenew"
+          title="No recurring items yet"
+          description="Track your subscriptions, bills, and recurring income to stay on top of your monthly commitments."
+          action={{ label: "New Item", onClick: () => setAddOpen(true) }}
+        />
+        <RecurrentItemSheet key="add" open={addOpen} onOpenChange={setAddOpen} />
+      </div>
+    );
+  }
 
   return (
     <div className="max-w-7xl mx-auto">
@@ -212,7 +228,7 @@ export default function RecurrentPage() {
             </tr>
           </thead>
           <tbody className="text-sm">
-            {Object.entries(grouped).map(([groupName, items]) => {
+            {(Object.entries(grouped) as [string, RecurrentTransaction[]][]).map(([groupName, items]) => {
               const isExpanded = expandedGroups.has(groupName);
 
               return (

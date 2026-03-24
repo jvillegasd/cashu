@@ -40,7 +40,7 @@ export function useAllAccounts() {
     queryFn: () =>
       apiClient
         .get<PaginatedResponse<ApiAccount>>("/accounts", { params: { page: -1 } })
-        .then((r) => r.data.items.map(toAccount)),
+        .then((r) => r.items.map(toAccount)),
   });
 }
 
@@ -67,14 +67,14 @@ export function useAccountGroups() {
 export function useAccounts(filters: AccountFilters = {}) {
   return useQuery({
     queryKey: ["accounts", filters],
-    queryFn: () => apiClient.get("/accounts", { params: filters }).then((r) => r.data),
+    queryFn: () => apiClient.get<PaginatedResponse<ApiAccount>>("/accounts", { params: filters }),
   });
 }
 
 export function useAccount(id: number) {
   return useQuery({
     queryKey: ["accounts", id],
-    queryFn: () => apiClient.get(`/accounts/${id}`).then((r) => r.data),
+    queryFn: () => apiClient.get<ApiAccount>(`/accounts/${id}`),
     enabled: !!id,
   });
 }
@@ -83,7 +83,7 @@ export function useCreateAccount() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (data: Record<string, unknown>) =>
-      apiClient.post("/accounts", data).then((r) => r.data),
+      apiClient.post<ApiAccount>("/accounts", data),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["accounts"] }),
   });
 }
@@ -92,7 +92,7 @@ export function useUpdateAccount() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, ...data }: { id: number } & Record<string, unknown>) =>
-      apiClient.put(`/accounts/${id}`, data).then((r) => r.data),
+      apiClient.put<ApiAccount>(`/accounts/${id}`, data),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["accounts"] }),
   });
 }

@@ -3,6 +3,7 @@ from collections.abc import Callable
 from typing import Annotated, Any, AsyncGenerator, Type
 
 from fastapi import Depends, Query, Request
+from src.auth.dependencies import verified_user
 from src.auth.schemas import UserOut
 from src.constants import BRACKET_OPERATORS, DEFAULT_BRACKET_OPERATOR
 from src.exceptions import (
@@ -14,6 +15,8 @@ from src.interfaces import IUnitOfWork
 from src.pagination import PaginationParams
 from src.schemas import BaseFilterSet, QueryFilter
 from src.unit_of_work import UnitOfWork
+from src.unit_of_work import UnitOfWorkDependency as UnitOfWorkDependency  # re-export
+from src.unit_of_work import get_unit_of_work as get_unit_of_work  # re-export
 
 
 def get_filters(request: Request, filter_set: Type[BaseFilterSet]) -> list[QueryFilter]:
@@ -154,25 +157,8 @@ def _get_filter_operator(field: str) -> tuple[str, Callable[..., Any]]:
     raise InvalidComplexQueryOperator()
 
 
-def _get_valid_user():
-    """Lazy import helper to avoid circular dependency.
-
-    This function exists because:
-    - src/dependencies.py needs valid_user for get_tenantable_* functions
-    - src/auth/dependencies.py needs UnitOfWorkDependency from src/dependencies.py
-    - Direct import would create a circular dependency
-
-    By lazily importing verified_user only when needed, we break the cycle.
-    Uses verified_user (not valid_user) to gate all tenantable endpoints
-    behind email verification when the feature flag is enabled.
-    """
-    from src.auth.dependencies import verified_user
-
-    return verified_user
-
-
 async def get_tenantable_tenant_id(
-    user: UserOut = Depends(_get_valid_user),
+    user: UserOut = Depends(verified_user),
 ) -> int:
     """
     Dependency to get tenant ID from authenticated user.
@@ -187,44 +173,8 @@ async def get_tenantable_tenant_id(
     return user.tenant_id
 
 
-async def get_unit_of_work() -> AsyncGenerator[IUnitOfWork, None]:
-    """
-    Dependency injection for IUnitOfWork.
-
-    This function provides a IUnitOfWork instance for FastAPI endpoints.
-    The UnitOfWork is automatically managed with proper transaction handling.
-
-    ⚠️  WARNING: This dependency does not include tenant context.
-    For tenantable endpoints (models extending TenantableBase), use
-    get_tenantable_unit_of_work() instead which sets tenant_id from authenticated user.
-
-    Yields:
-        IUnitOfWork instance ready for use
-
-    Examples:
-        @router.post("/users")
-        async def create_user(
-            user_data: UserCreateIn,
-            uow: IUnitOfWork = Depends(get_unit_of_work)
-        ):
-            user = await uow.auth_users.create(**user_data.dict())
-            return UserOut.model_validate(user)
-    """
-    uow = UnitOfWork()
-
-    try:
-        await uow.begin()
-        yield uow
-        await uow.commit()
-    except Exception:
-        await uow.rollback()
-        raise
-    finally:
-        await uow.close()
-
-
 async def get_tenantable_unit_of_work(
-    user: UserOut = Depends(_get_valid_user),
+    user: UserOut = Depends(verified_user),
 ) -> AsyncGenerator[IUnitOfWork, None]:
     """
     Dependency injection for IUnitOfWork for tenantable endpoints.
@@ -323,7 +273,6 @@ def get_filters_with_filter_set(
 
 # Type alias for easier use in endpoints
 PaginationDependency = Annotated[PaginationParams, Query()]
-UnitOfWorkDependency = Annotated[IUnitOfWork, Depends(get_unit_of_work)]
 
 # Dependencies for tenantable endpoints (use these for models extending TenantableBase)
 TenantableUnitOfWorkDependency = Annotated[

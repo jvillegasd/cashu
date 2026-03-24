@@ -193,7 +193,8 @@ Server-side auth using Next.js `cookies()` API and Server Actions. No client-sid
 | `src/lib/session.ts` | DAL: `verifySession()`, `getUser()`, `refreshSession()` (server-only) |
 | `src/lib/actions/auth.ts` | Server Actions: `login()`, `logout()` |
 | `src/app/api/[...path]/route.ts` | API proxy: cookie→header forwarding, 401 refresh |
-| `src/middleware.ts` | Optimistic cookie check for route protection |
+| `src/proxy.ts` | Optimistic cookie check for route protection (Next.js 16 middleware) |
+| `src/app/api/auth/signout/route.ts` | Clears stale auth cookies and redirects to `/login` |
 | `src/providers/auth-provider.tsx` | Thin context: receives `initialUser` from server |
 
 ### Auth Flow

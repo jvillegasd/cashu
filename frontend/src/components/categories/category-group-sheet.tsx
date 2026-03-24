@@ -59,8 +59,9 @@ export function CategoryGroupSheet({ open, onOpenChange, group }: CategoryGroupS
   const isSaving = createGroup.isPending || updateGroup.isPending;
 
   // Get unassigned categories (not in any group, or in this group if editing)
-  const unassigned = categoryGroups
-    .flatMap((g) => g.categories.map((c) => ({ ...c, groupId: g.id })))
+  type UnassignedCategory = CategoryGroup["categories"][number] & { groupId: number };
+  const unassigned: UnassignedCategory[] = categoryGroups
+    .flatMap((g: CategoryGroup) => g.categories.map((c): UnassignedCategory => ({ ...c, groupId: g.id })))
     .filter((c) => !group || c.groupId === group.id);
 
   function toggleCategory(id: number) {
@@ -139,30 +140,30 @@ export function CategoryGroupSheet({ open, onOpenChange, group }: CategoryGroupS
           </div>
 
           {/* Treat as Income */}
-          <div className="flex items-center justify-between py-4 border-t border-outline-variant/15">
+          <div className="flex items-center justify-between gap-4 py-4 border-t border-outline-variant/15">
             <div>
               <p className="text-sm font-semibold text-on-surface">Treat as Income</p>
               <p className="text-xs text-on-surface-variant">All categories in this group will record credits.</p>
             </div>
             <button
               onClick={() => setTreatAsIncome(!treatAsIncome)}
-              className={cn("w-12 h-6 rounded-full relative transition-colors duration-200", treatAsIncome ? "bg-tertiary-fixed" : "bg-surface-dim")}
+              className={cn("w-11 h-6 rounded-full relative shrink-0 transition-colors duration-200", treatAsIncome ? "bg-tertiary-fixed" : "bg-surface-dim")}
             >
-              <div className={cn("absolute top-1 left-1 w-4 h-4 rounded-full transition-transform duration-200 ease-in-out", treatAsIncome ? "translate-x-6 bg-on-tertiary-fixed" : "translate-x-0 bg-on-surface-variant")} />
+              <div className={cn("absolute top-1 left-1 w-4 h-4 rounded-full transition-transform duration-200 ease-in-out", treatAsIncome ? "translate-x-[18px] bg-on-tertiary-fixed" : "translate-x-0 bg-on-surface-variant")} />
             </button>
           </div>
 
           {/* Hide from Tracking */}
-          <div className="flex items-center justify-between py-4 border-t border-outline-variant/15">
+          <div className="flex items-center justify-between gap-4 py-4 border-t border-outline-variant/15">
             <div>
               <p className="text-sm font-semibold text-on-surface">Hide from Tracking</p>
               <p className="text-xs text-on-surface-variant">All categories in this group will be excluded from reports.</p>
             </div>
             <button
               onClick={() => setHidden(!hidden)}
-              className={cn("w-12 h-6 rounded-full relative transition-colors duration-200", hidden ? "bg-error" : "bg-surface-dim")}
+              className={cn("w-11 h-6 rounded-full relative shrink-0 transition-colors duration-200", hidden ? "bg-error" : "bg-surface-dim")}
             >
-              <div className={cn("absolute top-1 left-1 w-4 h-4 rounded-full transition-transform duration-200 ease-in-out", hidden ? "translate-x-6 bg-on-primary" : "translate-x-0 bg-on-surface-variant")} />
+              <div className={cn("absolute top-1 left-1 w-4 h-4 rounded-full transition-transform duration-200 ease-in-out", hidden ? "translate-x-[18px] bg-on-primary" : "translate-x-0 bg-on-surface-variant")} />
             </button>
           </div>
 

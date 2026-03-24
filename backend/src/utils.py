@@ -34,6 +34,16 @@ def string_is_float(string: str) -> bool:
         return False
 
 
+def string_is_date(string: str) -> bool:
+    from datetime import date
+
+    try:
+        date.fromisoformat(string)
+        return True
+    except ValueError:
+        return False
+
+
 def string_is_list(string: str) -> bool:
     try:
         loaded_json = json.loads(string)

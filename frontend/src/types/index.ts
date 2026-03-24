@@ -3,12 +3,15 @@ export interface Transaction {
   date: string;
   category: string;
   categoryGroup: string;
+  categoryId: number | null;
   payee: string;
   amount: number;
   currency: string;
   account: string;
+  accountId: number;
   notes: string;
   isIncome: boolean;
+  isTrackable: boolean;
   recurrentId?: number;
 }
 
@@ -71,6 +74,12 @@ export interface CategoryGroup {
   categories: Category[];
 }
 
+export interface ExpenseGroup {
+  group: string;
+  amount: number;
+  percentTotal: number;
+}
+
 export interface PeriodSummary {
   incomeEarned: number;
   incomeProjected: number;
@@ -79,6 +88,7 @@ export interface PeriodSummary {
   expensesOther: number;
   currentNet: number;
   projectedNet: number;
+  expensesByGroup: ExpenseGroup[];
 }
 
 export interface UpcomingPayment {

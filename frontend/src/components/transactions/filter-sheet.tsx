@@ -2,31 +2,71 @@
 
 import { useState } from "react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { useAllCategoryGroups } from "@/hooks/use-categories";
+import { useAllAccounts } from "@/hooks/use-accounts";
+import type { CategoryGroup } from "@/types";
+
+export interface TransactionFilterValues {
+  payee?: string;
+  category_id?: number;
+  account_id?: number;
+  amount_min?: number;
+  amount_max?: number;
+}
 
 interface FilterSheetProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onApply: (filters: TransactionFilterValues) => void;
+  current?: TransactionFilterValues;
 }
 
-const cadenceOptions = ["Weekly", "Monthly", "Quarterly", "Yearly"];
+export function FilterSheet({ open, onOpenChange, onApply, current }: FilterSheetProps) {
+  const { data: categoryGroups = [] } = useAllCategoryGroups();
+  const { data: accounts = [] } = useAllAccounts();
 
-export function FilterSheet({ open, onOpenChange }: FilterSheetProps) {
-  const [selectedCadence, setSelectedCadence] = useState("Weekly");
-  const [currentMonthOnly, setCurrentMonthOnly] = useState(true);
-  const [paidOnly, setPaidOnly] = useState(true);
+  const [payee, setPayee] = useState(current?.payee ?? "");
+  const [categoryId, setCategoryId] = useState(current?.category_id ? String(current.category_id) : "");
+  const [accountId, setAccountId] = useState(current?.account_id ? String(current.account_id) : "");
+  const [amountMin, setAmountMin] = useState(current?.amount_min ? String(current.amount_min) : "");
+  const [amountMax, setAmountMax] = useState(current?.amount_max ? String(current.amount_max) : "");
+
+  function handleReset() {
+    setPayee("");
+    setCategoryId("");
+    setAccountId("");
+    setAmountMin("");
+    setAmountMax("");
+    onApply({});
+    onOpenChange(false);
+  }
+
+  function handleApply() {
+    const filters: TransactionFilterValues = {};
+    if (payee.trim()) filters.payee = payee.trim();
+    if (categoryId) filters.category_id = Number(categoryId);
+    if (accountId) filters.account_id = Number(accountId);
+    const min = parseFloat(amountMin);
+    const max = parseFloat(amountMax);
+    if (!isNaN(min)) filters.amount_min = min;
+    if (!isNaN(max)) filters.amount_max = max;
+    onApply(filters);
+    onOpenChange(false);
+  }
+
+  const allCategories = categoryGroups.flatMap((g: CategoryGroup) => g.categories);
+  const inputClass = "w-full bg-surface-container-low border-none rounded-lg p-3.5 text-sm text-on-surface focus:ring-2 focus:ring-primary-container/10 outline-none transition-all";
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side="right" showCloseButton={false} className="w-full max-w-sm bg-surface-container-lowest p-0 flex flex-col border-l border-outline-variant/15">
-        {/* Header */}
         <SheetHeader className="p-8 border-b border-outline-variant/10 flex flex-row justify-between items-center space-y-0">
           <div>
             <SheetTitle className="text-xl font-bold text-on-surface">
-              Filter Results
+              Filter Transactions
             </SheetTitle>
-            <p className="text-on-surface-variant text-sm">Refine your transaction views</p>
+            <p className="text-on-surface-variant text-sm">Narrow down your results</p>
           </div>
           <button
             onClick={() => onOpenChange(false)}
@@ -36,141 +76,99 @@ export function FilterSheet({ open, onOpenChange }: FilterSheetProps) {
           </button>
         </SheetHeader>
 
-        {/* Filters */}
-        <div className="flex-1 overflow-y-auto p-8 space-y-8">
-          {/* Merchant */}
+        <div className="flex-1 overflow-y-auto p-8 space-y-6">
+          {/* Payee */}
           <div className="space-y-2">
-            <label className="block text-sm font-semibold text-on-surface uppercase tracking-wider">
-              Merchant
-            </label>
+            <label className="text-xs font-bold text-on-surface-variant uppercase tracking-widest">Payee</label>
             <div className="relative">
               <input
-                className="w-full bg-surface-container-low border-none rounded-xl px-4 py-3 focus:ring-1 focus:ring-primary-container outline-none transition-all"
-                placeholder="e.g. Netflix, Amazon"
+                value={payee}
+                onChange={(e) => setPayee(e.target.value)}
+                className={inputClass}
+                placeholder="Search by name..."
                 type="text"
               />
-              <span className="material-symbols-outlined absolute right-4 top-3.5 text-on-surface-variant text-sm">
-                search
-              </span>
+              <span className="material-symbols-outlined absolute right-3.5 top-1/2 -translate-y-1/2 text-on-surface-variant/50 text-sm pointer-events-none">search</span>
             </div>
           </div>
 
-          {/* Repetition */}
+          {/* Category */}
           <div className="space-y-2">
-            <label className="block text-sm font-semibold text-on-surface uppercase tracking-wider">
-              Repetition
-            </label>
+            <label className="text-xs font-bold text-on-surface-variant uppercase tracking-widest">Category</label>
+            <div className="relative">
+              <select
+                value={categoryId}
+                onChange={(e) => setCategoryId(e.target.value)}
+                className={cn(inputClass, "appearance-none cursor-pointer")}
+              >
+                <option value="">All categories</option>
+                {allCategories.map((c) => (
+                  <option key={c.id} value={String(c.id)}>{c.name}</option>
+                ))}
+              </select>
+              <span className="material-symbols-outlined absolute right-3.5 top-1/2 -translate-y-1/2 text-on-surface-variant/50 text-sm pointer-events-none">expand_more</span>
+            </div>
+          </div>
+
+          {/* Account */}
+          <div className="space-y-2">
+            <label className="text-xs font-bold text-on-surface-variant uppercase tracking-widest">Account</label>
+            <div className="relative">
+              <select
+                value={accountId}
+                onChange={(e) => setAccountId(e.target.value)}
+                className={cn(inputClass, "appearance-none cursor-pointer")}
+              >
+                <option value="">All accounts</option>
+                {accounts.map((a) => (
+                  <option key={a.id} value={String(a.id)}>{a.name}</option>
+                ))}
+              </select>
+              <span className="material-symbols-outlined absolute right-3.5 top-1/2 -translate-y-1/2 text-on-surface-variant/50 text-sm pointer-events-none">expand_more</span>
+            </div>
+          </div>
+
+          {/* Amount Range */}
+          <div className="space-y-2">
+            <label className="text-xs font-bold text-on-surface-variant uppercase tracking-widest">Amount Range</label>
             <div className="grid grid-cols-2 gap-3">
-              {cadenceOptions.map((opt) => (
-                <button
-                  key={opt}
-                  onClick={() => setSelectedCadence(opt)}
-                  className={cn(
-                    "px-4 py-2.5 rounded-lg text-sm font-medium transition-colors",
-                    selectedCadence === opt
-                      ? "bg-primary-container text-on-primary"
-                      : "bg-surface-container text-on-secondary-container hover:bg-surface-container-high"
-                  )}
-                >
-                  {opt}
-                </button>
-              ))}
+              <div className="relative">
+                <div className="absolute left-3.5 top-1/2 -translate-y-1/2 text-on-surface-variant/50 text-sm">$</div>
+                <input
+                  value={amountMin}
+                  onChange={(e) => setAmountMin(e.target.value.replace(/[^0-9.]/g, ""))}
+                  className={cn(inputClass, "pl-7")}
+                  placeholder="Min"
+                  type="text"
+                  inputMode="decimal"
+                />
+              </div>
+              <div className="relative">
+                <div className="absolute left-3.5 top-1/2 -translate-y-1/2 text-on-surface-variant/50 text-sm">$</div>
+                <input
+                  value={amountMax}
+                  onChange={(e) => setAmountMax(e.target.value.replace(/[^0-9.]/g, ""))}
+                  className={cn(inputClass, "pl-7")}
+                  placeholder="Max"
+                  type="text"
+                  inputMode="decimal"
+                />
+              </div>
             </div>
-          </div>
-
-          {/* Description */}
-          <div className="space-y-2">
-            <label className="block text-sm font-semibold text-on-surface uppercase tracking-wider">
-              Description
-            </label>
-            <textarea
-              className="w-full bg-surface-container-low border-none rounded-xl px-4 py-3 focus:ring-1 focus:ring-primary-container outline-none resize-none"
-              placeholder="Keywords in notes..."
-              rows={3}
-            />
-          </div>
-
-          {/* Toggle: Current month only */}
-          <div className="flex items-center justify-between p-4 bg-surface-container-low rounded-xl">
-            <div>
-              <span className="block text-sm font-semibold text-on-surface">
-                Show only current month
-              </span>
-              <span className="text-xs text-on-surface-variant">
-                Limit visibility to Oct 2023
-              </span>
-            </div>
-            <button
-              onClick={() => setCurrentMonthOnly(!currentMonthOnly)}
-              className={cn(
-                "w-12 h-6 rounded-full relative transition-colors duration-200",
-                currentMonthOnly ? "bg-tertiary-fixed" : "bg-surface-dim"
-              )}
-            >
-              <div
-                className={cn(
-                  "absolute top-1 left-1 w-4 h-4 rounded-full transition-transform duration-200 ease-in-out",
-                  currentMonthOnly
-                    ? "translate-x-6 bg-on-tertiary-fixed"
-                    : "translate-x-0 bg-on-surface-variant"
-                )}
-              />
-            </button>
-          </div>
-
-          {/* Toggle: Paid status */}
-          <div className="flex items-center justify-between p-4 bg-surface-container-low rounded-xl">
-            <div>
-              <span className="block text-sm font-semibold text-on-surface uppercase tracking-wider">
-                Paid Status
-              </span>
-              <span className="text-xs text-on-surface-variant">
-                Show only completed payments
-              </span>
-            </div>
-            <button
-              onClick={() => setPaidOnly(!paidOnly)}
-              className={cn(
-                "w-12 h-6 rounded-full relative transition-colors duration-200",
-                paidOnly ? "bg-tertiary-fixed" : "bg-surface-dim"
-              )}
-            >
-              <div
-                className={cn(
-                  "absolute top-1 left-1 w-4 h-4 rounded-full transition-transform duration-200 ease-in-out",
-                  paidOnly
-                    ? "translate-x-6 bg-on-tertiary-fixed"
-                    : "translate-x-0 bg-on-surface-variant"
-                )}
-              />
-            </button>
           </div>
         </div>
 
         {/* Footer */}
         <div className="p-8 border-t border-outline-variant/10 grid grid-cols-2 gap-4">
           <button
-            onClick={() => onOpenChange(false)}
+            onClick={handleReset}
             className="py-3 px-4 rounded-lg bg-secondary-container text-on-secondary-container font-semibold text-sm hover:opacity-80 transition-opacity"
           >
             Reset
           </button>
           <button
-            onClick={() => {
-              onOpenChange(false);
-              toast.custom(() => (
-                <div className="flex items-center gap-4 bg-surface-container-lowest shadow-ambient p-4 pr-6 rounded-xl border-l-4 border-[#4edea3]">
-                  <div className="w-10 h-10 bg-tertiary-fixed rounded-lg flex items-center justify-center shrink-0">
-                    <span className="material-symbols-outlined text-on-tertiary-fixed font-bold">check</span>
-                  </div>
-                  <div className="flex flex-col">
-                    <p className="text-on-surface font-bold text-sm tracking-tight">Filters Applied</p>
-                    <p className="text-on-surface-variant text-xs font-medium">Results updated</p>
-                  </div>
-                </div>
-              ), { position: "bottom-left", duration: 4000 });
-            }}
-            className="py-3 px-4 rounded-lg bg-primary-container text-on-primary font-semibold text-sm shadow-lg shadow-primary-container/20 hover:scale-[1.02] transition-transform"
+            onClick={handleApply}
+            className="py-3 px-4 rounded-lg bg-primary-container text-on-primary font-semibold text-sm shadow-ambient hover:opacity-95 active:scale-[0.98] transition-all"
           >
             Apply Filters
           </button>

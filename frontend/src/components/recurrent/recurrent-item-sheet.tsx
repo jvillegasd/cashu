@@ -74,7 +74,7 @@ export function RecurrentItemSheet({ open, onOpenChange, item }: RecurrentItemSh
   const [notes, setNotes] = useState("");
   const [errors, setErrors] = useState<FormErrors>({});
 
-  const allCategories = categoryGroups.flatMap((g) => g.categories);
+  const allCategories = categoryGroups.flatMap((g: { categories: { id: number; name: string }[] }) => g.categories);
 
   function clearError(field: keyof FormErrors) {
     setErrors((prev) => ({ ...prev, [field]: undefined }));
@@ -266,7 +266,7 @@ export function RecurrentItemSheet({ open, onOpenChange, item }: RecurrentItemSh
                   <input
                     value={billingDate}
                     onChange={(e) => { setBillingDate(e.target.value); clearError("billingDate"); }}
-                    className={cn(inputBase, errors.billingDate && inputError)}
+                    className={cn(inputBase, "pr-12 [&::-webkit-calendar-picker-indicator]:opacity-0 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:right-0 [&::-webkit-calendar-picker-indicator]:w-12 [&::-webkit-calendar-picker-indicator]:h-full [&::-webkit-calendar-picker-indicator]:cursor-pointer", errors.billingDate && inputError)}
                     type="date"
                   />
                   <span className="material-symbols-outlined absolute right-4 top-1/2 -translate-y-1/2 text-on-surface-variant text-sm pointer-events-none">calendar_today</span>
@@ -281,9 +281,9 @@ export function RecurrentItemSheet({ open, onOpenChange, item }: RecurrentItemSh
               </div>
               <button
                 onClick={() => { setLastDayOfMonth(!lastDayOfMonth); clearError("billingDate"); }}
-                className={cn("w-12 h-6 rounded-full relative transition-colors duration-200", lastDayOfMonth ? "bg-tertiary-fixed" : "bg-surface-dim")}
+                className={cn("w-11 h-6 rounded-full relative transition-colors duration-200", lastDayOfMonth ? "bg-tertiary-fixed" : "bg-surface-dim")}
               >
-                <div className={cn("absolute top-1 left-1 w-4 h-4 rounded-full transition-transform duration-200 ease-in-out", lastDayOfMonth ? "translate-x-6 bg-on-tertiary-fixed" : "translate-x-0 bg-on-surface-variant")} />
+                <div className={cn("absolute top-1 left-1 w-4 h-4 rounded-full transition-transform duration-200 ease-in-out", lastDayOfMonth ? "translate-x-[18px] bg-on-tertiary-fixed" : "translate-x-0 bg-on-surface-variant")} />
               </button>
             </div>
           </div>
@@ -294,14 +294,14 @@ export function RecurrentItemSheet({ open, onOpenChange, item }: RecurrentItemSh
               <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Category</label>
               <select value={category} onChange={(e) => setCategory(e.target.value)} className={cn(inputBase, "appearance-none")}>
                 <option value="">Select...</option>
-                {allCategories.map((c) => (<option key={c.id} value={c.id}>{c.name}</option>))}
+                {allCategories.map((c: { id: number; name: string }) => (<option key={c.id} value={c.id}>{c.name}</option>))}
               </select>
             </div>
             <div className="space-y-2">
               <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Paid From</label>
               <select value={account} onChange={(e) => setAccount(e.target.value)} className={cn(inputBase, "appearance-none")}>
                 <option value="">Select...</option>
-                {accounts.map((a) => (<option key={a.id} value={a.id}>{a.name}</option>))}
+                {accounts.map((a: { id: number; name: string }) => (<option key={a.id} value={a.id}>{a.name}</option>))}
               </select>
             </div>
           </div>

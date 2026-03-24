@@ -50,10 +50,11 @@ export interface ApiTransaction {
   amount: number;
   currency: string;
   notes: string;
-  is_income: boolean;
   account_id: number;
   category_id: number | null;
   recurrent_id: number | null;
+  account: { id: number; name: string };
+  category: { id: number; name: string; treat_as_income: boolean; hidden: boolean; category_group: { id: number; name: string; treat_as_income: boolean; hidden: boolean } | null } | null;
   created_at: string;
   updated_at: string | null;
 }

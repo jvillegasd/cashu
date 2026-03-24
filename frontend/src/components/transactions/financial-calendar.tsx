@@ -111,7 +111,7 @@ function DayPopover({
                 entry.isIncome ? "text-on-tertiary-fixed-variant" : "text-on-surface"
               }`}
             >
-              {entry.isIncome ? "+" : "-"}{formatCurrency(Math.abs(entry.amount))}
+              {formatCurrency(entry.amount)}
             </span>
           </div>
         ))}
@@ -123,7 +123,7 @@ function DayPopover({
           Day Total
         </span>
         <span className={`text-sm font-bold ${dayTotal >= 0 ? "text-on-tertiary-fixed-variant" : "text-on-surface"}`}>
-          {dayTotal >= 0 ? "+" : ""}{formatCurrency(dayTotal)}
+          {formatCurrency(dayTotal)}
         </span>
       </div>
     </div>
@@ -228,8 +228,7 @@ export function FinancialCalendar({ transactions, month }: FinancialCalendarProp
                         }`}
                       >
                         {entry.label}{" "}
-                        {entry.isIncome ? "+" : "-"}
-                        {formatCurrency(Math.abs(entry.amount))}
+                        {formatCurrency(entry.amount)}
                       </div>
                     ))}
                   </div>

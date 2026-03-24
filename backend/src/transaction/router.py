@@ -1,25 +1,17 @@
 """Transaction domain API endpoints."""
 
-from typing import Annotated
-
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, status
 from src.dependencies import (
     PaginationDependency,
     TenantableUnitOfWorkDependency,
-    get_filters_with_filter_set,
 )
 from src.pagination import PaginationResponse
-from src.schemas import QueryFilter
-from src.transaction.dependencies import TransactionFilterSet
+from src.transaction.dependencies import TransactionFiltersDep
 from src.transaction.schemas import (
     TransactionCreateIn,
     TransactionOut,
     TransactionUpdateIn,
 )
-
-TransactionFiltersDep = Annotated[
-    list[QueryFilter], Depends(get_filters_with_filter_set(TransactionFilterSet))
-]
 
 router = APIRouter(prefix="/transactions", tags=["Transactions"])
 

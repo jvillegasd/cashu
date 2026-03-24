@@ -1,8 +1,46 @@
-import { periodSummary } from "@/lib/mock-data";
+"use client";
+
+import { usePeriodSummary } from "@/hooks/use-dashboard";
 import { formatCurrency } from "@/lib/currency";
 
 export function PeriodSummaryCard() {
-  const data = periodSummary;
+  const { data, isLoading } = usePeriodSummary();
+
+  const isEmpty = data && data.incomeEarned === 0 && data.incomeProjected === 0 &&
+    data.expensesRecurring === 0 && data.expensesOther === 0 &&
+    data.currentNet === 0 && data.projectedNet === 0;
+
+  if (isLoading || !data) {
+    return (
+      <section className="bg-surface-container-lowest shadow-ambient rounded-xl p-6 animate-pulse">
+        <div className="h-4 bg-surface-container-low rounded w-32 mb-6" />
+        <div className="space-y-3">
+          {[...Array(5)].map((_, i) => (
+            <div key={i} className="h-4 bg-surface-container-low rounded" />
+          ))}
+        </div>
+      </section>
+    );
+  }
+
+  if (isEmpty) {
+    return (
+      <section className="bg-surface-container-lowest shadow-ambient rounded-xl p-6" data-testid="period-summary-empty">
+        <h2 className="text-xs font-bold uppercase tracking-widest text-on-surface-variant mb-6 pb-2 border-b border-outline-variant/50">
+          Period Summary
+        </h2>
+        <div className="flex flex-col items-center justify-center py-8 text-center">
+          <span className="material-symbols-outlined text-3xl text-on-surface-variant/40 mb-3">
+            query_stats
+          </span>
+          <p className="text-sm font-medium text-on-surface-variant mb-1">No activity yet</p>
+          <p className="text-xs text-on-surface-variant/60 max-w-[200px]">
+            Add transactions to see your period summary here.
+          </p>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section className="bg-surface-container-lowest shadow-ambient rounded-xl p-6">
@@ -73,16 +111,16 @@ export function PeriodSummaryCard() {
           <span className="text-xs font-bold uppercase text-on-surface-variant">
             Current Net
           </span>
-          <span className="text-lg font-black text-on-tertiary-fixed-variant">
-            +{formatCurrency(data.currentNet)}
+          <span className={`text-lg font-black ${data.currentNet >= 0 ? "text-on-tertiary-fixed-variant" : "text-error"}`}>
+            {data.currentNet >= 0 ? "+" : ""}{formatCurrency(data.currentNet)}
           </span>
         </div>
         <div className="flex justify-between items-center">
           <span className="text-xs font-bold uppercase text-on-surface-variant">
             Projected Net
           </span>
-          <span className="text-sm font-bold">
-            +{formatCurrency(data.projectedNet)}
+          <span className={`text-sm font-bold ${data.projectedNet >= 0 ? "" : "text-error"}`}>
+            {data.projectedNet >= 0 ? "+" : ""}{formatCurrency(data.projectedNet)}
           </span>
         </div>
       </div>

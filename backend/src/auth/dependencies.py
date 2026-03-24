@@ -18,9 +18,9 @@ from src.auth.schemas import (
     UserOut,
 )
 from src.auth.settings import auth_settings
-from src.dependencies import UnitOfWorkDependency
 from src.tenant.exceptions import TenantNameTaken
 from src.tenant.schemas import TenantWithUserCreateIn
+from src.unit_of_work import UnitOfWorkDependency
 
 
 async def valid_tenant_with_user_create(

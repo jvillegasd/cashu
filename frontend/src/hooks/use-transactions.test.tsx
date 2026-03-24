@@ -7,62 +7,35 @@ vi.mock("@/lib/api-client", () => ({
     get: vi.fn(),
     post: vi.fn(),
     put: vi.fn(),
+    patch: vi.fn(),
     delete: vi.fn(),
-    interceptors: { request: { use: vi.fn() }, response: { use: vi.fn() } },
+    request: vi.fn(),
+    raw: vi.fn(),
   },
 }));
 
 import apiClient from "@/lib/api-client";
 import { useTransactionsForDisplay } from "./use-transactions";
-import type { PaginatedResponse, ApiTransaction, ApiCategoryGroup, ApiAccount } from "@/types/api";
-
-const mockGroups: PaginatedResponse<ApiCategoryGroup> = {
-  items: [
-    {
-      id: 1, name: "Housing", description: "", treat_as_income: false, hidden: false,
-      categories: [
-        { id: 10, name: "Rent", description: "", treat_as_income: false, hidden: false, category_group_id: 1, created_at: "", updated_at: null },
-      ],
-      created_at: "", updated_at: null,
-    },
-    {
-      id: 2, name: "Income", description: "", treat_as_income: true, hidden: false,
-      categories: [
-        { id: 20, name: "Salary", description: "", treat_as_income: true, hidden: false, category_group_id: 2, created_at: "", updated_at: null },
-      ],
-      created_at: "", updated_at: null,
-    },
-  ],
-  total: 2, page: -1, page_size: 20, total_pages: 1, has_next: false, has_prev: false,
-};
-
-const mockAccounts: PaginatedResponse<ApiAccount> = {
-  items: [
-    { id: 100, name: "Main Checking", type: "cash", balance: 5000, currency: "USD", status: "active", created_at: "", updated_at: null },
-  ],
-  total: 1, page: -1, page_size: 20, total_pages: 1, has_next: false, has_prev: false,
-};
+import type { PaginatedResponse, ApiTransaction } from "@/types/api";
 
 const mockTransactions: PaginatedResponse<ApiTransaction> = {
   items: [
-    { id: 1, date: "2024-03-15", payee: "Landlord", amount: -1500, currency: "USD", notes: "March rent", is_income: false, account_id: 100, category_id: 10, recurrent_id: null, created_at: "", updated_at: null },
-    { id: 2, date: "2024-03-01", payee: "ACME Corp", amount: 5000, currency: "USD", notes: "", is_income: true, account_id: 100, category_id: 20, recurrent_id: 5, created_at: "", updated_at: null },
-    { id: 3, date: "2024-03-10", payee: "Unknown Shop", amount: -50, currency: "USD", notes: "", is_income: false, account_id: 100, category_id: null, recurrent_id: null, created_at: "", updated_at: null },
+    { id: 1, date: "2024-03-15", payee: "Landlord", amount: -1500, currency: "USD", notes: "March rent", account_id: 100, category_id: 10, recurrent_id: null, account: { id: 100, name: "Main Checking" }, category: { id: 10, name: "Rent", treat_as_income: false, hidden: false, category_group: { id: 1, name: "Housing", treat_as_income: false, hidden: false } }, created_at: "", updated_at: null },
+    { id: 2, date: "2024-03-01", payee: "ACME Corp", amount: 5000, currency: "USD", notes: "", account_id: 100, category_id: 20, recurrent_id: 5, account: { id: 100, name: "Main Checking" }, category: { id: 20, name: "Salary", treat_as_income: true, hidden: false, category_group: { id: 2, name: "Income", treat_as_income: true, hidden: false } }, created_at: "", updated_at: null },
+    { id: 3, date: "2024-03-10", payee: "Unknown Shop", amount: -50, currency: "USD", notes: "", account_id: 100, category_id: null, recurrent_id: null, account: { id: 100, name: "Main Checking" }, category: null, created_at: "", updated_at: null },
   ],
   total: 3, page: 1, page_size: 10, total_pages: 1, has_next: false, has_prev: false,
 };
 
 beforeEach(() => {
   vi.mocked(apiClient.get).mockImplementation((url: string) => {
-    if (url === "/transactions") return Promise.resolve({ data: mockTransactions });
-    if (url === "/category-groups") return Promise.resolve({ data: mockGroups });
-    if (url === "/accounts") return Promise.resolve({ data: mockAccounts });
+    if (url === "/transactions") return Promise.resolve(mockTransactions);
     return Promise.reject(new Error(`Unexpected URL: ${url}`));
   });
 });
 
 describe("useTransactionsForDisplay", () => {
-  it("resolves category names from IDs", async () => {
+  it("maps category_name to category", async () => {
     const { result } = renderHook(() => useTransactionsForDisplay(), { wrapper: createWrapper() });
 
     await waitFor(() => expect(result.current.transactions.length).toBeGreaterThan(0));
@@ -71,7 +44,7 @@ describe("useTransactionsForDisplay", () => {
     expect(result.current.transactions[1].category).toBe("Salary");
   });
 
-  it("resolves account names from IDs", async () => {
+  it("maps account_name to account", async () => {
     const { result } = renderHook(() => useTransactionsForDisplay(), { wrapper: createWrapper() });
 
     await waitFor(() => expect(result.current.transactions.length).toBeGreaterThan(0));
@@ -79,7 +52,7 @@ describe("useTransactionsForDisplay", () => {
     expect(result.current.transactions[0].account).toBe("Main Checking");
   });
 
-  it("resolves category group names", async () => {
+  it("maps category_group_name to categoryGroup", async () => {
     const { result } = renderHook(() => useTransactionsForDisplay(), { wrapper: createWrapper() });
 
     await waitFor(() => expect(result.current.transactions.length).toBeGreaterThan(0));
@@ -88,7 +61,7 @@ describe("useTransactionsForDisplay", () => {
     expect(result.current.transactions[1].categoryGroup).toBe("Income");
   });
 
-  it("handles null category_id as Uncategorized", async () => {
+  it("handles null category_name as Uncategorized", async () => {
     const { result } = renderHook(() => useTransactionsForDisplay(), { wrapper: createWrapper() });
 
     await waitFor(() => expect(result.current.transactions.length).toBe(3));
@@ -121,12 +94,23 @@ describe("useTransactionsForDisplay", () => {
     });
   });
 
-  it("transforms is_income to isIncome", async () => {
+  it("derives isIncome from category treat_as_income", async () => {
     const { result } = renderHook(() => useTransactionsForDisplay(), { wrapper: createWrapper() });
 
     await waitFor(() => expect(result.current.transactions.length).toBeGreaterThan(0));
 
-    expect(result.current.transactions[0].isIncome).toBe(false);
-    expect(result.current.transactions[1].isIncome).toBe(true);
+    expect(result.current.transactions[0].isIncome).toBe(false); // Rent — not income
+    expect(result.current.transactions[1].isIncome).toBe(true);  // Salary — income category
+    expect(result.current.transactions[2].isIncome).toBe(false); // No category — defaults to false
+  });
+
+  it("derives isTrackable from category hidden flags", async () => {
+    const { result } = renderHook(() => useTransactionsForDisplay(), { wrapper: createWrapper() });
+
+    await waitFor(() => expect(result.current.transactions.length).toBeGreaterThan(0));
+
+    expect(result.current.transactions[0].isTrackable).toBe(true);  // Rent — not hidden
+    expect(result.current.transactions[1].isTrackable).toBe(true);  // Salary — not hidden
+    expect(result.current.transactions[2].isTrackable).toBe(true);  // No category — trackable by default
   });
 });

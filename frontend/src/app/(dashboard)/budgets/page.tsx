@@ -6,6 +6,7 @@ import type { BudgetGroup } from "@/types";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { useBudgetsForDisplay, useCopyBudget } from "@/hooks/use-budgets";
 import { TableSkeleton, QueryError } from "@/components/shared/page-skeleton";
+import { EmptyState } from "@/components/shared/empty-state";
 import { formatCurrency } from "@/lib/currency";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
@@ -85,9 +86,9 @@ function CopyBudgetDialog({ open, onOpenChange, currentMonth }: { open: boolean;
             </div>
             <button
               onClick={() => setOverwriteAll(!overwriteAll)}
-              className={cn("w-12 h-6 rounded-full relative transition-colors duration-200", overwriteAll ? "bg-tertiary-fixed" : "bg-surface-dim")}
+              className={cn("w-11 h-6 rounded-full relative transition-colors duration-200", overwriteAll ? "bg-tertiary-fixed" : "bg-surface-dim")}
             >
-              <div className={cn("absolute top-1 left-1 w-4 h-4 rounded-full transition-transform duration-200 ease-in-out", overwriteAll ? "translate-x-6 bg-on-tertiary-fixed" : "translate-x-0 bg-on-surface-variant")} />
+              <div className={cn("absolute top-1 left-1 w-4 h-4 rounded-full transition-transform duration-200 ease-in-out", overwriteAll ? "translate-x-[18px] bg-on-tertiary-fixed" : "translate-x-0 bg-on-surface-variant")} />
             </button>
           </div>
 
@@ -387,6 +388,27 @@ export default function BudgetsPage() {
 
   if (isLoading) return <div className="max-w-[1440px] mx-auto"><div className="flex flex-col gap-4 mb-10"><h1 className="text-[3.5rem] font-bold tracking-tight leading-none text-on-surface">Budget Overview</h1></div><TableSkeleton rows={8} /></div>;
   if (isError) return <div className="max-w-[1440px] mx-auto"><div className="flex flex-col gap-4 mb-10"><h1 className="text-[3.5rem] font-bold tracking-tight leading-none text-on-surface">Budget Overview</h1></div><QueryError message="Failed to load budgets." onRetry={() => refetch()} /></div>;
+
+  if (budgetInflow.length === 0 && budgetOutflow.length === 0) {
+    return (
+      <div className="max-w-[1440px] mx-auto">
+        <div className="flex flex-col gap-4 mb-10">
+          <h1 className="text-[3.5rem] font-bold tracking-tight leading-none text-on-surface">
+            Budget Overview
+          </h1>
+          <p className="text-on-surface-variant text-lg max-w-2xl">
+            Manage your financial allocations and monitor real-time spending versus targets.
+          </p>
+        </div>
+        <EmptyState
+          icon="savings"
+          title="No budgets for this period"
+          description="Create categories first, then set up budgets to track your spending against targets."
+          action={{ label: "Set Up Categories", href: "/categories" }}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="max-w-[1440px] mx-auto">

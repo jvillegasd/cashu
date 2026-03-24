@@ -723,7 +723,7 @@ class BaseRepository(Generic[T]):
             SQLAlchemy filter condition, or None if the operation cannot be applied
         """
         op_args_numbers: int = len(signature(raw_filter.operation).parameters)
-        if op_args_numbers == 2 and raw_filter.value:
+        if op_args_numbers == 2 and raw_filter.value is not None:
             return raw_filter.operation(column, raw_filter.value)
 
         return raw_filter.operation(column)

@@ -10,9 +10,7 @@ async function proxyRequest(request: NextRequest) {
   const accessToken = cookieStore.get("access_token")?.value;
   const refreshToken = cookieStore.get("refreshToken")?.value;
 
-  const headers: Record<string, string> = {
-    "content-type": request.headers.get("content-type") || "application/json",
-  };
+  const headers: Record<string, string> = {};
 
   if (accessToken) {
     headers["authorization"] = `Bearer ${accessToken}`;

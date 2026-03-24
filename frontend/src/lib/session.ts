@@ -73,7 +73,7 @@ export const verifySession = cache(async (): Promise<void> => {
   const refreshed = await refreshSession();
   if (refreshed) return;
 
-  redirect("/login");
+  redirect("/api/auth/signout");
 });
 
 // --- User fetching (memoized per request) ---

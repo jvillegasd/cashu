@@ -81,8 +81,8 @@ Auto-commits on clean exit, rolls back on exception.
 
 | Dependency | Type | Usage |
 |---|---|---|
-| `UnitOfWorkDependency` | `IUnitOfWork` | Public endpoints (no tenant context) |
-| `TenantableUnitOfWorkDependency` | `IUnitOfWork` | Tenant-scoped endpoints (reads `tenant_id` from JWT) |
+| `UnitOfWorkDependency` | `IUnitOfWork` | Public endpoints (no tenant context). Defined in `src/unit_of_work.py`, re-exported from `src/dependencies.py` |
+| `TenantableUnitOfWorkDependency` | `IUnitOfWork` | Tenant-scoped endpoints (reads `tenant_id` from JWT via `verified_user`) |
 | `TenantableTenantDependency` | `int` | Returns just the `tenant_id` |
 | `PaginationDependency` | `PaginationParams` | Standard pagination from query params |
 

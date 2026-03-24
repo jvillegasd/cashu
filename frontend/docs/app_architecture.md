@@ -114,19 +114,20 @@ Session restore on mount: attempts `PUT /auth/tokens` (refresh), then `GET /auth
 
 ## Middleware
 
-`src/middleware.ts` — Next.js middleware for route protection:
+`src/proxy.ts` — Next.js middleware (renamed from `middleware.ts` for Next.js 16) for route protection:
 
-- Checks for `refreshToken` cookie (set by backend)
+- Checks for `access_token` httpOnly cookie
 - Unauthenticated users → redirected to `/login`
 - Authenticated users on `/login` → redirected to `/`
 - `/register` blocked when `NEXT_PUBLIC_ENABLE_REGISTRATION` is not `true`
+- If session verification fails server-side (stale cookies), `verifySession()` redirects to `/api/auth/signout` which clears cookies and redirects to `/login`
 
 ## Providers
 
 Root layout (`src/app/layout.tsx`) wraps the app with:
 
 1. `QueryProvider` — TanStack Query client (staleTime: 60s, no refetch on focus)
-2. `AuthProvider` — JWT auth context
+2. `AuthProvider` — Receives `initialUser` from server-side `getUser()`
 3. `Toaster` — Sonner toast notifications
 
 ## Component Patterns

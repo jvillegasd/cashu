@@ -121,7 +121,7 @@ migrate: ## Run database migrations
 
 seed: ## Run database seeding
 	@echo "$(BLUE)Running database seeding...$(NC)"
-	@docker compose -f $(COMPOSE_FILE) exec $(SERVICE_APP) python -m seeds.seeder
+	@docker compose -f $(COMPOSE_FILE) exec $(SERVICE_APP) python -m seeds.seeder --seeds-path /backend/seeds --json-only --silent-error
 
 # Backup/Restore Commands
 backup: ## Backup database

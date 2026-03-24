@@ -5,8 +5,10 @@ This module provides a Unit of Work pattern that manages database sessions
 and provides transaction management capabilities similar to C#'s DbContext.
 """
 
-from typing import Optional, TypeVar
+from collections.abc import AsyncGenerator
+from typing import Annotated, Optional, TypeVar
 
+from fastapi import Depends
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from src.account.repositories import AccountRepository
 from src.auth.repositories import AuthRefreshTokenRepository, AuthUserRepository
@@ -233,3 +235,26 @@ class UnitOfWork(IUnitOfWork):
         self.security_role_permissions = SecurityRolePermissionRepository(self.session)
         self.tenants = TenantRepository(self.session)
         self.global_tenant_invitations = GlobalTenantInvitationRepository(self.session)
+
+
+async def get_unit_of_work() -> AsyncGenerator[IUnitOfWork, None]:
+    """Dependency injection for IUnitOfWork.
+
+    Provides a UnitOfWork instance with automatic transaction management.
+    Does not include tenant context — for tenantable endpoints, use
+    get_tenantable_unit_of_work from src.dependencies instead.
+    """
+    uow = UnitOfWork()
+
+    try:
+        await uow.begin()
+        yield uow
+        await uow.commit()
+    except Exception:
+        await uow.rollback()
+        raise
+    finally:
+        await uow.close()
+
+
+UnitOfWorkDependency = Annotated[IUnitOfWork, Depends(get_unit_of_work)]

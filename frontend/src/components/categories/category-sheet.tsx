@@ -5,7 +5,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { useAllCategoryGroups, useCreateCategory, useUpdateCategory } from "@/hooks/use-categories";
-import type { Category } from "@/types";
+import type { Category, CategoryGroup } from "@/types";
 
 interface CategorySheetProps {
   open: boolean;
@@ -48,7 +48,7 @@ export function CategorySheet({ open, onOpenChange, category }: CategorySheetPro
   const updateCategory = useUpdateCategory();
 
   const parentGroup = category
-    ? categoryGroups.find((g) => g.categories.some((c) => c.id === category.id))
+    ? categoryGroups.find((g: CategoryGroup) => g.categories.some((c: Category) => c.id === category.id))
     : null;
 
   const [name, setName] = useState(category?.name ?? "");
@@ -58,7 +58,7 @@ export function CategorySheet({ open, onOpenChange, category }: CategorySheetPro
   const [ownHidden, setOwnHidden] = useState(category?.hidden ?? false);
   const [error, setError] = useState("");
 
-  const selectedGroup = categoryGroups.find((g) => String(g.id) === groupId);
+  const selectedGroup = categoryGroups.find((g: CategoryGroup) => String(g.id) === groupId);
   const treatAsIncome = selectedGroup ? selectedGroup.treatAsIncome : ownTreatAsIncome;
   const hidden = selectedGroup ? selectedGroup.hidden : ownHidden;
   const isSaving = createCategory.isPending || updateCategory.isPending;
@@ -140,7 +140,7 @@ export function CategorySheet({ open, onOpenChange, category }: CategorySheetPro
                 className={cn(inputClass, "appearance-none cursor-pointer")}
               >
                 <option value="">None (Ungrouped)</option>
-                {categoryGroups.map((g) => (
+                {categoryGroups.map((g: CategoryGroup) => (
                   <option key={g.id} value={String(g.id)}>{g.name}</option>
                 ))}
               </select>
@@ -173,28 +173,28 @@ export function CategorySheet({ open, onOpenChange, category }: CategorySheetPro
           ) : (
             /* Own settings (editable, ungrouped) */
             <>
-              <div className="flex items-center justify-between py-4 border-t border-outline-variant/15">
+              <div className="flex items-center justify-between gap-4 py-4 border-t border-outline-variant/15">
                 <div>
                   <p className="text-sm font-semibold text-on-surface">Treat as Income</p>
                   <p className="text-xs text-on-surface-variant">Record credits instead of debits.</p>
                 </div>
                 <button
                   onClick={() => setOwnTreatAsIncome(!ownTreatAsIncome)}
-                  className={cn("w-12 h-6 rounded-full relative transition-colors duration-200", ownTreatAsIncome ? "bg-tertiary-fixed" : "bg-surface-dim")}
+                  className={cn("w-11 h-6 rounded-full relative shrink-0 transition-colors duration-200", ownTreatAsIncome ? "bg-tertiary-fixed" : "bg-surface-dim")}
                 >
-                  <div className={cn("absolute top-1 left-1 w-4 h-4 rounded-full transition-transform duration-200 ease-in-out", ownTreatAsIncome ? "translate-x-6 bg-on-tertiary-fixed" : "translate-x-0 bg-on-surface-variant")} />
+                  <div className={cn("absolute top-1 left-1 w-4 h-4 rounded-full transition-transform duration-200 ease-in-out", ownTreatAsIncome ? "translate-x-[18px] bg-on-tertiary-fixed" : "translate-x-0 bg-on-surface-variant")} />
                 </button>
               </div>
-              <div className="flex items-center justify-between py-4 border-t border-outline-variant/15">
+              <div className="flex items-center justify-between gap-4 py-4 border-t border-outline-variant/15">
                 <div>
                   <p className="text-sm font-semibold text-on-surface">Hide from Tracking</p>
                   <p className="text-xs text-on-surface-variant">Exclude from reports and budgets.</p>
                 </div>
                 <button
                   onClick={() => setOwnHidden(!ownHidden)}
-                  className={cn("w-12 h-6 rounded-full relative transition-colors duration-200", ownHidden ? "bg-error" : "bg-surface-dim")}
+                  className={cn("w-11 h-6 rounded-full relative shrink-0 transition-colors duration-200", ownHidden ? "bg-error" : "bg-surface-dim")}
                 >
-                  <div className={cn("absolute top-1 left-1 w-4 h-4 rounded-full transition-transform duration-200 ease-in-out", ownHidden ? "translate-x-6 bg-on-primary" : "translate-x-0 bg-on-surface-variant")} />
+                  <div className={cn("absolute top-1 left-1 w-4 h-4 rounded-full transition-transform duration-200 ease-in-out", ownHidden ? "translate-x-[18px] bg-on-primary" : "translate-x-0 bg-on-surface-variant")} />
                 </button>
               </div>
             </>

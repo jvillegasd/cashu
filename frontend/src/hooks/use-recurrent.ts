@@ -21,8 +21,7 @@ export function useRecurrentTransactions(filters: RecurrentFilters = {}) {
     queryKey: ["recurrent-transactions", filters],
     queryFn: () =>
       apiClient
-        .get<PaginatedResponse<ApiRecurrentTransaction>>("/recurrent-transactions", { params: filters })
-        .then((r) => r.data),
+        .get<PaginatedResponse<ApiRecurrentTransaction>>("/recurrent-transactions", { params: filters as Record<string, string | number | boolean | undefined> }),
   });
 }
 
@@ -93,7 +92,7 @@ export function useCreateRecurrent() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (data: Record<string, unknown>) =>
-      apiClient.post("/recurrent-transactions", data).then((r) => r.data),
+      apiClient.post<ApiRecurrentTransaction>("/recurrent-transactions", data),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["recurrent-transactions"] }),
   });
 }
@@ -102,7 +101,7 @@ export function useUpdateRecurrent() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, ...data }: { id: number } & Record<string, unknown>) =>
-      apiClient.put(`/recurrent-transactions/${id}`, data).then((r) => r.data),
+      apiClient.put<ApiRecurrentTransaction>(`/recurrent-transactions/${id}`, data),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["recurrent-transactions"] }),
   });
 }

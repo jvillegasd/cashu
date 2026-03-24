@@ -18,6 +18,7 @@ interface FormErrors {
   amount?: string;
   payee?: string;
   date?: string;
+  account?: string;
 }
 
 function showSuccessToast(amount: string, payee: string) {
@@ -64,7 +65,7 @@ export function AddTransactionSheet({ open, onOpenChange }: AddTransactionSheetP
   const [notes, setNotes] = useState("");
   const [errors, setErrors] = useState<FormErrors>({});
 
-  const allCategories = categoryGroups.flatMap((g) => g.categories);
+  const allCategories = categoryGroups.flatMap((g: { categories: { id: number; name: string }[] }) => g.categories);
 
   function resetForm() {
     setAmount("");
@@ -90,6 +91,9 @@ export function AddTransactionSheet({ open, onOpenChange }: AddTransactionSheetP
     if (!date) {
       newErrors.date = "Date is required";
     }
+    if (!account) {
+      newErrors.account = "Account is required";
+    }
 
     setErrors(newErrors);
 
@@ -111,7 +115,6 @@ export function AddTransactionSheet({ open, onOpenChange }: AddTransactionSheetP
         amount: type === "expense" ? -parsed : parsed,
         currency: "USD",
         notes: notes.trim(),
-        is_income: type === "income",
         account_id: account ? Number(account) : null,
         category_id: category ? Number(category) : null,
       },
@@ -166,7 +169,7 @@ export function AddTransactionSheet({ open, onOpenChange }: AddTransactionSheetP
                         : "text-on-surface-variant hover:text-on-surface"
                     )}
                   >
-                    Expense
+                    Money Out
                   </button>
                   <button
                     onClick={() => setType("income")}
@@ -177,7 +180,7 @@ export function AddTransactionSheet({ open, onOpenChange }: AddTransactionSheetP
                         : "text-on-surface-variant hover:text-on-surface"
                     )}
                   >
-                    Income
+                    Money In
                   </button>
                 </div>
                 <select className="bg-surface-container-low border-none rounded-lg py-1 px-3 text-xs font-medium text-on-surface outline-none">
@@ -219,7 +222,7 @@ export function AddTransactionSheet({ open, onOpenChange }: AddTransactionSheetP
                   value={date}
                   onChange={(e) => { setDate(e.target.value); setErrors((p) => ({ ...p, date: undefined })); }}
                   className={cn(
-                    "w-full bg-surface-container-low border-none rounded-lg p-4 text-on-surface focus:ring-2 focus:ring-primary-container/10 transition-shadow outline-none",
+                    "w-full bg-surface-container-low border-none rounded-lg p-4 pr-12 text-on-surface focus:ring-2 focus:ring-primary-container/10 transition-shadow outline-none [&::-webkit-calendar-picker-indicator]:opacity-0 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:right-0 [&::-webkit-calendar-picker-indicator]:w-12 [&::-webkit-calendar-picker-indicator]:h-full [&::-webkit-calendar-picker-indicator]:cursor-pointer",
                     errors.date && "ring-2 ring-error/30"
                   )}
                   type="date"
@@ -280,14 +283,20 @@ export function AddTransactionSheet({ open, onOpenChange }: AddTransactionSheetP
               </label>
               <select
                 value={account}
-                onChange={(e) => setAccount(e.target.value)}
-                className="w-full bg-surface-container-low border-none rounded-lg p-4 text-on-surface focus:ring-2 focus:ring-primary-container/10 appearance-none outline-none"
+                onChange={(e) => { setAccount(e.target.value); setErrors((p) => ({ ...p, account: undefined })); }}
+                className={cn(
+                  "w-full bg-surface-container-low border-none rounded-lg p-4 text-on-surface focus:ring-2 focus:ring-primary-container/10 appearance-none outline-none",
+                  errors.account && "ring-2 ring-error/30"
+                )}
               >
                 <option value="">Select...</option>
                 {accounts.map((a) => (
                   <option key={a.id} value={a.id}>{a.name}</option>
                 ))}
               </select>
+              {errors.account && (
+                <p className="text-xs font-medium text-error">{errors.account}</p>
+              )}
             </div>
           </div>
 

@@ -21,6 +21,7 @@ interface FormErrors {
   amount?: string;
   payee?: string;
   date?: string;
+  account?: string;
 }
 
 type SheetView = "edit" | "recurrence-options" | "create-recurrent";
@@ -339,7 +340,7 @@ function CreateRecurrentView({
                 <input
                   value={billingDate}
                   onChange={(e) => { setBillingDate(e.target.value); clearError("billingDate"); }}
-                  className={cn(inputBase, errors.billingDate && inputError)}
+                  className={cn(inputBase, "pr-12 [&::-webkit-calendar-picker-indicator]:opacity-0 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:right-0 [&::-webkit-calendar-picker-indicator]:w-12 [&::-webkit-calendar-picker-indicator]:h-full [&::-webkit-calendar-picker-indicator]:cursor-pointer", errors.billingDate && inputError)}
                   type="date"
                 />
                 <span className="material-symbols-outlined absolute right-4 top-1/2 -translate-y-1/2 text-on-surface-variant text-sm pointer-events-none">
@@ -357,7 +358,7 @@ function CreateRecurrentView({
             <button
               onClick={() => { setLastDayOfMonth(!lastDayOfMonth); clearError("billingDate"); }}
               className={cn(
-                "w-12 h-6 rounded-full relative transition-colors duration-200",
+                "w-11 h-6 rounded-full relative transition-colors duration-200",
                 lastDayOfMonth ? "bg-tertiary-fixed" : "bg-surface-dim"
               )}
             >
@@ -365,7 +366,7 @@ function CreateRecurrentView({
                 className={cn(
                   "absolute top-1 left-1 w-4 h-4 rounded-full transition-transform duration-200 ease-in-out",
                   lastDayOfMonth
-                    ? "translate-x-6 bg-on-tertiary-fixed"
+                    ? "translate-x-[18px] bg-on-tertiary-fixed"
                     : "translate-x-0 bg-on-surface-variant"
                 )}
               />
@@ -489,12 +490,12 @@ export function UpdateTransactionSheet({ open, onOpenChange, transaction }: Upda
     : null;
 
   const [view, setView] = useState<SheetView>("edit");
-  const [type, setType] = useState<"expense" | "income">(transaction?.isIncome ? "income" : "expense");
+  const [type, setType] = useState<"expense" | "income">(transaction && transaction.amount >= 0 ? "income" : "expense");
   const [amount, setAmount] = useState(transaction ? String(Math.abs(transaction.amount)) : "");
   const [date, setDate] = useState(transaction?.date ?? "");
   const [payee, setPayee] = useState(initialRt ? initialRt.merchant : (transaction?.payee ?? ""));
-  const [category, setCategory] = useState(transaction?.category ?? "");
-  const [account, setAccount] = useState(transaction?.account ?? "");
+  const [category, setCategory] = useState(transaction?.categoryId ? String(transaction.categoryId) : "");
+  const [account, setAccount] = useState(transaction?.accountId ? String(transaction.accountId) : "");
   const [notes, setNotes] = useState(transaction?.notes ?? "");
   const [errors, setErrors] = useState<FormErrors>({});
   const [linkedRecurrentId, setLinkedRecurrentId] = useState<number | null>(initialLinkedId);
@@ -527,6 +528,7 @@ export function UpdateTransactionSheet({ open, onOpenChange, transaction }: Upda
     if (!amount || isNaN(parsed) || parsed <= 0) newErrors.amount = "Enter a valid amount";
     if (!payee.trim()) newErrors.payee = "Payee is required";
     if (!date) newErrors.date = "Date is required";
+    if (!account) newErrors.account = "Account is required";
     setErrors(newErrors);
     if (Object.keys(newErrors).length > 0) {
       showErrorToast(Object.values(newErrors)[0]!);
@@ -547,7 +549,6 @@ export function UpdateTransactionSheet({ open, onOpenChange, transaction }: Upda
         amount: type === "expense" ? -parsed : parsed,
         currency: "USD",
         notes: notes.trim(),
-        is_income: type === "income",
         account_id: account ? Number(account) : null,
         category_id: category ? Number(category) : null,
         recurrent_id: linkedRecurrentId,
@@ -621,14 +622,14 @@ export function UpdateTransactionSheet({ open, onOpenChange, transaction }: Upda
                           "px-3 py-1 rounded text-xs font-medium transition-all",
                           type === "expense" ? "bg-surface-container-lowest shadow-sm text-on-surface" : "text-on-surface-variant hover:text-on-surface"
                         )}
-                      >Expense</button>
+                      >Money Out</button>
                       <button
                         onClick={() => setType("income")}
                         className={cn(
                           "px-3 py-1 rounded text-xs font-medium transition-all",
                           type === "income" ? "bg-surface-container-lowest shadow-sm text-on-surface" : "text-on-surface-variant hover:text-on-surface"
                         )}
-                      >Income</button>
+                      >Money In</button>
                     </div>
                     <select className="bg-surface-container-low border-none rounded-lg py-1 px-3 text-xs font-medium text-on-surface outline-none">
                       <option>USD</option><option>EUR</option><option>COP</option>
@@ -656,7 +657,7 @@ export function UpdateTransactionSheet({ open, onOpenChange, transaction }: Upda
                   <label className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant">Date</label>
                   <div className="relative">
                     <input value={date} onChange={(e) => { setDate(e.target.value); setErrors((p) => ({ ...p, date: undefined })); }}
-                      className={cn("w-full bg-surface-container-low border-none rounded-lg p-4 text-on-surface focus:ring-2 focus:ring-primary-container/10 transition-shadow outline-none", errors.date && "ring-2 ring-error/30")}
+                      className={cn("w-full bg-surface-container-low border-none rounded-lg p-4 pr-12 text-on-surface focus:ring-2 focus:ring-primary-container/10 transition-shadow outline-none [&::-webkit-calendar-picker-indicator]:opacity-0 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:right-0 [&::-webkit-calendar-picker-indicator]:w-12 [&::-webkit-calendar-picker-indicator]:h-full [&::-webkit-calendar-picker-indicator]:cursor-pointer", errors.date && "ring-2 ring-error/30")}
                       type="date" />
                     <span className="material-symbols-outlined absolute right-4 top-1/2 -translate-y-1/2 text-on-surface-variant pointer-events-none">calendar_today</span>
                   </div>
@@ -704,11 +705,12 @@ export function UpdateTransactionSheet({ open, onOpenChange, transaction }: Upda
                 </div>
                 <div className="space-y-2">
                   <label className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant">Account</label>
-                  <select value={account} onChange={(e) => setAccount(e.target.value)}
-                    className="w-full bg-surface-container-low border-none rounded-lg p-4 text-on-surface focus:ring-2 focus:ring-primary-container/10 appearance-none outline-none">
+                  <select value={account} onChange={(e) => { setAccount(e.target.value); setErrors((p) => ({ ...p, account: undefined })); }}
+                    className={cn("w-full bg-surface-container-low border-none rounded-lg p-4 text-on-surface focus:ring-2 focus:ring-primary-container/10 appearance-none outline-none", errors.account && "ring-2 ring-error/30")}>
                     <option value="">Select...</option>
                     {allAccounts.map((a) => (<option key={a.id} value={a.id}>{a.name}</option>))}
                   </select>
+                  {errors.account && <p className="text-xs font-medium text-error">{errors.account}</p>}
                 </div>
               </div>
 
