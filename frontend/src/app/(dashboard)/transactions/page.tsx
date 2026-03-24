@@ -499,8 +499,8 @@ export default function TransactionsPage() {
           </div>
         </div>
       ) : (
-        <div>
-          <div className="mb-4 w-64">
+        <div className="max-w-[1100px]">
+          <div className="mb-4 w-[300px]">
             <MonthNavigator month={month} onPrev={prevMonth} onNext={nextMonth} onSelect={handleMonthSelect} />
           </div>
           <FinancialCalendar
