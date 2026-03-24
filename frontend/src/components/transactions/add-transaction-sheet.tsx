@@ -111,7 +111,6 @@ export function AddTransactionSheet({ open, onOpenChange }: AddTransactionSheetP
         amount: type === "expense" ? -parsed : parsed,
         currency: "USD",
         notes: notes.trim(),
-        is_income: type === "income",
         account_id: account ? Number(account) : null,
         category_id: category ? Number(category) : null,
       },

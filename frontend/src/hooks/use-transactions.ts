@@ -28,19 +28,25 @@ export function useTransactionsForDisplay(filters: TransactionFilters = {}) {
 
   const transactions = useMemo(() => {
     if (!rawPage?.items) return [];
-    return rawPage.items.map((t): Transaction => ({
-      id: t.id,
-      date: t.date,
-      category: t.category?.name ?? "Uncategorized",
-      categoryGroup: t.category?.category_group?.name ?? "",
-      payee: t.payee,
-      amount: t.amount,
-      currency: t.currency,
-      account: t.account.name,
-      notes: t.notes,
-      isIncome: t.is_income,
-      recurrentId: t.recurrent_id ?? undefined,
-    }));
+    return rawPage.items.map((t): Transaction => {
+      const cat = t.category;
+      const isIncome = cat
+        ? cat.treat_as_income || (cat.category_group?.treat_as_income ?? false)
+        : false;
+      return {
+        id: t.id,
+        date: t.date,
+        category: cat?.name ?? "Uncategorized",
+        categoryGroup: cat?.category_group?.name ?? "",
+        payee: t.payee,
+        amount: t.amount,
+        currency: t.currency,
+        account: t.account.name,
+        notes: t.notes,
+        isIncome,
+        recurrentId: t.recurrent_id ?? undefined,
+      };
+    });
   }, [rawPage]);
 
   const pagination = rawPage

@@ -14,7 +14,7 @@ describe("AddTransactionSheet", () => {
     cy.intercept("GET", "**/accounts*", { fixture: "accounts.json" }).as("getAccounts");
     cy.intercept("POST", "**/transactions", {
       statusCode: 201,
-      body: { id: 99, date: "2024-03-15", payee: "Test", amount: -50, currency: "USD", notes: "", is_income: false, account_id: 1, category_id: 10, recurrent_id: null, created_at: "2024-01-01T00:00:00Z", updated_at: null },
+      body: { id: 99, date: "2024-03-15", payee: "Test", amount: -50, currency: "USD", notes: "", account_id: 1, category_id: 10, recurrent_id: null, account: { id: 1, name: "Main Checking" }, category: { id: 10, name: "Rent", treat_as_income: false, category_group: null }, created_at: "2024-01-01T00:00:00Z", updated_at: null },
     }).as("createTransaction");
   });
 
@@ -56,7 +56,6 @@ describe("AddTransactionSheet", () => {
     cy.wait("@createTransaction").its("request.body").should((body) => {
       expect(body.payee).to.equal("Coffee Shop");
       expect(body.amount).to.equal(-50);
-      expect(body.is_income).to.equal(false);
     });
   });
 
@@ -72,7 +71,6 @@ describe("AddTransactionSheet", () => {
 
     cy.wait("@createTransaction").its("request.body").should((body) => {
       expect(body.amount).to.equal(5000);
-      expect(body.is_income).to.equal(true);
     });
   });
 

@@ -3,7 +3,7 @@
 from datetime import date
 from typing import Optional
 
-from sqlalchemy import Boolean, Date, ForeignKey, Integer, Numeric, String
+from sqlalchemy import Date, ForeignKey, Integer, Numeric, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from src.tenant.models import TenantableBase
 
@@ -18,7 +18,6 @@ class Transaction(TenantableBase):
     amount: Mapped[float] = mapped_column(Numeric(19, 4), nullable=False)
     currency: Mapped[str] = mapped_column(String(3), nullable=False, default="USD")
     notes: Mapped[str] = mapped_column(String(1000), nullable=True, default="")
-    is_income: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     account_id: Mapped[int] = mapped_column(
         Integer, ForeignKey("account.id"), nullable=False
     )

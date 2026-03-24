@@ -530,7 +530,6 @@ export default function TransactionsPage() {
   if (filters.payee) filterParams["payee[ilike]"] = `%${filters.payee}%`;
   if (filters.category_id) filterParams["category_id[eq]"] = filters.category_id;
   if (filters.account_id) filterParams["account_id[eq]"] = filters.account_id;
-  if (filters.is_income !== undefined && filters.is_income !== null) filterParams["is_income[eq]"] = filters.is_income;
   if (filters.amount_min !== undefined) filterParams["amount[ge]"] = filters.amount_min;
   if (filters.amount_max !== undefined) filterParams["amount[le]"] = filters.amount_max;
 

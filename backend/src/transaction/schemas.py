@@ -14,9 +14,6 @@ class TransactionFilterSet(BaseFilterSet):
     payee: ClassVar[FilterField] = FilterField(
         field_name="payee", allowed_operators=["[eq]", "[ilike]"]
     )
-    is_income: ClassVar[FilterField] = FilterField(
-        field_name="is_income", allowed_operators=["[eq]"]
-    )
     account_id: ClassVar[FilterField] = FilterField(
         field_name="account_id", allowed_operators=["[eq]"]
     )
@@ -38,7 +35,6 @@ class TransactionCreateIn(Schema):
     amount: float
     currency: str = Field(default="USD", max_length=3)
     notes: str = Field(default="", max_length=1000)
-    is_income: bool = False
     account_id: int
     category_id: Optional[int] = None
     recurrent_id: Optional[int] = None
@@ -50,7 +46,6 @@ class TransactionUpdateIn(Schema):
     amount: Optional[float] = None
     currency: Optional[str] = Field(None, max_length=3)
     notes: Optional[str] = Field(None, max_length=1000)
-    is_income: Optional[bool] = None
     account_id: Optional[int] = None
     category_id: Optional[int] = None
     recurrent_id: Optional[int] = None
@@ -64,12 +59,14 @@ class _AccountRef(Schema):
 class _CategoryRef(Schema):
     id: int
     name: str
+    treat_as_income: bool = False
     category_group: Optional["_CategoryGroupRef"] = None
 
 
 class _CategoryGroupRef(Schema):
     id: int
     name: str
+    treat_as_income: bool = False
 
 
 class TransactionOut(Schema):
@@ -79,7 +76,6 @@ class TransactionOut(Schema):
     amount: float
     currency: str
     notes: str
-    is_income: bool
     account_id: int
     category_id: Optional[int] = None
     recurrent_id: Optional[int] = None

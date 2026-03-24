@@ -11,7 +11,6 @@ export interface TransactionFilterValues {
   payee?: string;
   category_id?: number;
   account_id?: number;
-  is_income?: boolean | null;
   amount_min?: number;
   amount_max?: number;
 }
@@ -30,9 +29,6 @@ export function FilterSheet({ open, onOpenChange, onApply, current }: FilterShee
   const [payee, setPayee] = useState(current?.payee ?? "");
   const [categoryId, setCategoryId] = useState(current?.category_id ? String(current.category_id) : "");
   const [accountId, setAccountId] = useState(current?.account_id ? String(current.account_id) : "");
-  const [txType, setTxType] = useState<"all" | "income" | "expense">(
-    current?.is_income === true ? "income" : current?.is_income === false ? "expense" : "all"
-  );
   const [amountMin, setAmountMin] = useState(current?.amount_min ? String(current.amount_min) : "");
   const [amountMax, setAmountMax] = useState(current?.amount_max ? String(current.amount_max) : "");
 
@@ -40,7 +36,6 @@ export function FilterSheet({ open, onOpenChange, onApply, current }: FilterShee
     setPayee("");
     setCategoryId("");
     setAccountId("");
-    setTxType("all");
     setAmountMin("");
     setAmountMax("");
     onApply({});
@@ -52,8 +47,6 @@ export function FilterSheet({ open, onOpenChange, onApply, current }: FilterShee
     if (payee.trim()) filters.payee = payee.trim();
     if (categoryId) filters.category_id = Number(categoryId);
     if (accountId) filters.account_id = Number(accountId);
-    if (txType === "income") filters.is_income = true;
-    if (txType === "expense") filters.is_income = false;
     const min = parseFloat(amountMin);
     const max = parseFloat(amountMax);
     if (!isNaN(min)) filters.amount_min = min;
@@ -96,27 +89,6 @@ export function FilterSheet({ open, onOpenChange, onApply, current }: FilterShee
                 type="text"
               />
               <span className="material-symbols-outlined absolute right-3.5 top-1/2 -translate-y-1/2 text-on-surface-variant/50 text-sm pointer-events-none">search</span>
-            </div>
-          </div>
-
-          {/* Type */}
-          <div className="space-y-2">
-            <label className="text-xs font-bold text-on-surface-variant uppercase tracking-widest">Type</label>
-            <div className="grid grid-cols-3 gap-2">
-              {(["all", "income", "expense"] as const).map((opt) => (
-                <button
-                  key={opt}
-                  onClick={() => setTxType(opt)}
-                  className={cn(
-                    "px-3 py-2.5 rounded-lg text-xs font-bold uppercase tracking-wider transition-colors",
-                    txType === opt
-                      ? "bg-primary-container text-on-primary"
-                      : "bg-surface-container-low text-on-surface-variant hover:bg-surface-container-high"
-                  )}
-                >
-                  {opt}
-                </button>
-              ))}
             </div>
           </div>
 

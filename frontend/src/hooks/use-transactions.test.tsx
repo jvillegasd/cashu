@@ -20,9 +20,9 @@ import type { PaginatedResponse, ApiTransaction } from "@/types/api";
 
 const mockTransactions: PaginatedResponse<ApiTransaction> = {
   items: [
-    { id: 1, date: "2024-03-15", payee: "Landlord", amount: -1500, currency: "USD", notes: "March rent", is_income: false, account_id: 100, category_id: 10, recurrent_id: null, account: { id: 100, name: "Main Checking" }, category: { id: 10, name: "Rent", category_group: { id: 1, name: "Housing" } }, created_at: "", updated_at: null },
-    { id: 2, date: "2024-03-01", payee: "ACME Corp", amount: 5000, currency: "USD", notes: "", is_income: true, account_id: 100, category_id: 20, recurrent_id: 5, account: { id: 100, name: "Main Checking" }, category: { id: 20, name: "Salary", category_group: { id: 2, name: "Income" } }, created_at: "", updated_at: null },
-    { id: 3, date: "2024-03-10", payee: "Unknown Shop", amount: -50, currency: "USD", notes: "", is_income: false, account_id: 100, category_id: null, recurrent_id: null, account: { id: 100, name: "Main Checking" }, category: null, created_at: "", updated_at: null },
+    { id: 1, date: "2024-03-15", payee: "Landlord", amount: -1500, currency: "USD", notes: "March rent", account_id: 100, category_id: 10, recurrent_id: null, account: { id: 100, name: "Main Checking" }, category: { id: 10, name: "Rent", treat_as_income: false, category_group: { id: 1, name: "Housing", treat_as_income: false } }, created_at: "", updated_at: null },
+    { id: 2, date: "2024-03-01", payee: "ACME Corp", amount: 5000, currency: "USD", notes: "", account_id: 100, category_id: 20, recurrent_id: 5, account: { id: 100, name: "Main Checking" }, category: { id: 20, name: "Salary", treat_as_income: true, category_group: { id: 2, name: "Income", treat_as_income: true } }, created_at: "", updated_at: null },
+    { id: 3, date: "2024-03-10", payee: "Unknown Shop", amount: -50, currency: "USD", notes: "", account_id: 100, category_id: null, recurrent_id: null, account: { id: 100, name: "Main Checking" }, category: null, created_at: "", updated_at: null },
   ],
   total: 3, page: 1, page_size: 10, total_pages: 1, has_next: false, has_prev: false,
 };
@@ -94,12 +94,13 @@ describe("useTransactionsForDisplay", () => {
     });
   });
 
-  it("transforms is_income to isIncome", async () => {
+  it("derives isIncome from category treat_as_income", async () => {
     const { result } = renderHook(() => useTransactionsForDisplay(), { wrapper: createWrapper() });
 
     await waitFor(() => expect(result.current.transactions.length).toBeGreaterThan(0));
 
-    expect(result.current.transactions[0].isIncome).toBe(false);
-    expect(result.current.transactions[1].isIncome).toBe(true);
+    expect(result.current.transactions[0].isIncome).toBe(false); // Rent — not income
+    expect(result.current.transactions[1].isIncome).toBe(true);  // Salary — income category
+    expect(result.current.transactions[2].isIncome).toBe(false); // No category — defaults to false
   });
 });

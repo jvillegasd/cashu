@@ -8,27 +8,25 @@ from src.transaction.schemas import TransactionCreateIn, TransactionUpdateIn
 
 
 class TestTransactionCreateIn:
-    def test_valid_transaction(self):
+    def test_valid_expense(self):
         data = TransactionCreateIn(
             date=date(2024, 3, 15), payee="Landlord", amount=-1500.00, account_id=1
         )
         assert data.payee == "Landlord"
         assert data.amount == -1500.00
         assert data.currency == "USD"
-        assert data.is_income is False
         assert data.category_id is None
         assert data.recurrent_id is None
 
-    def test_income_transaction(self):
+    def test_valid_income(self):
         data = TransactionCreateIn(
             date=date(2024, 3, 1),
             payee="ACME Corp",
             amount=5000.00,
             account_id=1,
-            is_income=True,
             category_id=10,
         )
-        assert data.is_income is True
+        assert data.amount == 5000.00
         assert data.category_id == 10
 
     def test_empty_payee_rejected(self):
