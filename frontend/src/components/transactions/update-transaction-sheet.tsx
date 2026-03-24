@@ -357,7 +357,7 @@ function CreateRecurrentView({
             <button
               onClick={() => { setLastDayOfMonth(!lastDayOfMonth); clearError("billingDate"); }}
               className={cn(
-                "w-12 h-6 rounded-full relative transition-colors duration-200",
+                "w-11 h-6 rounded-full relative transition-colors duration-200",
                 lastDayOfMonth ? "bg-tertiary-fixed" : "bg-surface-dim"
               )}
             >
@@ -365,7 +365,7 @@ function CreateRecurrentView({
                 className={cn(
                   "absolute top-1 left-1 w-4 h-4 rounded-full transition-transform duration-200 ease-in-out",
                   lastDayOfMonth
-                    ? "translate-x-6 bg-on-tertiary-fixed"
+                    ? "translate-x-[20px] bg-on-tertiary-fixed"
                     : "translate-x-0 bg-on-surface-variant"
                 )}
               />

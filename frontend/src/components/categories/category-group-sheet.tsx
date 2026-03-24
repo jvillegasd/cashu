@@ -147,9 +147,9 @@ export function CategoryGroupSheet({ open, onOpenChange, group }: CategoryGroupS
             </div>
             <button
               onClick={() => setTreatAsIncome(!treatAsIncome)}
-              className={cn("w-12 h-6 rounded-full relative transition-colors duration-200", treatAsIncome ? "bg-tertiary-fixed" : "bg-surface-dim")}
+              className={cn("w-11 h-6 rounded-full relative transition-colors duration-200", treatAsIncome ? "bg-tertiary-fixed" : "bg-surface-dim")}
             >
-              <div className={cn("absolute top-1 left-1 w-4 h-4 rounded-full transition-transform duration-200 ease-in-out", treatAsIncome ? "translate-x-6 bg-on-tertiary-fixed" : "translate-x-0 bg-on-surface-variant")} />
+              <div className={cn("absolute top-1 left-1 w-4 h-4 rounded-full transition-transform duration-200 ease-in-out", treatAsIncome ? "translate-x-[20px] bg-on-tertiary-fixed" : "translate-x-0 bg-on-surface-variant")} />
             </button>
           </div>
 
@@ -161,9 +161,9 @@ export function CategoryGroupSheet({ open, onOpenChange, group }: CategoryGroupS
             </div>
             <button
               onClick={() => setHidden(!hidden)}
-              className={cn("w-12 h-6 rounded-full relative transition-colors duration-200", hidden ? "bg-error" : "bg-surface-dim")}
+              className={cn("w-11 h-6 rounded-full relative transition-colors duration-200", hidden ? "bg-error" : "bg-surface-dim")}
             >
-              <div className={cn("absolute top-1 left-1 w-4 h-4 rounded-full transition-transform duration-200 ease-in-out", hidden ? "translate-x-6 bg-on-primary" : "translate-x-0 bg-on-surface-variant")} />
+              <div className={cn("absolute top-1 left-1 w-4 h-4 rounded-full transition-transform duration-200 ease-in-out", hidden ? "translate-x-[20px] bg-on-primary" : "translate-x-0 bg-on-surface-variant")} />
             </button>
           </div>
 
