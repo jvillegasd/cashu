@@ -285,7 +285,36 @@ function TransactionTable({
   );
 }
 
-function TableSidebar({ month, onPrev, onNext, onSelect, transactions: txs }: { month: Date; onPrev: () => void; onNext: () => void; onSelect: (m: Date) => void; transactions: Transaction[] }) {
+function TableSidebarSkeleton({ month, onPrev, onNext, onSelect }: { month: Date; onPrev: () => void; onNext: () => void; onSelect: (m: Date) => void }) {
+  return (
+    <div className="flex flex-col gap-4">
+      <MonthNavigator month={month} onPrev={onPrev} onNext={onNext} onSelect={onSelect} />
+      <div className="bg-surface-container-lowest rounded-lg flex flex-col overflow-hidden shadow-ambient animate-pulse">
+        <div className="bg-primary p-6">
+          <div className="h-3 bg-on-primary/20 rounded w-24 mb-4" />
+          <div className="h-7 bg-on-primary/20 rounded w-32 mb-6" />
+          <div className="pt-6 border-t border-on-primary/10 space-y-2">
+            <div className="h-3 bg-on-primary/20 rounded w-12" />
+            <div className="h-5 bg-on-primary/20 rounded w-24" />
+          </div>
+        </div>
+        <div className="p-6 space-y-4">
+          <div className="h-3 bg-surface-container-low rounded w-16" />
+          {[...Array(3)].map((_, i) => (
+            <div key={i} className="flex justify-between">
+              <div className="h-4 bg-surface-container-low rounded w-24" />
+              <div className="h-4 bg-surface-container-low rounded w-16" />
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function TableSidebar({ month, onPrev, onNext, onSelect, transactions: txs, isLoading }: { month: Date; onPrev: () => void; onNext: () => void; onSelect: (m: Date) => void; transactions: Transaction[]; isLoading: boolean }) {
+  if (isLoading) return <TableSidebarSkeleton month={month} onPrev={onPrev} onNext={onNext} onSelect={onSelect} />;
+
   const totalIncome = txs
     .filter((t) => t.isIncome)
     .reduce((sum, t) => sum + t.amount, 0);
@@ -375,7 +404,34 @@ function TableSidebar({ month, onPrev, onNext, onSelect, transactions: txs }: { 
   );
 }
 
-function CalendarSidebar({ month, onPrev, onNext, onSelect, transactions: txs }: { month: Date; onPrev: () => void; onNext: () => void; onSelect: (m: Date) => void; transactions: Transaction[] }) {
+function CalendarSidebarSkeleton({ month, onPrev, onNext, onSelect }: { month: Date; onPrev: () => void; onNext: () => void; onSelect: (m: Date) => void }) {
+  return (
+    <div className="space-y-6">
+      <MonthNavigator month={month} onPrev={onPrev} onNext={onNext} onSelect={onSelect} />
+      <div className="bg-primary rounded-xl p-6 animate-pulse">
+        <div className="h-3 bg-on-primary/20 rounded w-24 mb-3" />
+        <div className="h-8 bg-on-primary/20 rounded w-32 mb-6" />
+        <div className="h-1 bg-on-primary/20 rounded-full" />
+      </div>
+      <div className="bg-surface-container-lowest shadow-ambient rounded-xl p-6 animate-pulse">
+        <div className="h-4 bg-surface-container-low rounded w-32 mb-6" />
+        {[...Array(3)].map((_, i) => (
+          <div key={i} className="flex gap-4 mb-4">
+            <div className="w-12 h-12 bg-surface-container-low rounded" />
+            <div className="flex-1 space-y-2">
+              <div className="h-3 bg-surface-container-low rounded w-24" />
+              <div className="h-3 bg-surface-container-low rounded w-16" />
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function CalendarSidebar({ month, onPrev, onNext, onSelect, transactions: txs, isLoading }: { month: Date; onPrev: () => void; onNext: () => void; onSelect: (m: Date) => void; transactions: Transaction[]; isLoading: boolean }) {
+  if (isLoading) return <CalendarSidebarSkeleton month={month} onPrev={onPrev} onNext={onNext} onSelect={onSelect} />;
+
   const totalIncome = txs
     .filter((t) => t.isIncome)
     .reduce((sum, t) => sum + t.amount, 0);
@@ -527,8 +583,8 @@ export default function TransactionsPage() {
         {/* Sidebar */}
         <div className="col-span-12 lg:col-span-3">
           {view === "table"
-            ? <TableSidebar month={month} onPrev={prevMonth} onNext={nextMonth} onSelect={handleMonthSelect} transactions={transactions} />
-            : <CalendarSidebar month={month} onPrev={prevMonth} onNext={nextMonth} onSelect={handleMonthSelect} transactions={transactions} />
+            ? <TableSidebar month={month} onPrev={prevMonth} onNext={nextMonth} onSelect={handleMonthSelect} transactions={transactions} isLoading={isLoading} />
+            : <CalendarSidebar month={month} onPrev={prevMonth} onNext={nextMonth} onSelect={handleMonthSelect} transactions={transactions} isLoading={isLoading} />
           }
         </div>
       </div>
