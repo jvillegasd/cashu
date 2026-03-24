@@ -215,13 +215,12 @@ function TransactionTable({
                 <td className="py-4 text-right">
                   <span
                     className={
-                      tx.isIncome
+                      tx.amount >= 0
                         ? "text-on-tertiary-fixed-variant font-bold"
                         : "text-on-surface font-medium"
                     }
                   >
-                    {tx.isIncome ? "+ " : "- "}
-                    {formatCurrency(Math.abs(tx.amount))}
+                    {formatCurrency(tx.amount)}
                   </span>
                 </td>
                 <td className="py-4 text-on-surface-variant pl-4">
@@ -326,20 +325,20 @@ function TableSidebar({ month, onPrev, onNext, onSelect, transactions: txs, isLo
   if (isLoading) return <TableSidebarSkeleton month={month} onPrev={onPrev} onNext={onNext} onSelect={onSelect} />;
 
   const totalIncome = txs
-    .filter((t) => t.isIncome)
+    .filter((t) => t.amount > 0)
     .reduce((sum, t) => sum + t.amount, 0);
   const totalExpenses = txs
-    .filter((t) => !t.isIncome)
-    .reduce((sum, t) => sum + Math.abs(t.amount), 0);
-  const net = totalIncome - totalExpenses;
+    .filter((t) => t.amount < 0)
+    .reduce((sum, t) => sum + t.amount, 0);
+  const net = txs.reduce((sum, t) => sum + t.amount, 0);
 
   // Expense breakdown by category group
   const expensesByGroup: Record<string, number> = {};
   txs
-    .filter((t) => !t.isIncome)
+    .filter((t) => t.amount < 0)
     .forEach((t) => {
       expensesByGroup[t.categoryGroup] =
-        (expensesByGroup[t.categoryGroup] || 0) + Math.abs(t.amount);
+        (expensesByGroup[t.categoryGroup] || 0) + t.amount;
     });
 
   return (
@@ -394,7 +393,7 @@ function TableSidebar({ month, onPrev, onNext, onSelect, transactions: txs, isLo
                     </span>
                   </div>
                   <span className="text-sm font-bold text-on-surface">
-                    {formatCurrency(amount)}
+                    {formatCurrency(Math.abs(amount))}
                   </span>
                 </div>
               );
@@ -405,7 +404,7 @@ function TableSidebar({ month, onPrev, onNext, onSelect, transactions: txs, isLo
               Total
             </span>
             <span className="text-xl font-bold tracking-tight text-on-surface">
-              {formatCurrency(totalExpenses)}
+              {formatCurrency(Math.abs(totalExpenses))}
             </span>
           </div>
         </div>
@@ -442,13 +441,7 @@ function CalendarSidebarSkeleton({ month, onPrev, onNext, onSelect }: { month: D
 function CalendarSidebar({ month, onPrev, onNext, onSelect, transactions: txs, isLoading }: { month: Date; onPrev: () => void; onNext: () => void; onSelect: (m: Date) => void; transactions: Transaction[]; isLoading: boolean }) {
   if (isLoading) return <CalendarSidebarSkeleton month={month} onPrev={onPrev} onNext={onNext} onSelect={onSelect} />;
 
-  const totalIncome = txs
-    .filter((t) => t.isIncome)
-    .reduce((sum, t) => sum + t.amount, 0);
-  const totalExpenses = txs
-    .filter((t) => !t.isIncome)
-    .reduce((sum, t) => sum + Math.abs(t.amount), 0);
-  const savings = totalIncome - totalExpenses;
+  const savings = txs.reduce((sum, t) => sum + t.amount, 0);
   const goalPercent = Math.round((savings / 15000) * 100);
 
   return (
