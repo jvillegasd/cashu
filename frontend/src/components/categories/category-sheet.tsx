@@ -182,7 +182,7 @@ export function CategorySheet({ open, onOpenChange, category }: CategorySheetPro
                   onClick={() => setOwnTreatAsIncome(!ownTreatAsIncome)}
                   className={cn("w-11 h-6 rounded-full relative transition-colors duration-200", ownTreatAsIncome ? "bg-tertiary-fixed" : "bg-surface-dim")}
                 >
-                  <div className={cn("absolute top-1 left-1 w-4 h-4 rounded-full transition-transform duration-200 ease-in-out", ownTreatAsIncome ? "translate-x-[20px] bg-on-tertiary-fixed" : "translate-x-0 bg-on-surface-variant")} />
+                  <div className={cn("absolute top-1 left-1 w-4 h-4 rounded-full transition-transform duration-200 ease-in-out", ownTreatAsIncome ? "translate-x-[18px] bg-on-tertiary-fixed" : "translate-x-0 bg-on-surface-variant")} />
                 </button>
               </div>
               <div className="flex items-center justify-between py-4 border-t border-outline-variant/15">
@@ -194,7 +194,7 @@ export function CategorySheet({ open, onOpenChange, category }: CategorySheetPro
                   onClick={() => setOwnHidden(!ownHidden)}
                   className={cn("w-11 h-6 rounded-full relative transition-colors duration-200", ownHidden ? "bg-error" : "bg-surface-dim")}
                 >
-                  <div className={cn("absolute top-1 left-1 w-4 h-4 rounded-full transition-transform duration-200 ease-in-out", ownHidden ? "translate-x-[20px] bg-on-primary" : "translate-x-0 bg-on-surface-variant")} />
+                  <div className={cn("absolute top-1 left-1 w-4 h-4 rounded-full transition-transform duration-200 ease-in-out", ownHidden ? "translate-x-[18px] bg-on-primary" : "translate-x-0 bg-on-surface-variant")} />
                 </button>
               </div>
             </>
