@@ -73,10 +73,17 @@ export function useRecurrentForDisplay(filters: RecurrentFilters = {}) {
       currency: r.currency,
       status: r.status as RecurrentTransaction["status"],
       category: r.category_id ? (lookup.categoryName[r.category_id] ?? "Uncategorized") : "Uncategorized",
+      categoryId: r.category_id,
       categoryGroup: r.category_id
         ? (lookup.categoryGroupName[lookup.categoryToGroup[r.category_id]] ?? "")
         : "",
       account: r.account_id ? (accountMap[r.account_id] ?? "Unknown") : "Unknown",
+      accountId: r.account_id,
+      description: r.description ?? "",
+      notes: r.notes ?? "",
+      lastDayOfMonth: r.last_day_of_month,
+      startMonth: r.start_month ? r.start_month.slice(0, 7) : null,
+      endMonth: r.end_month ? r.end_month.slice(0, 7) : null,
     }));
   }, [rawPage, lookup, accountMap]);
 

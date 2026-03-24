@@ -85,6 +85,10 @@ async function proxyRequest(request: NextRequest) {
     }
   }
 
+  if (backendResponse.status === 204) {
+    return new NextResponse(null, { status: 204 });
+  }
+
   const responseBody = await backendResponse.text();
   const response = new NextResponse(responseBody, {
     status: backendResponse.status,

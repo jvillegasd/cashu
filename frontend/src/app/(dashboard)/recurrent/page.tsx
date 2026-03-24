@@ -63,9 +63,9 @@ function BurnIndicator({ monthlyBurn, totalRecurrentIncome }: { monthlyBurn: num
               </div>
 
               <div className="flex items-center gap-1.5">
-                <div className="bg-error/10 text-error px-2 py-0.5 text-[10px] font-bold flex items-center gap-1 rounded">
-                  <span className="material-symbols-outlined text-[12px]">trending_up</span>
-                  3.2%
+                <div className="bg-surface-container-low text-on-surface-variant/40 px-2 py-0.5 text-[10px] font-bold flex items-center gap-1 rounded">
+                  <span className="material-symbols-outlined text-[12px]">trending_flat</span>
+                  --%
                 </div>
                 <span className="text-[10px] text-on-surface-variant">vs last month</span>
               </div>

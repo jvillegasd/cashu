@@ -61,17 +61,17 @@ export function RecurrentItemSheet({ open, onOpenChange, item }: RecurrentItemSh
   const isSaving = createRecurrent.isPending || updateRecurrent.isPending;
 
   const [merchant, setMerchant] = useState(item?.merchant ?? "");
-  const [expectedAmount, setExpectedAmount] = useState(item ? String(item.amount) : "");
+  const [expectedAmount, setExpectedAmount] = useState(item ? String(Math.abs(item.amount)) : "");
   const [cadence, setCadence] = useState(item ? item.cadence.charAt(0).toUpperCase() + item.cadence.slice(1) : "Monthly");
   const [initialDate, setInitialDate] = useState(item?.nextBillingDate ?? "");
   const [billingDate, setBillingDate] = useState("");
-  const [lastDayOfMonth, setLastDayOfMonth] = useState(false);
-  const [category, setCategory] = useState(item?.category ?? "");
-  const [account, setAccount] = useState(item?.account ?? "");
-  const [startMonth, setStartMonth] = useState("");
-  const [endMonth, setEndMonth] = useState("");
-  const [description, setDescription] = useState("");
-  const [notes, setNotes] = useState("");
+  const [lastDayOfMonth, setLastDayOfMonth] = useState(item?.lastDayOfMonth ?? false);
+  const [category, setCategory] = useState(item?.categoryId ? String(item.categoryId) : "");
+  const [account, setAccount] = useState(item?.accountId ? String(item.accountId) : "");
+  const [startMonth, setStartMonth] = useState(item?.startMonth ?? "");
+  const [endMonth, setEndMonth] = useState(item?.endMonth ?? "");
+  const [description, setDescription] = useState(item?.description ?? "");
+  const [notes, setNotes] = useState(item?.notes ?? "");
   const [errors, setErrors] = useState<FormErrors>({});
 
   const allCategories = categoryGroups.flatMap((g: { categories: { id: number; name: string }[] }) => g.categories);
@@ -86,7 +86,7 @@ export function RecurrentItemSheet({ open, onOpenChange, item }: RecurrentItemSh
     const parsedAmount = parseFloat(expectedAmount);
     if (!expectedAmount || isNaN(parsedAmount) || parsedAmount <= 0) newErrors.merchant = "Enter a valid expected amount";
     if (!initialDate) newErrors.initialDate = "Initial date is required";
-    if (!billingDate.trim() && !lastDayOfMonth) newErrors.billingDate = "Enter a billing date or enable last day of month";
+    if (!isEditing && !billingDate.trim() && !lastDayOfMonth) newErrors.billingDate = "Enter a billing date or enable last day of month";
     if (!startMonth) newErrors.startMonth = "Start month is required";
     if (endMonth && startMonth && endMonth < startMonth) newErrors.endMonth = "End month must be after start month";
 
@@ -112,8 +112,8 @@ export function RecurrentItemSheet({ open, onOpenChange, item }: RecurrentItemSh
       description: description.trim(),
       notes: notes.trim(),
       last_day_of_month: lastDayOfMonth,
-      start_month: startMonth || null,
-      end_month: endMonth || null,
+      start_month: startMonth ? `${startMonth}-01` : null,
+      end_month: endMonth ? `${endMonth}-01` : null,
     };
     const callbacks = {
       onSuccess: () => {

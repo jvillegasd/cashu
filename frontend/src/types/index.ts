@@ -53,8 +53,15 @@ export interface RecurrentTransaction {
   currency: string;
   status: "active" | "pending";
   category: string;
+  categoryId: number | null;
   categoryGroup: string;
   account: string;
+  accountId: number | null;
+  description: string;
+  notes: string;
+  lastDayOfMonth: boolean;
+  startMonth: string | null;
+  endMonth: string | null;
 }
 
 export interface Category {
