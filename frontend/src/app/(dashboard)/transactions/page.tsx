@@ -6,7 +6,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { MonthNavigator } from "@/components/shared/month-navigator";
 import { FinancialCalendar } from "@/components/transactions/financial-calendar";
 import { AddTransactionSheet } from "@/components/transactions/add-transaction-sheet";
-import { FilterSheet } from "@/components/transactions/filter-sheet";
+import { FilterSheet, type TransactionFilterValues } from "@/components/transactions/filter-sheet";
 import { ImportDialog } from "@/components/transactions/import-dialog";
 import { ExportDialog } from "@/components/transactions/export-dialog";
 import { UpdateTransactionSheet } from "@/components/transactions/update-transaction-sheet";
@@ -66,11 +66,13 @@ function TableControls({
   onImport,
   onFilter,
   onExport,
+  hasActiveFilters,
 }: {
   onAdd: () => void;
   onImport: () => void;
   onFilter: () => void;
   onExport: () => void;
+  hasActiveFilters?: boolean;
 }) {
   return (
     <div className="flex items-center justify-between mb-4">
@@ -93,10 +95,16 @@ function TableControls({
       <div className="flex items-center gap-3">
         <button
           onClick={onFilter}
-          className="px-5 py-2.5 bg-surface-container-lowest rounded-lg text-xs font-bold uppercase tracking-wider text-on-surface-variant hover:bg-surface-container-high transition-all flex items-center gap-2 shadow-ambient"
+          className={cn(
+            "px-5 py-2.5 rounded-lg text-xs font-bold uppercase tracking-wider transition-all flex items-center gap-2 shadow-ambient",
+            hasActiveFilters
+              ? "bg-primary-container text-on-primary"
+              : "bg-surface-container-lowest text-on-surface-variant hover:bg-surface-container-high"
+          )}
         >
           <span className="material-symbols-outlined text-lg">filter_list</span>
           Filter
+          {hasActiveFilters && <span className="w-1.5 h-1.5 rounded-full bg-tertiary-fixed" />}
         </button>
         <button
           onClick={onExport}
@@ -128,6 +136,7 @@ function TransactionTable({
   pageSize,
   onPageChange,
   onPageSizeChange,
+  hasActiveFilters,
 }: {
   onAdd: () => void;
   onImport: () => void;
@@ -135,6 +144,7 @@ function TransactionTable({
   onExport: () => void;
   onRowClick: (tx: Transaction) => void;
   onDelete: (tx: Transaction) => void;
+  hasActiveFilters?: boolean;
   transactions: Transaction[];
   pagination: { total: number; page: number; pageSize: number; totalPages: number; hasNext: boolean; hasPrev: boolean } | null;
   isLoading: boolean;
@@ -152,13 +162,13 @@ function TransactionTable({
   const hasPrev = pagination?.hasPrev ?? false;
   const hasNext = pagination?.hasNext ?? false;
 
-  if (isLoading) return <div><TableControls onAdd={onAdd} onImport={onImport} onFilter={onFilter} onExport={onExport} /><TableSkeleton rows={pageSize} /></div>;
-  if (isError) return <div><TableControls onAdd={onAdd} onImport={onImport} onFilter={onFilter} onExport={onExport} /><QueryError message="Failed to load transactions." onRetry={onRetry} /></div>;
+  if (isLoading) return <div><TableControls onAdd={onAdd} onImport={onImport} onFilter={onFilter} onExport={onExport} hasActiveFilters={hasActiveFilters} /><TableSkeleton rows={pageSize} /></div>;
+  if (isError) return <div><TableControls onAdd={onAdd} onImport={onImport} onFilter={onFilter} onExport={onExport} hasActiveFilters={hasActiveFilters} /><QueryError message="Failed to load transactions." onRetry={onRetry} /></div>;
 
   if (total === 0) {
     return (
       <div>
-        <TableControls onAdd={onAdd} onImport={onImport} onFilter={onFilter} onExport={onExport} />
+        <TableControls onAdd={onAdd} onImport={onImport} onFilter={onFilter} onExport={onExport} hasActiveFilters={hasActiveFilters} />
         <EmptyState
           icon="receipt_long"
           title="No transactions yet"
@@ -171,7 +181,7 @@ function TransactionTable({
 
   return (
     <div>
-      <TableControls onAdd={onAdd} onImport={onImport} onFilter={onFilter} onExport={onExport} />
+      <TableControls onAdd={onAdd} onImport={onImport} onFilter={onFilter} onExport={onExport} hasActiveFilters={hasActiveFilters} />
       <section className="bg-surface-container-lowest rounded-xl shadow-ambient overflow-hidden">
         <table className="w-full text-left border-collapse table-fixed">
           <thead className="text-on-surface-variant text-xs font-semibold uppercase tracking-widest bg-surface-container-low/30">
@@ -510,19 +520,26 @@ export default function TransactionsPage() {
   const [exportOpen, setExportOpen] = useState(false);
   const [editTx, setEditTx] = useState<Transaction | null>(null);
   const [deleteTx, setDeleteTx] = useState<Transaction | null>(null);
+  const [filters, setFilters] = useState<TransactionFilterValues>({});
 
   const monthStart = format(startOfMonth(month), "yyyy-MM-dd");
   const monthEnd = format(endOfMonth(month), "yyyy-MM-dd");
 
-  const dateFilters = {
+  // Build query params from filter state
+  const filterParams: Record<string, string | number | boolean | undefined> = {};
+  if (filters.payee) filterParams["payee[ilike]"] = `%${filters.payee}%`;
+  if (filters.category_id) filterParams["category_id[eq]"] = filters.category_id;
+  if (filters.account_id) filterParams["account_id[eq]"] = filters.account_id;
+  if (filters.is_income !== undefined && filters.is_income !== null) filterParams["is_income[eq]"] = filters.is_income;
+  if (filters.amount_min !== undefined) filterParams["amount[ge]"] = filters.amount_min;
+  if (filters.amount_max !== undefined) filterParams["amount[le]"] = filters.amount_max;
+
+  const { transactions, pagination, isLoading, isError, refetch } = useTransactionsForDisplay({
     "date[ge]": monthStart,
     "date[le]": monthEnd,
     sort_by: "date",
-    sort_order: "desc" as const,
-  };
-
-  const { transactions, pagination, isLoading, isError, refetch } = useTransactionsForDisplay({
-    ...dateFilters,
+    sort_order: "desc",
+    ...filterParams,
     page: view === "table" ? page : 1,
     page_size: view === "table" ? pageSize : 100,
   });
@@ -571,6 +588,7 @@ export default function TransactionsPage() {
               pageSize={pageSize}
               onPageChange={setPage}
               onPageSizeChange={handlePageSizeChange}
+              hasActiveFilters={Object.keys(filters).length > 0}
             />
           ) : (
             <FinancialCalendar
@@ -593,7 +611,7 @@ export default function TransactionsPage() {
       <AddTransactionSheet open={addOpen} onOpenChange={setAddOpen} />
       <UpdateTransactionSheet key={editTx?.id ?? "edit"} open={!!editTx} onOpenChange={(v) => { if (!v) setEditTx(null); }} transaction={editTx} />
       <ImportDialog open={importOpen} onOpenChange={setImportOpen} />
-      <FilterSheet open={filterOpen} onOpenChange={setFilterOpen} />
+      <FilterSheet open={filterOpen} onOpenChange={setFilterOpen} current={filters} onApply={(f) => { setFilters(f); setPage(1); }} />
       <ExportDialog open={exportOpen} onOpenChange={setExportOpen} />
       <DeleteTransactionDialog open={!!deleteTx} onOpenChange={(v) => { if (!v) setDeleteTx(null); }} transaction={deleteTx} />
     </div>
