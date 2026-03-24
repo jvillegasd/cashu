@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useCallback } from "react";
-import { addMonths, subMonths, startOfMonth } from "date-fns";
+import { addMonths, subMonths, startOfMonth, endOfMonth } from "date-fns";
 import { PageHeader } from "@/components/layout/page-header";
 import { MonthNavigator } from "@/components/shared/month-navigator";
 import { FinancialCalendar } from "@/components/transactions/financial-calendar";
@@ -456,15 +456,33 @@ export default function TransactionsPage() {
   const [editTx, setEditTx] = useState<Transaction | null>(null);
   const [deleteTx, setDeleteTx] = useState<Transaction | null>(null);
 
-  const { transactions, pagination, isLoading, isError, refetch } = useTransactionsForDisplay({
+  const monthStart = format(startOfMonth(month), "yyyy-MM-dd");
+  const monthEnd = format(endOfMonth(month), "yyyy-MM-dd");
+
+  const dateFilters = {
+    "date[ge]": monthStart,
+    "date[le]": monthEnd,
+    sort_by: "date",
+    sort_order: "desc" as const,
+  };
+
+  const tableQuery = useTransactionsForDisplay({
+    ...dateFilters,
     page,
     page_size: pageSize,
-    sort_by: "date",
-    sort_order: "desc",
   });
 
-  const prevMonth = useCallback(() => setMonth((m) => subMonths(m, 1)), []);
-  const nextMonth = useCallback(() => setMonth((m) => addMonths(m, 1)), []);
+  const calendarQuery = useTransactionsForDisplay({
+    ...dateFilters,
+    page: -1,
+  });
+
+  const active = view === "table" ? tableQuery : calendarQuery;
+  const { transactions, pagination, isLoading, isError, refetch } = active;
+
+  const prevMonth = useCallback(() => { setMonth((m) => subMonths(m, 1)); setPage(1); }, []);
+  const nextMonth = useCallback(() => { setMonth((m) => addMonths(m, 1)); setPage(1); }, []);
+  const handleMonthSelect = useCallback((m: Date) => { setMonth(m); setPage(1); }, []);
   const monthLabel = format(month, "MMMM yyyy");
 
   function handlePageSizeChange(newSize: number) {
@@ -518,8 +536,8 @@ export default function TransactionsPage() {
         {/* Sidebar */}
         <div className="col-span-12 lg:col-span-3">
           {view === "table"
-            ? <TableSidebar month={month} onPrev={prevMonth} onNext={nextMonth} onSelect={setMonth} transactions={transactions} />
-            : <CalendarSidebar month={month} onPrev={prevMonth} onNext={nextMonth} onSelect={setMonth} transactions={transactions} />
+            ? <TableSidebar month={month} onPrev={prevMonth} onNext={nextMonth} onSelect={handleMonthSelect} transactions={transactions} />
+            : <CalendarSidebar month={month} onPrev={prevMonth} onNext={nextMonth} onSelect={handleMonthSelect} transactions={transactions} />
           }
         </div>
       </div>
