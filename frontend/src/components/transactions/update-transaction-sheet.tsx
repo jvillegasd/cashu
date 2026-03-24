@@ -493,8 +493,8 @@ export function UpdateTransactionSheet({ open, onOpenChange, transaction }: Upda
   const [amount, setAmount] = useState(transaction ? String(Math.abs(transaction.amount)) : "");
   const [date, setDate] = useState(transaction?.date ?? "");
   const [payee, setPayee] = useState(initialRt ? initialRt.merchant : (transaction?.payee ?? ""));
-  const [category, setCategory] = useState(transaction?.category ?? "");
-  const [account, setAccount] = useState(transaction?.account ?? "");
+  const [category, setCategory] = useState(transaction?.categoryId ? String(transaction.categoryId) : "");
+  const [account, setAccount] = useState(transaction?.accountId ? String(transaction.accountId) : "");
   const [notes, setNotes] = useState(transaction?.notes ?? "");
   const [errors, setErrors] = useState<FormErrors>({});
   const [linkedRecurrentId, setLinkedRecurrentId] = useState<number | null>(initialLinkedId);

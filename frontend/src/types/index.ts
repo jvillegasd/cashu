@@ -3,10 +3,12 @@ export interface Transaction {
   date: string;
   category: string;
   categoryGroup: string;
+  categoryId: number | null;
   payee: string;
   amount: number;
   currency: string;
   account: string;
+  accountId: number;
   notes: string;
   isIncome: boolean;
   isTrackable: boolean;
