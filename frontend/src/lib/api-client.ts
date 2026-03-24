@@ -1,85 +1,95 @@
-import axios from "axios";
-import { getToken, setToken, clearToken } from "@/lib/auth";
-
-const API_URL = "/api";
-
-const apiClient = axios.create({
-  baseURL: API_URL,
-});
-
-// Attach access token to every request
-apiClient.interceptors.request.use((config) => {
-  const token = getToken();
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    public statusText: string,
+    public body?: unknown
+  ) {
+    super(`${status} ${statusText}`);
+    this.name = "ApiError";
   }
-  return config;
-});
-
-// Handle 401: attempt token refresh, retry original request
-let isRefreshing = false;
-let failedQueue: Array<{
-  resolve: (token: string) => void;
-  reject: (error: unknown) => void;
-}> = [];
-
-function processQueue(error: unknown, token: string | null) {
-  failedQueue.forEach((promise) => {
-    if (token) promise.resolve(token);
-    else promise.reject(error);
-  });
-  failedQueue = [];
 }
 
-apiClient.interceptors.response.use(
-  (response) => response,
-  async (error) => {
-    const originalRequest = error.config;
+export class ApiClient {
+  constructor(private baseURL: string) {}
 
-    // Skip refresh for auth endpoints and already retried requests
-    if (
-      error.response?.status !== 401 ||
-      originalRequest._retry ||
-      originalRequest.url?.includes("/auth/tokens")
-    ) {
-      return Promise.reject(error);
-    }
-
-    if (isRefreshing) {
-      // Queue requests while refreshing
-      return new Promise((resolve, reject) => {
-        failedQueue.push({
-          resolve: (token: string) => {
-            originalRequest.headers.Authorization = `Bearer ${token}`;
-            resolve(apiClient(originalRequest));
-          },
-          reject,
-        });
-      });
-    }
-
-    originalRequest._retry = true;
-    isRefreshing = true;
-
-    try {
-      const { data } = await axios.put(`${API_URL}/auth/tokens`);
-      const newToken = data.access_token;
-      setToken(newToken);
-      processQueue(null, newToken);
-      originalRequest.headers.Authorization = `Bearer ${newToken}`;
-      return apiClient(originalRequest);
-    } catch (refreshError) {
-      processQueue(refreshError, null);
-      clearToken();
-      // Redirect to login — only in browser
-      if (typeof window !== "undefined") {
-        window.location.href = "/login";
-      }
-      return Promise.reject(refreshError);
-    } finally {
-      isRefreshing = false;
-    }
+  async get<T>(path: string, init?: RequestInit): Promise<T> {
+    return this.request<T>(path, { ...init, method: "GET" });
   }
+
+  async post<T>(path: string, body?: unknown, init?: RequestInit): Promise<T> {
+    return this.request<T>(path, {
+      ...init,
+      method: "POST",
+      ...(body !== undefined && { body: JSON.stringify(body) }),
+    });
+  }
+
+  async put<T>(path: string, body?: unknown, init?: RequestInit): Promise<T> {
+    return this.request<T>(path, {
+      ...init,
+      method: "PUT",
+      ...(body !== undefined && { body: JSON.stringify(body) }),
+    });
+  }
+
+  async patch<T>(path: string, body?: unknown, init?: RequestInit): Promise<T> {
+    return this.request<T>(path, {
+      ...init,
+      method: "PATCH",
+      ...(body !== undefined && { body: JSON.stringify(body) }),
+    });
+  }
+
+  async delete<T = void>(path: string, init?: RequestInit): Promise<T> {
+    return this.request<T>(path, { ...init, method: "DELETE" });
+  }
+
+  async request<T>(path: string, init?: RequestInit): Promise<T> {
+    const response = await fetch(`${this.baseURL}${path}`, {
+      ...init,
+      headers: {
+        "Content-Type": "application/json",
+        ...init?.headers,
+      },
+    });
+
+    if (!response.ok) {
+      let body: unknown;
+      try {
+        body = await response.json();
+      } catch {
+        body = await response.text().catch(() => undefined);
+      }
+      throw new ApiError(response.status, response.statusText, body);
+    }
+
+    if (response.status === 204) return undefined as T;
+
+    return response.json();
+  }
+
+  /**
+   * Raw fetch — returns the Response object directly.
+   * Use when you need access to headers (e.g., Set-Cookie) or status codes.
+   */
+  async raw(path: string, init?: RequestInit): Promise<Response> {
+    return fetch(`${this.baseURL}${path}`, {
+      ...init,
+      headers: {
+        "Content-Type": "application/json",
+        ...init?.headers,
+      },
+    });
+  }
+}
+
+/** Server-side client — calls the backend directly */
+export const serverApi = new ApiClient(
+  process.env.BACKEND_URL || "http://localhost:8000"
 );
 
-export default apiClient;
+/** Client-side client — calls the Next.js API proxy */
+export const clientApi = new ApiClient("/api");
+
+/** @deprecated Use clientApi instead */
+export default clientApi;

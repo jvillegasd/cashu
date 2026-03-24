@@ -5,7 +5,7 @@ const ENABLE_REGISTRATION = process.env.NEXT_PUBLIC_ENABLE_REGISTRATION === "tru
 
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  const hasRefreshToken = request.cookies.has("refreshToken");
+  const hasSession = request.cookies.has("access_token");
 
   // Block register route when registration is disabled
   if (pathname.startsWith("/register") && !ENABLE_REGISTRATION) {
@@ -15,14 +15,14 @@ export function middleware(request: NextRequest) {
   // Public paths
   const publicPaths = ENABLE_REGISTRATION ? ["/login", "/register"] : ["/login"];
   if (publicPaths.some((p) => pathname.startsWith(p))) {
-    if (hasRefreshToken) {
+    if (hasSession) {
       return NextResponse.redirect(new URL("/", request.url));
     }
     return NextResponse.next();
   }
 
   // Protected paths: redirect unauthenticated users to login
-  if (!hasRefreshToken) {
+  if (!hasSession) {
     return NextResponse.redirect(new URL("/login", request.url));
   }
 

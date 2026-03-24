@@ -4,8 +4,10 @@ import { PeriodSummaryCard } from "@/components/dashboard/period-summary";
 import { AccountsOverview } from "@/components/dashboard/accounts-overview";
 import { SpendingBreakdown } from "@/components/dashboard/spending-breakdown";
 import { UpcomingPayments } from "@/components/dashboard/upcoming-payments";
+import { verifySession } from "@/lib/session";
 
-export default function DashboardPage() {
+export default async function DashboardPage() {
+  await verifySession();
   const now = new Date();
   const monthStart = format(startOfMonth(now), "MMMM d");
   const monthEnd = format(endOfMonth(now), "MMMM d, yyyy");
