@@ -50,6 +50,8 @@ class QueryFilter(BaseModel):
                 return list(json.loads(value))
             elif string_is_date(value):
                 return date.fromisoformat(value)
+            elif value.lower() in ("true", "false"):
+                return value.lower() == "true"
 
         return value
 
