@@ -36,6 +36,27 @@ export function SpendingBreakdown() {
   const expenseBreakdown = breakdown.expenses;
   const totalExpenses = data.expensesRecurring + data.expensesOther;
 
+  if (incomeBreakdown.length === 0 && expenseBreakdown.length === 0) {
+    return (
+      <section className="bg-surface-container-lowest shadow-ambient rounded-xl p-8 h-full flex flex-col" data-testid="spending-breakdown-empty">
+        <h2 className="text-xs font-bold uppercase tracking-widest text-on-surface-variant mb-10">
+          Spending Breakdown
+        </h2>
+        <div className="flex-1 flex flex-col items-center justify-center text-center">
+          <div className="w-16 h-16 bg-surface-container-low rounded-xl flex items-center justify-center mb-6">
+            <span className="material-symbols-outlined text-3xl text-on-surface-variant/50">
+              bar_chart
+            </span>
+          </div>
+          <h3 className="text-lg font-bold text-on-surface mb-2">No spending data yet</h3>
+          <p className="text-sm text-on-surface-variant max-w-sm">
+            Once you add transactions and categories, your income and expense breakdown will appear here.
+          </p>
+        </div>
+      </section>
+    );
+  }
+
   return (
     <section className="bg-surface-container-lowest shadow-ambient rounded-xl p-8 h-full">
       <div className="mb-10">

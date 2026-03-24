@@ -26,6 +26,36 @@ export function UpcomingPayments() {
       </section>
     );
   }
+  if (upcomingPayments.length === 0) {
+    return (
+      <section className="bg-surface-container-lowest shadow-ambient rounded-xl p-6" data-testid="upcoming-payments-empty">
+        <div className="flex items-center justify-between mb-8">
+          <h2 className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">
+            Upcoming
+          </h2>
+          <span className="material-symbols-outlined text-on-surface-variant">
+            calendar_month
+          </span>
+        </div>
+        <div className="flex flex-col items-center justify-center py-8 text-center">
+          <span className="material-symbols-outlined text-3xl text-on-surface-variant/40 mb-3">
+            event_available
+          </span>
+          <p className="text-sm font-medium text-on-surface-variant mb-1">No upcoming payments</p>
+          <p className="text-xs text-on-surface-variant/60 max-w-[200px]">
+            Set up recurrent transactions to see upcoming payments here.
+          </p>
+        </div>
+        <Link
+          href="/recurrent"
+          className="block w-full mt-6 py-3 text-[10px] font-black uppercase tracking-widest border border-primary text-primary hover:bg-primary hover:text-on-primary transition-all rounded text-center"
+        >
+          Manage Recurrent
+        </Link>
+      </section>
+    );
+  }
+
   return (
     <section className="bg-surface-container-lowest shadow-ambient rounded-xl p-6">
       <div className="flex items-center justify-between mb-8">

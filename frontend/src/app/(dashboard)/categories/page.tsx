@@ -5,6 +5,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { cn } from "@/lib/utils";
 import { useAllCategoryGroups, useStandaloneCategories } from "@/hooks/use-categories";
 import { TableSkeleton, QueryError } from "@/components/shared/page-skeleton";
+import { EmptyState } from "@/components/shared/empty-state";
 import { CategorySheet } from "@/components/categories/category-sheet";
 import { CategoryGroupSheet } from "@/components/categories/category-group-sheet";
 import {
@@ -17,12 +18,12 @@ import type { Category, CategoryGroup } from "@/types";
 
 export default function CategoriesPage() {
   const { data: categoryGroups = [], isLoading: groupsLoading, isError: groupsError, refetch: refetchGroups } = useAllCategoryGroups();
-  const { data: standaloneCategories = [], isLoading: standaloneLoading } = useStandaloneCategories();
+  const { data: standaloneCategories = [], isLoading: standaloneLoading, isError: standaloneError } = useStandaloneCategories();
 
-  const isLoading = groupsLoading || standaloneLoading;
+  const isLoading = groupsLoading || (standaloneLoading && !standaloneError);
 
   const allGroupIds = useMemo(
-    () => new Set(categoryGroups.map((g) => g.id)),
+    () => new Set<number>(categoryGroups.map((g: CategoryGroup) => g.id)),
     [categoryGroups]
   );
   const [expandedGroups, setExpandedGroups] = useState<Set<number> | null>(null);
@@ -37,8 +38,8 @@ export default function CategoriesPage() {
   // Build flat list: each item knows its group (or null for standalone)
   type FlatItem = { cat: Category; group: CategoryGroup | null };
   const flatItems: FlatItem[] = [
-    ...categoryGroups.flatMap((g) => g.categories.map((c) => ({ cat: c, group: g }))),
-    ...standaloneCategories.map((c) => ({ cat: c, group: null })),
+    ...categoryGroups.flatMap((g: CategoryGroup) => g.categories.map((c: Category) => ({ cat: c, group: g }))),
+    ...standaloneCategories.map((c: Category) => ({ cat: c, group: null })),
   ];
   const total = flatItems.length;
   const totalPages = Math.ceil(total / pageSize);
@@ -69,7 +70,7 @@ export default function CategoriesPage() {
 
   const toggleGroup = (id: number) => {
     const current = effectiveExpanded;
-    const next = new Set(current);
+    const next = new Set<number>(current);
     if (next.has(id)) next.delete(id);
     else next.add(id);
     setExpandedGroups(next);
@@ -113,6 +114,13 @@ export default function CategoriesPage() {
         <TableSkeleton rows={8} />
       ) : groupsError ? (
         <QueryError message="Failed to load categories." onRetry={() => refetchGroups()} />
+      ) : total === 0 ? (
+        <EmptyState
+          icon="category"
+          title="Define your categories"
+          description="Categories organize your transactions into meaningful groups like Housing, Food, Income, and more."
+          action={{ label: "Add Category", onClick: () => setAddCategoryOpen(true) }}
+        />
       ) : (
       <>
       <div className="bg-surface-container-lowest shadow-ambient rounded-xl overflow-hidden">

@@ -9,14 +9,18 @@ export class ApiError extends Error {
   }
 }
 
+export interface ApiRequestInit extends RequestInit {
+  params?: Record<string, string | number | boolean | null | undefined>;
+}
+
 export class ApiClient {
   constructor(private baseURL: string) {}
 
-  async get<T>(path: string, init?: RequestInit): Promise<T> {
+  async get<T>(path: string, init?: ApiRequestInit): Promise<T> {
     return this.request<T>(path, { ...init, method: "GET" });
   }
 
-  async post<T>(path: string, body?: unknown, init?: RequestInit): Promise<T> {
+  async post<T>(path: string, body?: unknown, init?: ApiRequestInit): Promise<T> {
     return this.request<T>(path, {
       ...init,
       method: "POST",
@@ -24,7 +28,7 @@ export class ApiClient {
     });
   }
 
-  async put<T>(path: string, body?: unknown, init?: RequestInit): Promise<T> {
+  async put<T>(path: string, body?: unknown, init?: ApiRequestInit): Promise<T> {
     return this.request<T>(path, {
       ...init,
       method: "PUT",
@@ -32,7 +36,7 @@ export class ApiClient {
     });
   }
 
-  async patch<T>(path: string, body?: unknown, init?: RequestInit): Promise<T> {
+  async patch<T>(path: string, body?: unknown, init?: ApiRequestInit): Promise<T> {
     return this.request<T>(path, {
       ...init,
       method: "PATCH",
@@ -40,16 +44,28 @@ export class ApiClient {
     });
   }
 
-  async delete<T = void>(path: string, init?: RequestInit): Promise<T> {
+  async delete<T = void>(path: string, init?: ApiRequestInit): Promise<T> {
     return this.request<T>(path, { ...init, method: "DELETE" });
   }
 
-  async request<T>(path: string, init?: RequestInit): Promise<T> {
-    const response = await fetch(`${this.baseURL}${path}`, {
-      ...init,
+  private buildUrl(path: string, params?: Record<string, string | number | boolean | null | undefined>): string {
+    const url = `${this.baseURL}${path}`;
+    if (!params) return url;
+    const searchParams = new URLSearchParams();
+    for (const [key, value] of Object.entries(params)) {
+      if (value != null) searchParams.append(key, String(value));
+    }
+    const qs = searchParams.toString();
+    return qs ? `${url}?${qs}` : url;
+  }
+
+  async request<T>(path: string, init?: ApiRequestInit): Promise<T> {
+    const { params, ...fetchInit } = init ?? {};
+    const response = await fetch(this.buildUrl(path, params), {
+      ...fetchInit,
       headers: {
         "Content-Type": "application/json",
-        ...init?.headers,
+        ...fetchInit?.headers,
       },
     });
 

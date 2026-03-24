@@ -5,7 +5,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { useAllCategoryGroups, useCreateCategory, useUpdateCategory } from "@/hooks/use-categories";
-import type { Category } from "@/types";
+import type { Category, CategoryGroup } from "@/types";
 
 interface CategorySheetProps {
   open: boolean;
@@ -48,7 +48,7 @@ export function CategorySheet({ open, onOpenChange, category }: CategorySheetPro
   const updateCategory = useUpdateCategory();
 
   const parentGroup = category
-    ? categoryGroups.find((g) => g.categories.some((c) => c.id === category.id))
+    ? categoryGroups.find((g: CategoryGroup) => g.categories.some((c: Category) => c.id === category.id))
     : null;
 
   const [name, setName] = useState(category?.name ?? "");
@@ -58,7 +58,7 @@ export function CategorySheet({ open, onOpenChange, category }: CategorySheetPro
   const [ownHidden, setOwnHidden] = useState(category?.hidden ?? false);
   const [error, setError] = useState("");
 
-  const selectedGroup = categoryGroups.find((g) => String(g.id) === groupId);
+  const selectedGroup = categoryGroups.find((g: CategoryGroup) => String(g.id) === groupId);
   const treatAsIncome = selectedGroup ? selectedGroup.treatAsIncome : ownTreatAsIncome;
   const hidden = selectedGroup ? selectedGroup.hidden : ownHidden;
   const isSaving = createCategory.isPending || updateCategory.isPending;
@@ -140,7 +140,7 @@ export function CategorySheet({ open, onOpenChange, category }: CategorySheetPro
                 className={cn(inputClass, "appearance-none cursor-pointer")}
               >
                 <option value="">None (Ungrouped)</option>
-                {categoryGroups.map((g) => (
+                {categoryGroups.map((g: CategoryGroup) => (
                   <option key={g.id} value={String(g.id)}>{g.name}</option>
                 ))}
               </select>

@@ -59,8 +59,9 @@ export function CategoryGroupSheet({ open, onOpenChange, group }: CategoryGroupS
   const isSaving = createGroup.isPending || updateGroup.isPending;
 
   // Get unassigned categories (not in any group, or in this group if editing)
-  const unassigned = categoryGroups
-    .flatMap((g) => g.categories.map((c) => ({ ...c, groupId: g.id })))
+  type UnassignedCategory = CategoryGroup["categories"][number] & { groupId: number };
+  const unassigned: UnassignedCategory[] = categoryGroups
+    .flatMap((g: CategoryGroup) => g.categories.map((c): UnassignedCategory => ({ ...c, groupId: g.id })))
     .filter((c) => !group || c.groupId === group.id);
 
   function toggleCategory(id: number) {

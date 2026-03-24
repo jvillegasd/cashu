@@ -64,7 +64,7 @@ export function AddTransactionSheet({ open, onOpenChange }: AddTransactionSheetP
   const [notes, setNotes] = useState("");
   const [errors, setErrors] = useState<FormErrors>({});
 
-  const allCategories = categoryGroups.flatMap((g) => g.categories);
+  const allCategories = categoryGroups.flatMap((g: { categories: { id: number; name: string }[] }) => g.categories);
 
   function resetForm() {
     setAmount("");

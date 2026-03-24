@@ -18,8 +18,7 @@ export function useBudgets(filters: BudgetFilters = {}) {
     queryKey: ["budgets", filters],
     queryFn: () =>
       apiClient
-        .get<PaginatedResponse<ApiBudget>>("/budgets", { params: filters })
-        .then((r) => r.data),
+        .get<PaginatedResponse<ApiBudget>>("/budgets", { params: filters as Record<string, string | number | boolean | undefined> }),
   });
 }
 
@@ -90,7 +89,7 @@ export function useCreateBudget() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (data: Record<string, unknown>) =>
-      apiClient.post("/budgets", data).then((r) => r.data),
+      apiClient.post<ApiBudget>("/budgets", data),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["budgets"] }),
   });
 }
@@ -99,7 +98,7 @@ export function useUpdateBudget() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, ...data }: { id: number } & Record<string, unknown>) =>
-      apiClient.put(`/budgets/${id}`, data).then((r) => r.data),
+      apiClient.put<ApiBudget>(`/budgets/${id}`, data),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["budgets"] }),
   });
 }
@@ -108,7 +107,7 @@ export function useCopyBudget() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (data: { source_month: string; target_month: string; overwrite: boolean }) =>
-      apiClient.post("/budgets/copy", data).then((r) => r.data),
+      apiClient.post<unknown>("/budgets/copy", data),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["budgets"] }),
   });
 }

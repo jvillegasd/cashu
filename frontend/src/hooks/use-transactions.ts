@@ -21,8 +21,7 @@ export function useTransactions(filters: TransactionFilters = {}) {
     queryKey: ["transactions", filters],
     queryFn: () =>
       apiClient
-        .get<PaginatedResponse<ApiTransaction>>("/transactions", { params: filters })
-        .then((r) => r.data),
+        .get<PaginatedResponse<ApiTransaction>>("/transactions", { params: filters as Record<string, string | number | boolean | undefined> }),
   });
 }
 
@@ -106,7 +105,7 @@ export function useCreateTransaction() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (data: Record<string, unknown>) =>
-      apiClient.post("/transactions", data).then((r) => r.data),
+      apiClient.post<ApiTransaction>("/transactions", data),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["transactions"] });
       qc.invalidateQueries({ queryKey: ["dashboard"] });
@@ -118,7 +117,7 @@ export function useUpdateTransaction() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, ...data }: { id: number } & Record<string, unknown>) =>
-      apiClient.put(`/transactions/${id}`, data).then((r) => r.data),
+      apiClient.put<ApiTransaction>(`/transactions/${id}`, data),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["transactions"] });
       qc.invalidateQueries({ queryKey: ["dashboard"] });

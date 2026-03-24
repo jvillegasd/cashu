@@ -40,7 +40,7 @@ export function useAllCategoryGroups() {
     queryFn: () =>
       apiClient
         .get<PaginatedResponse<ApiCategoryGroup>>("/category-groups", { params: { page: -1 } })
-        .then((r) => r.data.items.map(toCategoryGroup)),
+        .then((r) => r.items.map(toCategoryGroup)),
   });
 }
 
@@ -53,7 +53,7 @@ export function useStandaloneCategories() {
         .get<PaginatedResponse<ApiCategory>>("/categories", {
           params: { page: -1, "category_group_id[isnull]": true },
         })
-        .then((r) => r.data.items.map(toCategory)),
+        .then((r) => r.items.map(toCategory)),
   });
 }
 
@@ -61,7 +61,7 @@ export function useStandaloneCategories() {
 export function useCategoryGroups(filters: Filters = {}) {
   return useQuery({
     queryKey: ["category-groups", filters],
-    queryFn: () => apiClient.get("/category-groups", { params: filters }).then((r) => r.data),
+    queryFn: () => apiClient.get<PaginatedResponse<ApiCategoryGroup>>("/category-groups", { params: filters as Record<string, string | number | boolean | undefined> }),
   });
 }
 
@@ -69,7 +69,7 @@ export function useCategoryGroups(filters: Filters = {}) {
 export function useCategories(filters: Filters = {}) {
   return useQuery({
     queryKey: ["categories", filters],
-    queryFn: () => apiClient.get("/categories", { params: filters }).then((r) => r.data),
+    queryFn: () => apiClient.get<PaginatedResponse<ApiCategory>>("/categories", { params: filters as Record<string, string | number | boolean | undefined> }),
   });
 }
 
@@ -87,7 +87,7 @@ export function useCreateCategory() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (data: Record<string, unknown>) =>
-      apiClient.post("/categories", data).then((r) => r.data),
+      apiClient.post<ApiCategory>("/categories", data),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["categories"] });
       qc.invalidateQueries({ queryKey: ["category-groups"] });
@@ -99,7 +99,7 @@ export function useUpdateCategory() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, ...data }: { id: number } & Record<string, unknown>) =>
-      apiClient.put(`/categories/${id}`, data).then((r) => r.data),
+      apiClient.put<ApiCategory>(`/categories/${id}`, data),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["categories"] });
       qc.invalidateQueries({ queryKey: ["category-groups"] });
@@ -122,7 +122,7 @@ export function useCreateCategoryGroup() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (data: Record<string, unknown>) =>
-      apiClient.post("/category-groups", data).then((r) => r.data),
+      apiClient.post<ApiCategoryGroup>("/category-groups", data),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["category-groups"] }),
   });
 }
@@ -131,7 +131,7 @@ export function useUpdateCategoryGroup() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, ...data }: { id: number } & Record<string, unknown>) =>
-      apiClient.put(`/category-groups/${id}`, data).then((r) => r.data),
+      apiClient.put<ApiCategoryGroup>(`/category-groups/${id}`, data),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["category-groups"] }),
   });
 }

@@ -8,8 +8,10 @@ vi.mock("@/lib/api-client", () => ({
     get: vi.fn(),
     post: vi.fn(),
     put: vi.fn(),
+    patch: vi.fn(),
     delete: vi.fn(),
-    interceptors: { request: { use: vi.fn() }, response: { use: vi.fn() } },
+    request: vi.fn(),
+    raw: vi.fn(),
   },
 }));
 
@@ -36,7 +38,7 @@ const mockResponse: PaginatedResponse<ApiAccount> = {
 
 beforeEach(() => {
   vi.mocked(apiClient.get).mockImplementation((url: string) => {
-    if (url === "/accounts") return Promise.resolve({ data: mockResponse });
+    if (url === "/accounts") return Promise.resolve(mockResponse);
     return Promise.reject(new Error(`Unexpected URL: ${url}`));
   });
 });
@@ -101,9 +103,7 @@ describe("useAccountGroups", () => {
   });
 
   it("returns empty array when no accounts", async () => {
-    vi.mocked(apiClient.get).mockResolvedValue({
-      data: { ...mockResponse, items: [] },
-    });
+    vi.mocked(apiClient.get).mockResolvedValue({ ...mockResponse, items: [] });
 
     const { result } = renderHook(() => useAccountGroups(), { wrapper: createWrapper() });
 

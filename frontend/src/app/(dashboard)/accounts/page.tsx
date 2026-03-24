@@ -6,6 +6,7 @@ import { AccountSheet } from "@/components/accounts/account-sheet";
 import { DeleteAccountDialog } from "@/components/accounts/delete-account-dialog";
 import { useAccountGroups } from "@/hooks/use-accounts";
 import { TableSkeleton, QueryError } from "@/components/shared/page-skeleton";
+import { EmptyState } from "@/components/shared/empty-state";
 import { formatCurrency } from "@/lib/currency";
 import type { Account } from "@/types";
 
@@ -55,6 +56,13 @@ export default function AccountsPage() {
         <TableSkeleton rows={6} />
       ) : isError ? (
         <QueryError message="Failed to load accounts." onRetry={() => refetch()} />
+      ) : accountGroups.length === 0 ? (
+        <EmptyState
+          icon="account_balance_wallet"
+          title="Set up your accounts"
+          description="Add your bank accounts, credit cards, investments, and loans to get a complete picture of your finances."
+          action={{ label: "Add Account", onClick: () => setAddOpen(true) }}
+        />
       ) : (
       <div className="grid grid-cols-12 gap-8 items-start">
         {/* Main table */}

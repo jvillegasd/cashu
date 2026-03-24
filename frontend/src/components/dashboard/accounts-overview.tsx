@@ -31,6 +31,40 @@ export function AccountsOverview() {
     );
   }
 
+  if (accountGroups.length === 0) {
+    return (
+      <section className="bg-surface-container-lowest shadow-ambient rounded-xl overflow-hidden" data-testid="accounts-overview-empty">
+        <div className="p-6">
+          <div className="flex justify-between items-center mb-6">
+            <h2 className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">
+              Accounts
+            </h2>
+            <Link href="/accounts" className="text-[10px] font-bold uppercase text-primary">
+              Manage
+            </Link>
+          </div>
+          <div className="flex flex-col items-center justify-center py-8 text-center">
+            <span className="material-symbols-outlined text-3xl text-on-surface-variant/40 mb-3">
+              account_balance
+            </span>
+            <p className="text-sm font-medium text-on-surface-variant mb-1">No accounts yet</p>
+            <p className="text-xs text-on-surface-variant/60 max-w-[200px]">
+              Add your bank accounts, credit cards, or investments to track your net worth.
+            </p>
+          </div>
+        </div>
+        <div className="bg-primary p-6 text-on-primary">
+          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-on-primary/60 mb-1">
+            Est. Net Worth
+          </p>
+          <span className="text-2xl font-black tracking-tight">
+            {formatCurrency(0)}
+          </span>
+        </div>
+      </section>
+    );
+  }
+
   const netWorth = accountGroups.reduce(
     (sum, group) => sum + group.accounts.reduce((s, a) => s + a.balance, 0),
     0

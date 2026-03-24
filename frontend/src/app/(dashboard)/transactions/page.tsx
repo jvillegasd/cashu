@@ -13,6 +13,7 @@ import { UpdateTransactionSheet } from "@/components/transactions/update-transac
 import { DeleteTransactionDialog } from "@/components/transactions/delete-transaction-dialog";
 import { useTransactionsForDisplay } from "@/hooks/use-transactions";
 import { TableSkeleton, QueryError } from "@/components/shared/page-skeleton";
+import { EmptyState } from "@/components/shared/empty-state";
 import { upcomingPayments } from "@/lib/mock-data"; // Dashboard endpoint doesn't exist yet
 import type { Transaction } from "@/types";
 import { formatCurrency } from "@/lib/currency";
@@ -153,6 +154,20 @@ function TransactionTable({
 
   if (isLoading) return <div><TableControls onAdd={onAdd} onImport={onImport} onFilter={onFilter} onExport={onExport} /><TableSkeleton rows={pageSize} /></div>;
   if (isError) return <div><TableControls onAdd={onAdd} onImport={onImport} onFilter={onFilter} onExport={onExport} /><QueryError message="Failed to load transactions." onRetry={onRetry} /></div>;
+
+  if (total === 0) {
+    return (
+      <div>
+        <TableControls onAdd={onAdd} onImport={onImport} onFilter={onFilter} onExport={onExport} />
+        <EmptyState
+          icon="receipt_long"
+          title="No transactions yet"
+          description="Record your first transaction to start tracking your income and expenses."
+          action={{ label: "Add Transaction", onClick: onAdd }}
+        />
+      </div>
+    );
+  }
 
   return (
     <div>

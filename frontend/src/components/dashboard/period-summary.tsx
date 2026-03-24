@@ -6,6 +6,10 @@ import { formatCurrency } from "@/lib/currency";
 export function PeriodSummaryCard() {
   const { data, isLoading } = usePeriodSummary();
 
+  const isEmpty = data && data.incomeEarned === 0 && data.incomeProjected === 0 &&
+    data.expensesRecurring === 0 && data.expensesOther === 0 &&
+    data.currentNet === 0 && data.projectedNet === 0;
+
   if (isLoading || !data) {
     return (
       <section className="bg-surface-container-lowest shadow-ambient rounded-xl p-6 animate-pulse">
@@ -14,6 +18,25 @@ export function PeriodSummaryCard() {
           {[...Array(5)].map((_, i) => (
             <div key={i} className="h-4 bg-surface-container-low rounded" />
           ))}
+        </div>
+      </section>
+    );
+  }
+
+  if (isEmpty) {
+    return (
+      <section className="bg-surface-container-lowest shadow-ambient rounded-xl p-6" data-testid="period-summary-empty">
+        <h2 className="text-xs font-bold uppercase tracking-widest text-on-surface-variant mb-6 pb-2 border-b border-outline-variant/50">
+          Period Summary
+        </h2>
+        <div className="flex flex-col items-center justify-center py-8 text-center">
+          <span className="material-symbols-outlined text-3xl text-on-surface-variant/40 mb-3">
+            query_stats
+          </span>
+          <p className="text-sm font-medium text-on-surface-variant mb-1">No activity yet</p>
+          <p className="text-xs text-on-surface-variant/60 max-w-[200px]">
+            Add transactions to see your period summary here.
+          </p>
         </div>
       </section>
     );
