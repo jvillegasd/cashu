@@ -14,7 +14,7 @@ import { DeleteTransactionDialog } from "@/components/transactions/delete-transa
 import { useTransactionsForDisplay } from "@/hooks/use-transactions";
 import { TableSkeleton, QueryError } from "@/components/shared/page-skeleton";
 import { EmptyState } from "@/components/shared/empty-state";
-import { upcomingPayments } from "@/lib/mock-data"; // Dashboard endpoint doesn't exist yet
+import { useUpcomingPayments } from "@/hooks/use-dashboard";
 import type { Transaction } from "@/types";
 import { formatCurrency } from "@/lib/currency";
 import { format } from "date-fns";
@@ -440,10 +440,11 @@ function CalendarSidebarSkeleton({ month, onPrev, onNext, onSelect }: { month: D
 }
 
 function CalendarSidebar({ month, onPrev, onNext, onSelect, transactions: txs, isLoading }: { month: Date; onPrev: () => void; onNext: () => void; onSelect: (m: Date) => void; transactions: Transaction[]; isLoading: boolean }) {
+  const { data: upcomingPayments = [] } = useUpcomingPayments();
+
   if (isLoading) return <CalendarSidebarSkeleton month={month} onPrev={onPrev} onNext={onNext} onSelect={onSelect} />;
 
   const savings = txs.reduce((sum, t) => sum + t.amount, 0);
-  const goalPercent = Math.round((savings / 15000) * 100);
 
   return (
     <div className="space-y-6">
@@ -451,23 +452,11 @@ function CalendarSidebar({ month, onPrev, onNext, onSelect, transactions: txs, i
       {/* Total Savings Card */}
       <div className="bg-primary rounded-xl p-6 text-on-primary">
         <p className="text-on-primary/60 text-[10px] font-bold uppercase tracking-widest mb-1">
-          Total Savings
+          Monthly Net
         </p>
-        <h2 className="text-3xl font-bold mb-6">
+        <h2 className={cn("text-3xl font-bold", savings >= 0 ? "text-[#34d399]" : "text-error")}>
           {formatCurrency(savings)}
         </h2>
-        <div className="space-y-2">
-          <div className="h-1 w-full bg-on-primary/20 rounded-full overflow-hidden">
-            <div
-              className="h-full bg-tertiary-fixed"
-              style={{ width: `${Math.min(goalPercent, 100)}%` }}
-            />
-          </div>
-          <div className="flex justify-between items-center text-[10px]">
-            <span className="text-on-primary/60">{goalPercent}% OF MONTHLY GOAL</span>
-            <span className="text-tertiary-fixed font-bold">+12.5%</span>
-          </div>
-        </div>
       </div>
 
       {/* Upcoming Payments */}
@@ -475,29 +464,36 @@ function CalendarSidebar({ month, onPrev, onNext, onSelect, transactions: txs, i
         <h3 className="font-bold text-sm text-on-surface mb-6 uppercase tracking-wider">
           Upcoming Payments
         </h3>
-        <div className="space-y-4">
-          {upcomingPayments.map((payment) => {
-            const date = new Date(payment.date);
-            return (
-              <div key={payment.id} className="flex items-center gap-4 cursor-pointer">
-                <div className="w-12 h-12 rounded bg-surface-container-low flex flex-col items-center justify-center shrink-0">
-                  <span className="text-[10px] font-bold uppercase text-on-surface-variant leading-none">
-                    {format(date, "MMM")}
-                  </span>
-                  <span className="text-lg font-bold leading-none text-on-surface">
-                    {format(date, "dd")}
+        {upcomingPayments.length === 0 ? (
+          <div className="flex flex-col items-center py-4 text-center">
+            <span className="material-symbols-outlined text-2xl text-on-surface-variant/40 mb-2">event_available</span>
+            <p className="text-xs text-on-surface-variant/60">No upcoming payments</p>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {upcomingPayments.map((payment) => {
+              const paymentDate = new Date(payment.date);
+              return (
+                <div key={payment.id} className="flex items-center gap-4 cursor-pointer">
+                  <div className="w-12 h-12 rounded bg-surface-container-low flex flex-col items-center justify-center shrink-0">
+                    <span className="text-[10px] font-bold uppercase text-on-surface-variant leading-none">
+                      {format(paymentDate, "MMM")}
+                    </span>
+                    <span className="text-lg font-bold leading-none text-on-surface">
+                      {format(paymentDate, "dd")}
+                    </span>
+                  </div>
+                  <div className="flex-1">
+                    <p className="text-xs font-bold text-on-surface">{payment.name}</p>
+                  </div>
+                  <span className="text-xs font-bold text-on-surface">
+                    {formatCurrency(payment.amount)}
                   </span>
                 </div>
-                <div className="flex-1">
-                  <p className="text-xs font-bold text-on-surface">{payment.name}</p>
-                </div>
-                <span className="text-xs font-bold text-on-surface">
-                  {formatCurrency(payment.amount)}
-                </span>
-              </div>
-            );
-          })}
-        </div>
+              );
+            })}
+          </div>
+        )}
       </div>
     </div>
   );
