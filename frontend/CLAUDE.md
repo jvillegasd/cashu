@@ -181,14 +181,43 @@ Material Symbols Outlined loaded via Google Fonts in root layout. Usage:
 - **Income amounts**: Always use `text-on-tertiary-fixed-variant` on light backgrounds
 - **Expense amounts**: `text-on-surface font-medium` for regular, `text-error` for negative totals/burn rates
 
+## Authentication
+
+Server-side auth using Next.js `cookies()` API and Server Actions. No client-side token storage.
+
+### Key Files
+
+| File | Purpose |
+|------|---------|
+| `src/lib/session.ts` | DAL: `verifySession()`, `getUser()`, `refreshSession()` (server-only) |
+| `src/lib/actions/auth.ts` | Server Actions: `login()`, `logout()` |
+| `src/app/api/[...path]/route.ts` | API proxy: cookie→header forwarding, 401 refresh |
+| `src/middleware.ts` | Optimistic cookie check for route protection |
+| `src/providers/auth-provider.tsx` | Thin context: receives `initialUser` from server |
+
+### Auth Flow
+
+- **Login**: Server Action → `POST /auth/tokens` → sets httpOnly cookies → `redirect('/')`
+- **Page load**: Middleware checks cookie → dashboard layout calls `getUser()` server-side → passes to AuthProvider
+- **API calls**: Client components call `/api/*` → proxy reads cookie, adds `Authorization` header → backend validates JWT
+- **401 handling**: Proxy refreshes token server-side, retries request
+- **Logout**: Server Action → `DELETE /auth/tokens` → deletes cookies → `redirect('/login')`
+
+### Rules
+
+- Never store tokens in `sessionStorage` or `localStorage`
+- Never decode JWTs on the frontend — backend handles all JWT validation
+- Use `import 'server-only'` in any file that reads cookies or handles sessions
+- Use `verifySession()` in Server Components for defense-in-depth
+- Use `useAuth()` in Client Components only for user data and logout
+
 ## Data Fetching Pattern
 
-Currently using mock data in `lib/mock-data.ts`. When wiring to the backend API:
-
 1. Create a TanStack Query hook in `hooks/use-<domain>.ts`
-2. Use `apiClient` from `lib/api-client.ts` for requests
+2. Use `apiClient` from `lib/api-client.ts` for requests (calls `/api/*` proxy)
 3. Return `{ data, isLoading, error }` from the hook
 4. Invalidate queries on mutations
+5. The proxy handles auth — no token management in hooks
 
 ```tsx
 // Example pattern

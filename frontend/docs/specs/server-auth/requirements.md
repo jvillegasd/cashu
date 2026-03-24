@@ -108,5 +108,6 @@ API call (Client Component via TanStack Query):
 
 ## Dependencies
 
-- `jose` — JWT decode in edge/server environments (lightweight, no Node.js crypto)
 - `server-only` — import guard to prevent server code in client bundles
+
+Note: JWT decoding is the backend's responsibility. The frontend validates tokens by calling `GET /auth/me`.

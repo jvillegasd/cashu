@@ -272,5 +272,6 @@ Browser → form action → Server Action (logout)
 
 ## Dependencies to Install
 
-- `jose` — JWT decode (edge-compatible)
 - `server-only` — import guard
+
+Note: JWT decoding is handled by the backend. The frontend validates tokens by calling `GET /auth/me` — no client-side JWT library needed.
