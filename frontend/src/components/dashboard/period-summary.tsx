@@ -111,16 +111,16 @@ export function PeriodSummaryCard() {
           <span className="text-xs font-bold uppercase text-on-surface-variant">
             Current Net
           </span>
-          <span className="text-lg font-black text-on-tertiary-fixed-variant">
-            +{formatCurrency(data.currentNet)}
+          <span className={`text-lg font-black ${data.currentNet >= 0 ? "text-on-tertiary-fixed-variant" : "text-error"}`}>
+            {data.currentNet >= 0 ? "+" : ""}{formatCurrency(data.currentNet)}
           </span>
         </div>
         <div className="flex justify-between items-center">
           <span className="text-xs font-bold uppercase text-on-surface-variant">
             Projected Net
           </span>
-          <span className="text-sm font-bold">
-            +{formatCurrency(data.projectedNet)}
+          <span className={`text-sm font-bold ${data.projectedNet >= 0 ? "" : "text-error"}`}>
+            {data.projectedNet >= 0 ? "+" : ""}{formatCurrency(data.projectedNet)}
           </span>
         </div>
       </div>

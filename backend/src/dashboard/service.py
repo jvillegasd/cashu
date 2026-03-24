@@ -4,6 +4,7 @@ from src.constants import BRACKET_OPERATORS
 from src.dashboard.schemas import (
     BreakdownItemOut,
     BreakdownOut,
+    ExpenseGroupOut,
     PeriodSummaryOut,
     UpcomingPaymentOut,
 )
@@ -77,9 +78,23 @@ async def get_period_summary(month: date, uow: IUnitOfWork) -> PeriodSummaryOut:
     recurrents = recurrent_result.items
 
     trackable = [t for t in transactions if _is_trackable(t)]
-    income_earned = sum(float(t.amount) for t in trackable if _is_income_category(t))
+
+    # Raw sums — income amounts are positive, expense amounts are negative
+    raw_income = sum(float(t.amount) for t in trackable if _is_income_category(t))
+    raw_expense_recurring = sum(
+        float(t.amount)
+        for t in trackable
+        if not _is_income_category(t) and t.recurrent_id is not None
+    )
+    raw_expense_other = sum(
+        float(t.amount)
+        for t in trackable
+        if not _is_income_category(t) and t.recurrent_id is None
+    )
+
+    income_earned = raw_income
     income_projected = sum(
-        float(r.expected_amount)
+        abs(float(r.expected_amount))
         for r in recurrents
         if r.category and r.category.treat_as_income and not r.category.hidden
     )
@@ -87,17 +102,38 @@ async def get_period_summary(month: date, uow: IUnitOfWork) -> PeriodSummaryOut:
         income_projected = income_earned
     income_remaining = income_projected - income_earned
 
-    expenses_recurring = sum(
-        float(t.amount)
-        for t in trackable
-        if not _is_income_category(t) and t.recurrent_id is not None
-    )
-    expenses_other = sum(
-        float(t.amount)
-        for t in trackable
-        if not _is_income_category(t) and t.recurrent_id is None
-    )
+    # Display values for expenses as positive numbers
+    expenses_recurring = abs(raw_expense_recurring)
+    expenses_other = abs(raw_expense_other)
     total_expenses = expenses_recurring + expenses_other
+
+    # Net = sum of all raw trackable amounts (positive income + negative expenses)
+    current_net = raw_income + raw_expense_recurring + raw_expense_other
+    projected_net = income_projected - total_expenses
+
+    # Expenses grouped by category group
+    group_totals: dict[str, float] = {}
+    for t in trackable:
+        if _is_income_category(t):
+            continue
+        cat = t.category
+        if not cat or not cat.category_group:
+            group_name = "Uncategorized"
+        else:
+            group_name = cat.category_group.name
+        group_totals[group_name] = group_totals.get(group_name, 0) + abs(float(t.amount))
+
+    total_for_pct = sum(group_totals.values()) or 1
+    expenses_by_group = [
+        ExpenseGroupOut(
+            group=name,
+            amount=amount,
+            percent_total=round(amount / total_for_pct * 100),
+        )
+        for name, amount in sorted(
+            group_totals.items(), key=lambda x: -x[1]
+        )
+    ]
 
     return PeriodSummaryOut(
         income_earned=income_earned,
@@ -105,8 +141,9 @@ async def get_period_summary(month: date, uow: IUnitOfWork) -> PeriodSummaryOut:
         income_remaining=income_remaining,
         expenses_recurring=expenses_recurring,
         expenses_other=expenses_other,
-        current_net=income_earned - total_expenses,
-        projected_net=income_projected - total_expenses,
+        current_net=current_net,
+        projected_net=projected_net,
+        expenses_by_group=expenses_by_group,
     )
 
 
@@ -144,7 +181,7 @@ async def get_spending_breakdown(month: date, uow: IUnitOfWork) -> BreakdownOut:
         if _is_income_category(t):
             income_by_cat[cat_name] = income_by_cat.get(cat_name, 0) + amount
         else:
-            expense_by_cat[cat_name] = expense_by_cat.get(cat_name, 0) + amount
+            expense_by_cat[cat_name] = expense_by_cat.get(cat_name, 0) + abs(amount)
 
     def _build_items(by_cat: dict[str, float], txns: list) -> list[BreakdownItemOut]:
         total = sum(by_cat.values()) or 1

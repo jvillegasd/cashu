@@ -57,9 +57,15 @@ export function AccountsOverview() {
           <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-on-primary/60 mb-1">
             Est. Net Worth
           </p>
-          <span className="text-2xl font-black tracking-tight">
-            {formatCurrency(0)}
-          </span>
+          <div className="flex items-center justify-between">
+            <span className="text-2xl font-black tracking-tight">
+              {formatCurrency(0)}
+            </span>
+            <div className="bg-on-primary/10 text-on-primary/40 px-2 py-1 text-[10px] font-bold flex items-center gap-1 rounded">
+              <span className="material-symbols-outlined text-xs">trending_flat</span>
+              --%
+            </div>
+          </div>
         </div>
       </section>
     );
@@ -150,13 +156,13 @@ export function AccountsOverview() {
         <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-on-primary/60 mb-1">
           Est. Net Worth
         </p>
-        <div className="flex items-baseline justify-between">
+        <div className="flex items-center justify-between">
           <span className="text-2xl font-black tracking-tight">
             {formatCurrency(netWorth)}
           </span>
-          <div className="bg-[#059669]/20 text-[#34d399] px-2 py-1 text-[10px] font-bold flex items-center gap-1 rounded">
-            <span className="material-symbols-outlined text-xs">trending_up</span>
-            2.4%
+          <div className="bg-on-primary/10 text-on-primary/40 px-2 py-1 text-[10px] font-bold flex items-center gap-1 rounded">
+            <span className="material-symbols-outlined text-xs">trending_flat</span>
+            --%
           </div>
         </div>
       </div>

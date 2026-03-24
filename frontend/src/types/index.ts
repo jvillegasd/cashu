@@ -74,6 +74,12 @@ export interface CategoryGroup {
   categories: Category[];
 }
 
+export interface ExpenseGroup {
+  group: string;
+  amount: number;
+  percentTotal: number;
+}
+
 export interface PeriodSummary {
   incomeEarned: number;
   incomeProjected: number;
@@ -82,6 +88,7 @@ export interface PeriodSummary {
   expensesOther: number;
   currentNet: number;
   projectedNet: number;
+  expensesByGroup: ExpenseGroup[];
 }
 
 export interface UpcomingPayment {

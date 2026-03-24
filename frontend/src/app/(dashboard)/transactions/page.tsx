@@ -12,6 +12,7 @@ import { ExportDialog } from "@/components/transactions/export-dialog";
 import { UpdateTransactionSheet } from "@/components/transactions/update-transaction-sheet";
 import { DeleteTransactionDialog } from "@/components/transactions/delete-transaction-dialog";
 import { useTransactionsForDisplay } from "@/hooks/use-transactions";
+import { usePeriodSummary } from "@/hooks/use-dashboard";
 import { TableSkeleton, QueryError } from "@/components/shared/page-skeleton";
 import { EmptyState } from "@/components/shared/empty-state";
 import type { Transaction } from "@/types";
@@ -320,26 +321,12 @@ function TableSidebarSkeleton({ month, onPrev, onNext, onSelect }: { month: Date
   );
 }
 
-function TableSidebar({ month, onPrev, onNext, onSelect, transactions: txs, isLoading }: { month: Date; onPrev: () => void; onNext: () => void; onSelect: (m: Date) => void; transactions: Transaction[]; isLoading: boolean }) {
-  if (isLoading) return <TableSidebarSkeleton month={month} onPrev={onPrev} onNext={onNext} onSelect={onSelect} />;
+function TableSidebar({ month, monthStr, onPrev, onNext, onSelect }: { month: Date; monthStr: string; onPrev: () => void; onNext: () => void; onSelect: (m: Date) => void }) {
+  const { data: summary, isLoading } = usePeriodSummary(monthStr);
 
-  const trackable = txs.filter((t) => t.isTrackable);
-  const totalIncome = trackable
-    .filter((t) => t.isIncome)
-    .reduce((sum, t) => sum + t.amount, 0);
-  const totalExpenses = trackable
-    .filter((t) => !t.isIncome)
-    .reduce((sum, t) => sum + t.amount, 0);
-  const net = totalIncome + totalExpenses;
+  if (isLoading || !summary) return <TableSidebarSkeleton month={month} onPrev={onPrev} onNext={onNext} onSelect={onSelect} />;
 
-  // Expense breakdown by category group
-  const expensesByGroup: Record<string, number> = {};
-  trackable
-    .filter((t) => !t.isIncome)
-    .forEach((t) => {
-      expensesByGroup[t.categoryGroup] =
-        (expensesByGroup[t.categoryGroup] || 0) + t.amount;
-    });
+  const totalExpenses = summary.expensesRecurring + summary.expensesOther;
 
   return (
     <div className="flex flex-col gap-4">
@@ -353,7 +340,7 @@ function TableSidebar({ month, onPrev, onNext, onSelect, transactions: txs, isLo
             Monthly Income
           </span>
           <h2 className="text-2xl font-bold tracking-tighter mt-1">
-            {formatCurrency(totalIncome)}
+            {formatCurrency(summary.incomeEarned)}
           </h2>
           {/* Net */}
           <div className="mt-6 pt-6 border-t border-on-primary/10 flex justify-between items-center">
@@ -361,8 +348,8 @@ function TableSidebar({ month, onPrev, onNext, onSelect, transactions: txs, isLo
               <span className="text-[10px] font-bold text-on-primary/40 uppercase tracking-widest">
                 Net
               </span>
-              <p className={`text-lg font-semibold ${net >= 0 ? "text-[#34d399]" : "text-error"}`}>
-                {net >= 0 ? "+" : "-"}{formatCurrency(Math.abs(net))}
+              <p className={`text-lg font-semibold ${summary.currentNet >= 0 ? "text-[#34d399]" : "text-error"}`}>
+                {summary.currentNet >= 0 ? "+" : "-"}{formatCurrency(Math.abs(summary.currentNet))}
               </p>
             </div>
             <div className="bg-on-primary/10 text-on-primary/40 px-2 py-1 text-[10px] font-bold flex items-center gap-1 rounded">
@@ -378,33 +365,28 @@ function TableSidebar({ month, onPrev, onNext, onSelect, transactions: txs, isLo
             Expenses
           </h3>
           <div className="space-y-5">
-            {Object.entries(expensesByGroup).map(([group, amount]) => {
-              const budgetPercent = Math.round(
-                (amount / totalExpenses) * 100
-              );
-              return (
-                <div key={group} className="flex justify-between items-center">
-                  <div className="flex flex-col">
-                    <span className="text-xs font-semibold text-on-surface">
-                      {group}
-                    </span>
-                    <span className="text-[10px] text-on-surface-variant font-medium mt-0.5">
-                      {budgetPercent}% of total
-                    </span>
-                  </div>
-                  <span className="text-sm font-bold text-on-surface">
-                    {formatCurrency(Math.abs(amount))}
+            {summary.expensesByGroup.map((item) => (
+              <div key={item.group} className="flex justify-between items-center">
+                <div className="flex flex-col">
+                  <span className="text-xs font-semibold text-on-surface">
+                    {item.group}
+                  </span>
+                  <span className="text-[10px] text-on-surface-variant font-medium mt-0.5">
+                    {item.percentTotal}% of total
                   </span>
                 </div>
-              );
-            })}
+                <span className="text-sm font-bold text-on-surface">
+                  {formatCurrency(item.amount)}
+                </span>
+              </div>
+            ))}
           </div>
           <div className="mt-8 pt-6 border-t border-outline-variant/15 flex justify-between items-baseline">
             <span className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant">
               Total
             </span>
             <span className="text-xl font-bold tracking-tight text-on-surface">
-              {formatCurrency(Math.abs(totalExpenses))}
+              {formatCurrency(totalExpenses)}
             </span>
           </div>
         </div>
@@ -495,7 +477,7 @@ export default function TransactionsPage() {
             />
           </div>
           <div className="col-span-12 lg:col-span-3">
-            <TableSidebar month={month} onPrev={prevMonth} onNext={nextMonth} onSelect={handleMonthSelect} transactions={transactions} isLoading={isLoading} />
+            <TableSidebar month={month} monthStr={format(month, "yyyy-MM")} onPrev={prevMonth} onNext={nextMonth} onSelect={handleMonthSelect} />
           </div>
         </div>
       ) : (

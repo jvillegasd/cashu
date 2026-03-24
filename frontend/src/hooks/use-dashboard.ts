@@ -2,6 +2,12 @@ import { useQuery } from "@tanstack/react-query";
 import { clientApi } from "@/lib/api-client";
 import type { PeriodSummary, SpendingBreakdown, UpcomingPayment } from "@/types";
 
+interface ExpenseGroupResponse {
+  group: string;
+  amount: number;
+  percent_total: number;
+}
+
 interface SummaryResponse {
   income_earned: number;
   income_projected: number;
@@ -10,6 +16,7 @@ interface SummaryResponse {
   expenses_other: number;
   current_net: number;
   projected_net: number;
+  expenses_by_group: ExpenseGroupResponse[];
 }
 
 interface BreakdownItem {
@@ -47,6 +54,11 @@ export function usePeriodSummary(month?: string) {
         expensesOther: data.expenses_other,
         currentNet: data.current_net,
         projectedNet: data.projected_net,
+        expensesByGroup: (data.expenses_by_group || []).map((g) => ({
+          group: g.group,
+          amount: g.amount,
+          percentTotal: g.percent_total,
+        })),
       };
     },
   });

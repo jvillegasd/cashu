@@ -4,6 +4,12 @@ from typing import Optional
 from pydantic import BaseModel
 
 
+class ExpenseGroupOut(BaseModel):
+    group: str
+    amount: float
+    percent_total: int
+
+
 class PeriodSummaryOut(BaseModel):
     income_earned: float
     income_projected: float
@@ -12,6 +18,7 @@ class PeriodSummaryOut(BaseModel):
     expenses_other: float
     current_net: float
     projected_net: float
+    expenses_by_group: list[ExpenseGroupOut] = []
 
 
 class BreakdownItemOut(BaseModel):
