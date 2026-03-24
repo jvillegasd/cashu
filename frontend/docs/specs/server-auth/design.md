@@ -259,7 +259,7 @@ Browser → form action → Server Action (logout)
 | `src/lib/session.ts` | **New** — DAL: verifySession(), getUser(), refreshSession() |
 | `src/lib/actions/auth.ts` | **New** — Server Actions: login(), logout() |
 | `src/lib/auth.ts` | **Delete** — no more client-side token storage |
-| `src/lib/api-client.ts` | **Simplify** — remove interceptors, bare axios |
+| `src/lib/api-client.ts` | **Rewrite** — class-based `ApiClient` with `serverApi` and `clientApi` instances |
 | `src/middleware.ts` | **Simplify** — check access_token cookie only |
 | `src/app/api/[...path]/route.ts` | **Enhance** — add cookie→header forwarding + refresh |
 | `src/providers/auth-provider.tsx` | **Simplify** — thin context, receives initialUser prop |

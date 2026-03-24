@@ -189,6 +189,7 @@ Server-side auth using Next.js `cookies()` API and Server Actions. No client-sid
 
 | File | Purpose |
 |------|---------|
+| `src/lib/api-client.ts` | `ApiClient` class: `serverApi` (backend) and `clientApi` (`/api` proxy) |
 | `src/lib/session.ts` | DAL: `verifySession()`, `getUser()`, `refreshSession()` (server-only) |
 | `src/lib/actions/auth.ts` | Server Actions: `login()`, `logout()` |
 | `src/app/api/[...path]/route.ts` | API proxy: cookie→header forwarding, 401 refresh |
@@ -211,20 +212,53 @@ Server-side auth using Next.js `cookies()` API and Server Actions. No client-sid
 - Use `verifySession()` in Server Components for defense-in-depth
 - Use `useAuth()` in Client Components only for user data and logout
 
+## API Client
+
+Class-based `ApiClient` in `src/lib/api-client.ts` with typed methods: `get<T>()`, `post<T>()`, `put<T>()`, `patch<T>()`, `delete<T>()`, `raw()`.
+
+Two instances:
+
+| Instance | Base URL | Used By |
+|----------|----------|---------|
+| `serverApi` | `BACKEND_URL` (env) | Server Actions, session DAL, API proxy |
+| `clientApi` | `/api` | TanStack Query hooks, client components |
+
+```tsx
+// Server-side (session.ts, actions, proxy route)
+import { serverApi } from "@/lib/api-client";
+const user = await serverApi.get<User>("/auth/me", { headers: { Authorization: `Bearer ${token}` } });
+const response = await serverApi.raw("/auth/tokens", { method: "POST", body: ... });
+
+// Client-side (hooks, components)
+import { clientApi } from "@/lib/api-client";
+const accounts = await clientApi.get<Account[]>("/accounts");
+await clientApi.post<Account>("/accounts", { name: "Savings" });
+```
+
+### Rules
+
+- **Server-side code**: use `serverApi` — calls backend directly, can pass auth headers
+- **Client-side code**: use `clientApi` — calls `/api/*` proxy which handles auth via cookies
+- Use `raw()` when you need the `Response` object (e.g., reading `Set-Cookie` headers)
+- `ApiError` is thrown on non-2xx responses with `status`, `statusText`, and parsed `body`
+- Never use raw `fetch()` — always use `serverApi` or `clientApi`
+
 ## Data Fetching Pattern
 
 1. Create a TanStack Query hook in `hooks/use-<domain>.ts`
-2. Use `apiClient` from `lib/api-client.ts` for requests (calls `/api/*` proxy)
+2. Use `clientApi` from `lib/api-client.ts` for requests
 3. Return `{ data, isLoading, error }` from the hook
 4. Invalidate queries on mutations
 5. The proxy handles auth — no token management in hooks
 
 ```tsx
 // Example pattern
+import { clientApi } from "@/lib/api-client";
+
 export function useTransactions(filters) {
   return useQuery({
     queryKey: ['transactions', filters],
-    queryFn: () => apiClient.get('/transactions', { params: filters }),
+    queryFn: () => clientApi.get('/transactions', { params: filters }),
   });
 }
 ```
