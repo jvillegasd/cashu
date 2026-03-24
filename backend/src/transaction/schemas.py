@@ -60,6 +60,7 @@ class _CategoryRef(Schema):
     id: int
     name: str
     treat_as_income: bool = False
+    hidden: bool = False
     category_group: Optional["_CategoryGroupRef"] = None
 
 
@@ -67,6 +68,7 @@ class _CategoryGroupRef(Schema):
     id: int
     name: str
     treat_as_income: bool = False
+    hidden: bool = False
 
 
 class TransactionOut(Schema):

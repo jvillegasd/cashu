@@ -324,17 +324,18 @@ function TableSidebarSkeleton({ month, onPrev, onNext, onSelect }: { month: Date
 function TableSidebar({ month, onPrev, onNext, onSelect, transactions: txs, isLoading }: { month: Date; onPrev: () => void; onNext: () => void; onSelect: (m: Date) => void; transactions: Transaction[]; isLoading: boolean }) {
   if (isLoading) return <TableSidebarSkeleton month={month} onPrev={onPrev} onNext={onNext} onSelect={onSelect} />;
 
-  const totalIncome = txs
+  const trackable = txs.filter((t) => t.isTrackable);
+  const totalIncome = trackable
     .filter((t) => t.isIncome)
     .reduce((sum, t) => sum + t.amount, 0);
-  const totalExpenses = txs
+  const totalExpenses = trackable
     .filter((t) => !t.isIncome)
     .reduce((sum, t) => sum + t.amount, 0);
   const net = totalIncome + totalExpenses;
 
   // Expense breakdown by category group
   const expensesByGroup: Record<string, number> = {};
-  txs
+  trackable
     .filter((t) => !t.isIncome)
     .forEach((t) => {
       expensesByGroup[t.categoryGroup] =

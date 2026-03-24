@@ -30,20 +30,25 @@ export function useTransactionsForDisplay(filters: TransactionFilters = {}) {
     if (!rawPage?.items) return [];
     return rawPage.items.map((t): Transaction => {
       const cat = t.category;
+      const group = cat?.category_group;
       const isIncome = cat
-        ? cat.treat_as_income || (cat.category_group?.treat_as_income ?? false)
+        ? cat.treat_as_income || (group?.treat_as_income ?? false)
         : false;
+      const isTrackable = cat
+        ? !cat.hidden && !(group?.hidden ?? false)
+        : true;
       return {
         id: t.id,
         date: t.date,
         category: cat?.name ?? "Uncategorized",
-        categoryGroup: cat?.category_group?.name ?? "",
+        categoryGroup: group?.name ?? "",
         payee: t.payee,
         amount: t.amount,
         currency: t.currency,
         account: t.account.name,
         notes: t.notes,
         isIncome,
+        isTrackable,
         recurrentId: t.recurrent_id ?? undefined,
       };
     });

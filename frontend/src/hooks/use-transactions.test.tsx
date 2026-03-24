@@ -20,8 +20,8 @@ import type { PaginatedResponse, ApiTransaction } from "@/types/api";
 
 const mockTransactions: PaginatedResponse<ApiTransaction> = {
   items: [
-    { id: 1, date: "2024-03-15", payee: "Landlord", amount: -1500, currency: "USD", notes: "March rent", account_id: 100, category_id: 10, recurrent_id: null, account: { id: 100, name: "Main Checking" }, category: { id: 10, name: "Rent", treat_as_income: false, category_group: { id: 1, name: "Housing", treat_as_income: false } }, created_at: "", updated_at: null },
-    { id: 2, date: "2024-03-01", payee: "ACME Corp", amount: 5000, currency: "USD", notes: "", account_id: 100, category_id: 20, recurrent_id: 5, account: { id: 100, name: "Main Checking" }, category: { id: 20, name: "Salary", treat_as_income: true, category_group: { id: 2, name: "Income", treat_as_income: true } }, created_at: "", updated_at: null },
+    { id: 1, date: "2024-03-15", payee: "Landlord", amount: -1500, currency: "USD", notes: "March rent", account_id: 100, category_id: 10, recurrent_id: null, account: { id: 100, name: "Main Checking" }, category: { id: 10, name: "Rent", treat_as_income: false, hidden: false, category_group: { id: 1, name: "Housing", treat_as_income: false, hidden: false } }, created_at: "", updated_at: null },
+    { id: 2, date: "2024-03-01", payee: "ACME Corp", amount: 5000, currency: "USD", notes: "", account_id: 100, category_id: 20, recurrent_id: 5, account: { id: 100, name: "Main Checking" }, category: { id: 20, name: "Salary", treat_as_income: true, hidden: false, category_group: { id: 2, name: "Income", treat_as_income: true, hidden: false } }, created_at: "", updated_at: null },
     { id: 3, date: "2024-03-10", payee: "Unknown Shop", amount: -50, currency: "USD", notes: "", account_id: 100, category_id: null, recurrent_id: null, account: { id: 100, name: "Main Checking" }, category: null, created_at: "", updated_at: null },
   ],
   total: 3, page: 1, page_size: 10, total_pages: 1, has_next: false, has_prev: false,
@@ -102,5 +102,15 @@ describe("useTransactionsForDisplay", () => {
     expect(result.current.transactions[0].isIncome).toBe(false); // Rent — not income
     expect(result.current.transactions[1].isIncome).toBe(true);  // Salary — income category
     expect(result.current.transactions[2].isIncome).toBe(false); // No category — defaults to false
+  });
+
+  it("derives isTrackable from category hidden flags", async () => {
+    const { result } = renderHook(() => useTransactionsForDisplay(), { wrapper: createWrapper() });
+
+    await waitFor(() => expect(result.current.transactions.length).toBeGreaterThan(0));
+
+    expect(result.current.transactions[0].isTrackable).toBe(true);  // Rent — not hidden
+    expect(result.current.transactions[1].isTrackable).toBe(true);  // Salary — not hidden
+    expect(result.current.transactions[2].isTrackable).toBe(true);  // No category — trackable by default
   });
 });
