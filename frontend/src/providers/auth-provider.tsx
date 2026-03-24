@@ -1,7 +1,6 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState, useCallback } from "react";
-import { useRouter } from "next/navigation";
 import apiClient from "@/lib/api-client";
 import { setToken, clearToken } from "@/lib/auth";
 
@@ -34,8 +33,6 @@ export function useAuth() {
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const router = useRouter();
-
   const refreshUser = useCallback(async () => {
     try {
       const { data } = await apiClient.get("/auth/me");
@@ -81,8 +78,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     clearToken();
     setUser(null);
-    router.push("/login");
-  }, [router]);
+    window.location.href = "/login";
+  }, []);
 
   return (
     <AuthContext.Provider
