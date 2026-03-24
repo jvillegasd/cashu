@@ -9,7 +9,6 @@ from collections.abc import AsyncGenerator
 from typing import Annotated, Optional, TypeVar
 
 from fastapi import Depends
-
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from src.account.repositories import AccountRepository
 from src.auth.repositories import AuthRefreshTokenRepository, AuthUserRepository
