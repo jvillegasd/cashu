@@ -206,7 +206,7 @@ function TransactionTable({
                 </td>
                 <td className="py-4">
                   <span className="px-2 py-1 bg-surface-container-high text-on-surface-variant text-[10px] font-bold uppercase tracking-wider rounded">
-                    {tx.categoryGroup}
+                    {tx.category}
                   </span>
                 </td>
                 <td className="py-4 font-semibold text-on-surface">
