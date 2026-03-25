@@ -492,15 +492,12 @@ export function UpdateTransactionSheet({ open, onOpenChange, transaction }: Upda
   }));
 
   const initialLinkedId = transaction?.recurrentId ?? null;
-  const initialRt = initialLinkedId
-    ? recurrentItems.find((r) => r.id === initialLinkedId)
-    : null;
 
   const [view, setView] = useState<SheetView>("edit");
   const [type, setType] = useState<"expense" | "income">(transaction && transaction.amount >= 0 ? "income" : "expense");
   const [amount, setAmount] = useState(transaction ? String(Math.abs(transaction.amount)) : "");
   const [date, setDate] = useState(transaction?.date ?? "");
-  const [payee, setPayee] = useState(initialRt ? initialRt.merchant : (transaction?.payee ?? ""));
+  const [payee, setPayee] = useState(transaction?.payee ?? "");
   const [category, setCategory] = useState(transaction?.categoryId ? String(transaction.categoryId) : "");
   const [account, setAccount] = useState(transaction?.accountId ? String(transaction.accountId) : "");
   const [notes, setNotes] = useState(transaction?.notes ?? "");
@@ -512,22 +509,12 @@ export function UpdateTransactionSheet({ open, onOpenChange, transaction }: Upda
     : null;
 
   function handleLink(recurrentId: number) {
-    const rt = recurrentItems.find((r) => r.id === recurrentId);
-    if (rt) {
-      setLinkedRecurrentId(recurrentId);
-      setPayee(rt.merchant);
-      if (rt.categoryId) setCategory(String(rt.categoryId));
-      if (rt.accountId) setAccount(String(rt.accountId));
-    }
+    setLinkedRecurrentId(recurrentId);
     setView("edit");
   }
 
   function handleUnlink() {
     setLinkedRecurrentId(null);
-    if (transaction) {
-      setPayee(transaction.payee);
-      setCategory(transaction.categoryId ? String(transaction.categoryId) : "");
-    }
     showSuccessToast("Unlinked", "Transaction is no longer recurring");
   }
 
@@ -673,50 +660,29 @@ export function UpdateTransactionSheet({ open, onOpenChange, transaction }: Upda
                   {errors.date && <p className="text-xs font-medium text-error">{errors.date}</p>}
                 </div>
                 <div className="space-y-2">
-                  <label className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant">
-                    Payee {linkedRecurrent && <span className="text-on-surface-variant/50">(from recurring)</span>}
-                  </label>
+                  <label className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant">Payee</label>
                   <div className="relative">
-                    <input value={payee} onChange={(e) => { if (!linkedRecurrent) { setPayee(e.target.value); setErrors((p) => ({ ...p, payee: undefined })); } }}
-                      readOnly={!!linkedRecurrent}
+                    <input value={payee} onChange={(e) => { setPayee(e.target.value); setErrors((p) => ({ ...p, payee: undefined })); }}
                       className={cn(
                         "w-full bg-surface-container-low border-none rounded-lg p-4 text-on-surface focus:ring-2 focus:ring-primary-container/10 transition-shadow placeholder:text-surface-dim outline-none",
-                        errors.payee && "ring-2 ring-error/30",
-                        linkedRecurrent && "opacity-60 cursor-not-allowed"
+                        errors.payee && "ring-2 ring-error/30"
                       )}
                       placeholder="Where did it go?" type="text" />
-                    <span className="material-symbols-outlined absolute right-4 top-1/2 -translate-y-1/2 text-on-surface-variant pointer-events-none">
-                      {linkedRecurrent ? "lock" : "store"}
-                    </span>
+                    <span className="material-symbols-outlined absolute right-4 top-1/2 -translate-y-1/2 text-on-surface-variant pointer-events-none">store</span>
                   </div>
                   {errors.payee && <p className="text-xs font-medium text-error">{errors.payee}</p>}
-                  {linkedRecurrent && transaction && transaction.payee !== payee && (
-                    <div className="flex items-center gap-2 mt-1">
-                      <span className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant">Original:</span>
-                      <span className="text-xs text-on-surface-variant">{transaction.payee}</span>
-                    </div>
-                  )}
                 </div>
               </div>
 
               {/* Category & Account */}
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <label className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant">
-                    Category {linkedRecurrent && <span className="text-on-surface-variant/50">(from recurring)</span>}
-                  </label>
-                  {linkedRecurrent ? (
-                    <div className="w-full bg-surface-container-low rounded-lg p-4 text-on-surface opacity-60 cursor-not-allowed flex items-center justify-between">
-                      <span>{allCategories.find((c) => String(c.id) === category)?.name ?? "—"}</span>
-                      <span className="material-symbols-outlined text-on-surface-variant text-sm">lock</span>
-                    </div>
-                  ) : (
-                    <select value={category} onChange={(e) => setCategory(e.target.value)}
-                      className="w-full bg-surface-container-low border-none rounded-lg p-4 text-on-surface focus:ring-2 focus:ring-primary-container/10 appearance-none outline-none">
-                      <option value="">Select...</option>
-                      {allCategories.map((c) => (<option key={c.id} value={c.id}>{c.name}</option>))}
-                    </select>
-                  )}
+                  <label className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant">Category</label>
+                  <select value={category} onChange={(e) => setCategory(e.target.value)}
+                    className="w-full bg-surface-container-low border-none rounded-lg p-4 text-on-surface focus:ring-2 focus:ring-primary-container/10 appearance-none outline-none">
+                    <option value="">Select...</option>
+                    {allCategories.map((c) => (<option key={c.id} value={c.id}>{c.name}</option>))}
+                  </select>
                 </div>
                 <div className="space-y-2">
                   <label className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant">Account</label>
@@ -753,7 +719,7 @@ export function UpdateTransactionSheet({ open, onOpenChange, transaction }: Upda
                       </button>
                     </div>
                     <p className="text-[10px] text-on-surface-variant">
-                      Payee and category are managed by the recurring item.
+                      Linked to a recurring plan. Payee and category remain editable.
                     </p>
                   </>
                 ) : (
