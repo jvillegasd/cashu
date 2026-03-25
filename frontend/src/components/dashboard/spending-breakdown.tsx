@@ -138,16 +138,15 @@ export function SpendingBreakdown() {
           </div>
           <div className="space-y-6">
             {incomeBreakdown.map((item, idx) => {
+              const color = incomeBarColors[idx % incomeBarColors.length];
               const barPercent = item.budgeted > 0 ? (item.actual / item.budgeted) * 100 : 0;
               return (
               <div key={item.category} className="grid grid-cols-12 gap-4 items-center">
                 <div className="col-span-6">
                   <div className="flex items-center gap-3">
+                    <div className={`w-2.5 h-2.5 rounded-full shrink-0 ${color}`} />
                     <span className="text-xs font-bold">{item.category}</span>
-                    <ProgressBar
-                      percent={barPercent}
-                      color={incomeBarColors[idx % incomeBarColors.length]}
-                    />
+                    <ProgressBar percent={barPercent} color={color} />
                   </div>
                 </div>
                 <div className="col-span-2 text-right text-xs font-bold">
@@ -175,16 +174,15 @@ export function SpendingBreakdown() {
           </div>
           <div className="space-y-6">
             {expenseBreakdown.map((item, idx) => {
+              const color = expenseBarColors[idx % expenseBarColors.length];
               const barPercent = item.budgeted > 0 ? (item.actual / item.budgeted) * 100 : 0;
               return (
               <div key={item.category} className="grid grid-cols-12 gap-4 items-center">
                 <div className="col-span-6">
                   <div className="flex items-center gap-3">
+                    <div className={`w-2.5 h-2.5 rounded-full shrink-0 ${color}`} />
                     <span className="text-xs font-bold">{item.category}</span>
-                    <ProgressBar
-                      percent={barPercent}
-                      color={expenseBarColors[idx % expenseBarColors.length]}
-                    />
+                    <ProgressBar percent={barPercent} color={color} />
                   </div>
                 </div>
                 <div className="col-span-2 text-right text-xs font-bold">
