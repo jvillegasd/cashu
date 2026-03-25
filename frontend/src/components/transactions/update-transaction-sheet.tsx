@@ -5,11 +5,29 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { formatCurrency } from "@/lib/currency";
+import { useQuery } from "@tanstack/react-query";
+import { clientApi } from "@/lib/api-client";
 import { useAllCategoryGroups } from "@/hooks/use-categories";
 import { useAllAccounts } from "@/hooks/use-accounts";
 import { useUpdateTransaction } from "@/hooks/use-transactions";
 import { useRecurrentTransactions } from "@/hooks/use-recurrent";
+import type { PaginatedResponse, ApiTransaction } from "@/types/api";
 import type { Transaction, RecurrentTransaction } from "@/types";
+import { startOfMonth, endOfMonth, startOfWeek, endOfWeek, startOfQuarter, endOfQuarter, format } from "date-fns";
+
+/** Get the cycle date range for a recurrent item's cadence given a reference date. */
+function getCycleRange(cadence: string, refDate: Date): { start: string; end: string } {
+  switch (cadence) {
+    case "weekly":
+      return { start: format(startOfWeek(refDate, { weekStartsOn: 1 }), "yyyy-MM-dd"), end: format(endOfWeek(refDate, { weekStartsOn: 1 }), "yyyy-MM-dd") };
+    case "quarterly":
+      return { start: format(startOfQuarter(refDate), "yyyy-MM-dd"), end: format(endOfQuarter(refDate), "yyyy-MM-dd") };
+    case "yearly":
+      return { start: `${refDate.getFullYear()}-01-01`, end: `${refDate.getFullYear()}-12-31` };
+    default: // monthly
+      return { start: format(startOfMonth(refDate), "yyyy-MM-dd"), end: format(endOfMonth(refDate), "yyyy-MM-dd") };
+  }
+}
 
 interface UpdateTransactionSheetProps {
   open: boolean;
@@ -61,12 +79,14 @@ function RecurrenceOptionsView({
   onClose,
   onLink,
   recurrentItems,
+  takenIds,
 }: {
   onBack: () => void;
   onCreateNew: () => void;
   onClose: () => void;
   onLink: (recurrentId: number) => void;
   recurrentItems: RecurrentTransaction[];
+  takenIds: Set<number>;
 }) {
   const [search, setSearch] = useState("");
 
@@ -150,26 +170,33 @@ function RecurrenceOptionsView({
                   No recurring plans found
                 </div>
               ) : (
-                filtered.map((rt, i) => (
-                  <div
-                    key={rt.id}
-                    onClick={() => handleLink(rt)}
-                    className={cn(
-                      "p-4 flex justify-between items-center hover:bg-surface-container-high cursor-pointer transition-colors",
-                      i < filtered.length - 1 && "border-b border-outline-variant/10"
-                    )}
-                  >
-                    <div className="flex flex-col">
-                      <span className="text-on-surface font-medium text-sm">{rt.merchant}</span>
-                      <span className="text-[10px] text-on-surface-variant uppercase tracking-tight">
-                        Every {rt.cadence} &bull; Next: {rt.nextBillingDate}
+                filtered.map((rt, i) => {
+                  const taken = takenIds.has(rt.id);
+                  return (
+                    <div
+                      key={rt.id}
+                      onClick={() => !taken && handleLink(rt)}
+                      className={cn(
+                        "p-4 flex justify-between items-center transition-colors",
+                        i < filtered.length - 1 && "border-b border-outline-variant/10",
+                        taken ? "opacity-40 cursor-not-allowed" : "hover:bg-surface-container-high cursor-pointer"
+                      )}
+                    >
+                      <div className="flex flex-col">
+                        <span className="text-on-surface font-medium text-sm">{rt.merchant}</span>
+                        <span className="text-[10px] text-on-surface-variant uppercase tracking-tight">
+                          Every {rt.cadence} &bull; Next: {rt.nextBillingDate}
+                        </span>
+                        {taken && (
+                          <span className="text-[10px] text-error font-medium mt-0.5">Already linked this cycle</span>
+                        )}
+                      </div>
+                      <span className="text-on-surface font-semibold text-sm">
+                        {formatCurrency(rt.amount)}
                       </span>
                     </div>
-                    <span className="text-on-surface font-semibold text-sm">
-                      {formatCurrency(rt.amount)}
-                    </span>
-                  </div>
-                ))
+                  );
+                })
               )}
             </div>
           </div>
@@ -313,9 +340,9 @@ function CreateRecurrentView({
               onChange={(e) => setCadence(e.target.value)}
               className={cn(inputBase, "appearance-none")}
             >
-              <option>Monthly</option>
               <option>Weekly</option>
-              <option>Daily</option>
+              <option>Monthly</option>
+              <option>Quarterly</option>
               <option>Yearly</option>
             </select>
           </div>
@@ -469,6 +496,18 @@ export function UpdateTransactionSheet({ open, onOpenChange, transaction }: Upda
   const { data: recurrentData } = useRecurrentTransactions({ page: -1 });
   const updateTransaction = useUpdateTransaction();
 
+  // Fetch transactions linked to recurrents to determine which are "taken" this cycle
+  const txDate = transaction?.date ? new Date(transaction.date + "T12:00:00") : new Date();
+  const cycleMonth = format(startOfMonth(txDate), "yyyy-MM-dd");
+  const cycleMonthEnd = format(endOfMonth(txDate), "yyyy-MM-dd");
+  const { data: linkedTxData } = useQuery({
+    queryKey: ["transactions", "linked-recurrents", cycleMonth],
+    queryFn: () => clientApi.get<PaginatedResponse<ApiTransaction>>("/transactions", {
+      params: { "recurrent_id[is_not_null]": "true", "date[ge]": cycleMonth, "date[le]": cycleMonthEnd, page: -1 },
+    }),
+    enabled: open,
+  });
+
   const allCategories = categoryGroups.flatMap((g) => g.categories);
   const allAccounts = accountsList;
   const recurrentItems: RecurrentTransaction[] = (recurrentData?.items ?? []).map((rt) => ({
@@ -491,6 +530,27 @@ export function UpdateTransactionSheet({ open, onOpenChange, transaction }: Upda
     startMonth: rt.start_month ? rt.start_month.slice(0, 7) : null,
     endMonth: rt.end_month ? rt.end_month.slice(0, 7) : null,
   }));
+
+  // Compute taken recurrent IDs: items already linked by another transaction this cycle
+  // For non-monthly cadences, we do a per-item cycle check
+  const takenIds = new Set<number>();
+  if (linkedTxData?.items) {
+    for (const tx of linkedTxData.items) {
+      if (tx.recurrent_id && tx.id !== transaction?.id) {
+        // For monthly (most common), the month query already scopes correctly
+        // For other cadences, check the specific cycle range
+        const rt = recurrentItems.find((r) => r.id === tx.recurrent_id);
+        if (rt && rt.cadence !== "monthly") {
+          const range = getCycleRange(rt.cadence, new Date(tx.date + "T12:00:00"));
+          const txDateStr = transaction?.date ?? "";
+          const myRange = getCycleRange(rt.cadence, new Date(txDateStr + "T12:00:00"));
+          if (range.start === myRange.start) takenIds.add(tx.recurrent_id);
+        } else if (tx.recurrent_id) {
+          takenIds.add(tx.recurrent_id);
+        }
+      }
+    }
+  }
 
   const initialLinkedId = transaction?.recurrentId ?? null;
 
@@ -577,6 +637,7 @@ export function UpdateTransactionSheet({ open, onOpenChange, transaction }: Upda
             onClose={handleClose}
             onLink={handleLink}
             recurrentItems={recurrentItems}
+            takenIds={takenIds}
           />
         )}
 

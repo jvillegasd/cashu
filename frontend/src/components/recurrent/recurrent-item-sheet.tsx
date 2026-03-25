@@ -243,9 +243,9 @@ export function RecurrentItemSheet({ open, onOpenChange, item }: RecurrentItemSh
             <div className="space-y-2">
               <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Repeating Cadence</label>
               <select value={cadence} onChange={(e) => setCadence(e.target.value)} className={cn(inputBase, "appearance-none")}>
-                <option>Monthly</option>
                 <option>Weekly</option>
-                <option>Daily</option>
+                <option>Monthly</option>
+                <option>Quarterly</option>
                 <option>Yearly</option>
               </select>
             </div>

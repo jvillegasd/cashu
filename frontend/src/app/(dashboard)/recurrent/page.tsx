@@ -11,9 +11,12 @@ import { RecurrentItemSheet } from "@/components/recurrent/recurrent-item-sheet"
 import { RecurrentFilterSheet } from "@/components/recurrent/recurrent-filter-sheet";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { toast } from "sonner";
-import { format, subMonths } from "date-fns";
+import { useQuery } from "@tanstack/react-query";
+import { clientApi } from "@/lib/api-client";
+import { format, subMonths, startOfMonth, endOfMonth } from "date-fns";
 import { usePeriodSummary } from "@/hooks/use-dashboard";
 import { TrendBadge } from "@/components/shared/trend-badge";
+import type { PaginatedResponse, ApiTransaction } from "@/types/api";
 import type { RecurrentTransaction } from "@/types";
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
@@ -93,6 +96,20 @@ function BurnIndicator({ monthlyBurn, totalRecurrentIncome }: { monthlyBurn: num
 export default function RecurrentPage() {
   const { recurrentTransactions, isLoading, isError, refetch } = useRecurrentForDisplay({ page: -1 });
   const deleteRecurrent = useDeleteRecurrent();
+
+  // Fetch linked transactions for current month to show "paid" status
+  const now = new Date();
+  const monthStart = format(startOfMonth(now), "yyyy-MM-dd");
+  const monthEnd = format(endOfMonth(now), "yyyy-MM-dd");
+  const { data: linkedTxData } = useQuery({
+    queryKey: ["transactions", "linked-recurrents", monthStart],
+    queryFn: () => clientApi.get<PaginatedResponse<ApiTransaction>>("/transactions", {
+      params: { "recurrent_id[is_not_null]": "true", "date[ge]": monthStart, "date[le]": monthEnd, page: -1 },
+    }),
+  });
+  const linkedRecurrentIds = new Set<number>(
+    (linkedTxData?.items ?? []).filter((t) => t.recurrent_id).map((t) => t.recurrent_id!)
+  );
 
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
   const [page, setPage] = useState(1);
@@ -296,9 +313,10 @@ export default function RecurrentPage() {
                         <div className="flex items-center justify-between">
                           <span
                             className="material-symbols-outlined"
-                            style={{ fontVariationSettings: "'FILL' 1", color: tx.status === "active" ? "#4edea3" : "#c6c6cd" }}
+                            style={{ fontVariationSettings: "'FILL' 1", color: linkedRecurrentIds.has(tx.id) ? "#4edea3" : "#c6c6cd" }}
+                            title={linkedRecurrentIds.has(tx.id) ? "Linked this month" : "Not linked yet"}
                           >
-                            {tx.status === "active" ? "check_circle" : "radio_button_unchecked"}
+                            {linkedRecurrentIds.has(tx.id) ? "check_circle" : "radio_button_unchecked"}
                           </span>
                           <button
                             onClick={(e) => { e.stopPropagation(); setDeleteItem(tx); }}
