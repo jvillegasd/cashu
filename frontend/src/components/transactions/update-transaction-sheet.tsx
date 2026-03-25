@@ -484,6 +484,7 @@ export function UpdateTransactionSheet({ open, onOpenChange, transaction }: Upda
     categoryGroup: "",
     account: "",
     accountId: rt.account_id,
+    isIncome: false,
     description: rt.description ?? "",
     notes: rt.notes ?? "",
     lastDayOfMonth: rt.last_day_of_month,

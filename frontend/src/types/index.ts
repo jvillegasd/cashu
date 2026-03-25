@@ -58,6 +58,7 @@ export interface RecurrentTransaction {
   categoryGroup: string;
   account: string;
   accountId: number | null;
+  isIncome: boolean;
   description: string;
   notes: string;
   lastDayOfMonth: boolean;

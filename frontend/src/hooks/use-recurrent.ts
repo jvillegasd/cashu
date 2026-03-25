@@ -62,6 +62,16 @@ export function useRecurrentForDisplay(filters: RecurrentFilters = {}) {
     return m;
   }, [accounts]);
 
+  const incomeCategories = useMemo(() => {
+    const set = new Set<number>();
+    for (const g of groups) {
+      for (const c of g.categories) {
+        if (c.treatAsIncome || g.treatAsIncome) set.add(c.id);
+      }
+    }
+    return set;
+  }, [groups]);
+
   const recurrentTransactions = useMemo(() => {
     if (!rawPage?.items || !lookup) return [];
     return rawPage.items.map((r): RecurrentTransaction => ({
@@ -79,13 +89,14 @@ export function useRecurrentForDisplay(filters: RecurrentFilters = {}) {
         : "",
       account: r.account_id ? (accountMap[r.account_id] ?? "Unknown") : "Unknown",
       accountId: r.account_id,
+      isIncome: r.category_id ? incomeCategories.has(r.category_id) : false,
       description: r.description ?? "",
       notes: r.notes ?? "",
       lastDayOfMonth: r.last_day_of_month,
       startMonth: r.start_month ? r.start_month.slice(0, 7) : null,
       endMonth: r.end_month ? r.end_month.slice(0, 7) : null,
     }));
-  }, [rawPage, lookup, accountMap]);
+  }, [rawPage, lookup, accountMap, incomeCategories]);
 
   return {
     recurrentTransactions,

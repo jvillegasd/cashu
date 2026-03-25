@@ -148,14 +148,12 @@ export default function RecurrentPage() {
     grouped[tx.categoryGroup].push(tx);
   }
 
-  const monthlyBurn = filtered.filter((t: RecurrentTransaction) => t.amount > 0).reduce((s: number, t: RecurrentTransaction) => s + t.amount, 0);
-  const totalRecurrentIncome = filtered.filter((t: RecurrentTransaction) => t.amount < 0).reduce((s: number, t: RecurrentTransaction) => s + Math.abs(t.amount), 0);
+  const monthlyBurn = filtered.filter((t: RecurrentTransaction) => !t.isIncome).reduce((s: number, t: RecurrentTransaction) => s + t.amount, 0);
+  const totalRecurrentIncome = filtered.filter((t: RecurrentTransaction) => t.isIncome).reduce((s: number, t: RecurrentTransaction) => s + t.amount, 0);
 
   // Month overview: expected vs received (from filtered set)
-  const recurrentExpenses = filtered.filter((t: RecurrentTransaction) => t.amount > 0);
-  const recurrentIncomes = filtered.filter((t: RecurrentTransaction) => t.amount < 0);
-  const expectedExpenses = recurrentExpenses.reduce((s: number, t: RecurrentTransaction) => s + t.amount, 0);
-  const expectedIncome = recurrentIncomes.reduce((s: number, t: RecurrentTransaction) => s + Math.abs(t.amount), 0);
+  const expectedExpenses = filtered.filter((t: RecurrentTransaction) => !t.isIncome).reduce((s: number, t: RecurrentTransaction) => s + t.amount, 0);
+  const expectedIncome = filtered.filter((t: RecurrentTransaction) => t.isIncome).reduce((s: number, t: RecurrentTransaction) => s + t.amount, 0);
 
   // Linked transactions tracking — these are placeholders until a dashboard endpoint exists
   const receivedIncome = 0;
@@ -291,8 +289,8 @@ export default function RecurrentPage() {
                       <td className="px-6 py-5 text-on-surface-variant">
                         {tx.nextBillingDate}
                       </td>
-                      <td className={cn("px-6 py-5 font-semibold", tx.amount < 0 ? "text-on-tertiary-fixed-variant" : "text-on-surface")}>
-                        {tx.amount < 0 ? "+ " : "- "}{formatCurrency(Math.abs(tx.amount))}
+                      <td className={cn("px-6 py-5 font-semibold", tx.isIncome ? "text-on-tertiary-fixed-variant" : "text-on-surface")}>
+                        {tx.isIncome ? "+ " : "- "}{formatCurrency(tx.amount)}
                       </td>
                       <td className="px-6 py-5">
                         <div className="flex items-center justify-between">
