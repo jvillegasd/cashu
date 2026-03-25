@@ -6,10 +6,7 @@ from src.dependencies import (
     TenantableUnitOfWorkDependency,
 )
 from src.pagination import PaginationResponse
-from src.recurrent.service import (
-    sync_billing_date_on_link,
-    sync_billing_date_on_unlink,
-)
+from src.recurrent.service import create_payment, delete_payment_by_transaction
 from src.transaction.dependencies import TransactionFiltersDep
 from src.transaction.schemas import (
     TransactionCreateIn,
@@ -44,7 +41,16 @@ async def create_transaction(
 ):
     transaction = await uow.transactions.create(**data.model_dump())
     if transaction.recurrent_id:
-        await sync_billing_date_on_link(transaction.recurrent_id, uow)
+        recurrent = await uow.recurrent_transactions.get_by_id(
+            transaction.recurrent_id
+        )
+        await create_payment(
+            recurrent_id=transaction.recurrent_id,
+            transaction_id=transaction.id,
+            transaction_date=transaction.date,
+            cadence=recurrent.cadence,
+            uow=uow,
+        )
     return TransactionOut.model_validate(transaction, from_attributes=True)
 
 
@@ -66,12 +72,20 @@ async def update_transaction(
     )
     new_recurrent_id = transaction.recurrent_id
 
-    # Detect link/unlink changes
     if old_recurrent_id != new_recurrent_id:
+        # Unlink old
         if old_recurrent_id:
-            await sync_billing_date_on_unlink(old_recurrent_id, uow)
+            await delete_payment_by_transaction(transaction.id, uow)
+        # Link new
         if new_recurrent_id:
-            await sync_billing_date_on_link(new_recurrent_id, uow)
+            recurrent = await uow.recurrent_transactions.get_by_id(new_recurrent_id)
+            await create_payment(
+                recurrent_id=new_recurrent_id,
+                transaction_id=transaction.id,
+                transaction_date=transaction.date,
+                cadence=recurrent.cadence,
+                uow=uow,
+            )
 
     return TransactionOut.model_validate(transaction, from_attributes=True)
 
@@ -80,5 +94,5 @@ async def update_transaction(
 async def delete_transaction(transaction_id: int, uow: TenantableUnitOfWorkDependency):
     transaction = await uow.transactions.get_by_id(transaction_id)
     if transaction.recurrent_id:
-        await sync_billing_date_on_unlink(transaction.recurrent_id, uow)
+        await delete_payment_by_transaction(transaction.id, uow)
     await uow.transactions.delete_by_id(transaction_id)

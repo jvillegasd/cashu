@@ -2,15 +2,14 @@
 
 from datetime import date, timedelta
 
-from src.constants import BRACKET_OPERATORS
-from src.pagination import PaginationParams
-from src.schemas import QueryFilter
+from src.recurrent.schemas import CycleOut
 from src.unit_of_work import IUnitOfWork
 
-eq = BRACKET_OPERATORS["[eq]"]
-ge = BRACKET_OPERATORS["[ge]"]
-le = BRACKET_OPERATORS["[le]"]
-is_not_null = BRACKET_OPERATORS["[is_not_null]"]
+
+def _last_day_of_month(year: int, month: int) -> int:
+    if month == 12:
+        return 31
+    return (date(year, month + 1, 1) - timedelta(days=1)).day
 
 
 def get_cycle_range(cadence: str, ref_date: date) -> tuple[date, date]:
@@ -22,9 +21,9 @@ def get_cycle_range(cadence: str, ref_date: date) -> tuple[date, date]:
         q_month = ((ref_date.month - 1) // 3) * 3 + 1
         start = ref_date.replace(month=q_month, day=1)
         if q_month + 3 > 12:
-            end = ref_date.replace(year=ref_date.year + 1, month=1, day=1) - timedelta(
-                days=1
-            )
+            end = ref_date.replace(
+                year=ref_date.year + 1, month=1, day=1
+            ) - timedelta(days=1)
         else:
             end = ref_date.replace(month=q_month + 3, day=1) - timedelta(days=1)
         return start, end
@@ -33,135 +32,166 @@ def get_cycle_range(cadence: str, ref_date: date) -> tuple[date, date]:
     # monthly (default)
     start = ref_date.replace(day=1)
     if ref_date.month == 12:
-        end = ref_date.replace(year=ref_date.year + 1, month=1, day=1) - timedelta(
-            days=1
-        )
+        end = ref_date.replace(
+            year=ref_date.year + 1, month=1, day=1
+        ) - timedelta(days=1)
     else:
         end = ref_date.replace(month=ref_date.month + 1, day=1) - timedelta(days=1)
     return start, end
 
 
-async def get_linked_transaction_map(
-    recurrent_items: list,
-    ref_date: date,
-    uow: IUnitOfWork,
-) -> dict[int, int]:
-    """Return {recurrent_id: transaction_id} for items linked this cycle.
+def compute_billing_date(anchor_date: date, cadence: str, ref_date: date) -> date:
+    """Compute the billing date for the cycle containing ref_date.
 
-    For monthly items the cycle is the month of ref_date.  For other cadences
-    the appropriate range is computed per item.
+    Projects the anchor's day/weekday into the current cycle period.
     """
+    if cadence == "weekly":
+        # Same weekday as anchor within the week of ref_date
+        anchor_weekday = anchor_date.weekday()
+        ref_weekday = ref_date.weekday()
+        diff = anchor_weekday - ref_weekday
+        return ref_date + timedelta(days=diff)
+
+    if cadence == "yearly":
+        day = min(anchor_date.day, _last_day_of_month(ref_date.year, anchor_date.month))
+        return date(ref_date.year, anchor_date.month, day)
+
+    if cadence == "quarterly":
+        # Find the anchor's position within its quarter (month offset 0-2)
+        anchor_q_offset = (anchor_date.month - 1) % 3
+        # Find the start of the current quarter
+        current_q_start = ((ref_date.month - 1) // 3) * 3 + 1
+        target_month = current_q_start + anchor_q_offset
+        if target_month > 12:
+            target_month -= 12
+        day = min(anchor_date.day, _last_day_of_month(ref_date.year, target_month))
+        return date(ref_date.year, target_month, day)
+
+    # monthly
+    day = min(anchor_date.day, _last_day_of_month(ref_date.year, ref_date.month))
+    return date(ref_date.year, ref_date.month, day)
+
+
+def generate_cycles_for_month(
+    anchor_date: date, cadence: str, viewing_month: date
+) -> list[CycleOut]:
+    """Generate all billing cycles within the viewing month.
+
+    For monthly: 1 cycle.
+    For weekly: 4-5 cycles (every occurrence of the anchor weekday in the month).
+    For quarterly/yearly: 1 cycle (the current period's cycle, even if billing
+    date falls in a different month).
+    """
+    month_start = viewing_month.replace(day=1)
+    if viewing_month.month == 12:
+        month_end = viewing_month.replace(day=31)
+    else:
+        month_end = viewing_month.replace(
+            month=viewing_month.month + 1, day=1
+        ) - timedelta(days=1)
+
+    if cadence == "weekly":
+        # Generate every occurrence of the anchor weekday in the month
+        cycles = []
+        anchor_weekday = anchor_date.weekday()
+        # Find first occurrence of anchor weekday in the month
+        day = month_start
+        days_ahead = (anchor_weekday - day.weekday()) % 7
+        first_occurrence = day + timedelta(days=days_ahead)
+        current = first_occurrence
+        while current <= month_end:
+            c_start, c_end = get_cycle_range("weekly", current)
+            cycles.append(
+                CycleOut(
+                    billing_date=current,
+                    cycle_start=c_start,
+                    cycle_end=c_end,
+                )
+            )
+            current += timedelta(days=7)
+        return cycles
+
+    if cadence in ("quarterly", "yearly"):
+        # Show the current period's cycle even if billing date is in another month
+        billing = compute_billing_date(anchor_date, cadence, viewing_month)
+        c_start, c_end = get_cycle_range(cadence, viewing_month)
+        return [
+            CycleOut(
+                billing_date=billing,
+                cycle_start=c_start,
+                cycle_end=c_end,
+            )
+        ]
+
+    # monthly
+    billing = compute_billing_date(anchor_date, "monthly", viewing_month)
+    c_start, c_end = get_cycle_range("monthly", viewing_month)
+    return [
+        CycleOut(
+            billing_date=billing,
+            cycle_start=c_start,
+            cycle_end=c_end,
+        )
+    ]
+
+
+async def enrich_cycles_with_payments(
+    recurrent_items: list,
+    cycles_map: dict[int, list[CycleOut]],
+    uow: IUnitOfWork,
+) -> None:
+    """Batch-query RecurrentPayment and set is_paid + transaction_id on cycles."""
     if not recurrent_items:
-        return {}
+        return
 
-    # Optimisation: fetch all linked transactions for the month in one query.
-    # This covers monthly items exactly and gives a superset for others.
-    month_start, month_end = get_cycle_range("monthly", ref_date)
+    # Collect all (recurrent_id, cycle_start, cycle_end) ranges to query
+    all_ids = [r.id for r in recurrent_items]
 
-    txn_result = await uow.transactions.find_all(
-        filters=[
-            QueryFilter(field_name="recurrent_id", operation=is_not_null, value=None),
-            QueryFilter(field_name="date", operation=ge, value=month_start),
-            QueryFilter(field_name="date", operation=le, value=month_end),
-        ],
-        pagination=PaginationParams(page=-1),
+    # Find the overall date range across all cycles
+    all_cycles = [c for cs in cycles_map.values() for c in cs]
+    if not all_cycles:
+        return
+    min_start = min(c.cycle_start for c in all_cycles)
+    max_end = max(c.cycle_end for c in all_cycles)
+
+    payments = await uow.recurrent_payments.find_by_recurrent_ids_and_cycle(
+        all_ids, min_start, max_end
     )
 
-    # Index by recurrent_id → list of (transaction_id, transaction_date)
-    txn_by_recurrent: dict[int, list[tuple[int, date]]] = {}
-    for t in txn_result.items:
-        if t.recurrent_id:
-            txn_by_recurrent.setdefault(t.recurrent_id, []).append((t.id, t.date))
+    # Index payments by (recurrent_id, cycle_start)
+    payment_index: dict[tuple[int, date], int] = {}
+    for p in payments:
+        payment_index[(p.recurrent_id, p.cycle_start)] = p.transaction_id
 
-    linked: dict[int, int] = {}
-    for r in recurrent_items:
-        candidates = txn_by_recurrent.get(r.id, [])
-        if not candidates:
-            continue
-
-        cycle_start, cycle_end = get_cycle_range(r.cadence, ref_date)
-
-        for txn_id, txn_date in candidates:
-            if cycle_start <= txn_date <= cycle_end:
-                linked[r.id] = txn_id
-                break
-
-    return linked
+    # Apply to cycles
+    for r_id, cycles in cycles_map.items():
+        for cycle in cycles:
+            key = (r_id, cycle.cycle_start)
+            if key in payment_index:
+                cycle.is_paid = True
+                cycle.transaction_id = payment_index[key]
 
 
-def advance_billing_date(current: date, cadence: str) -> date:
-    """Advance a billing date by one cadence cycle."""
-    if cadence == "weekly":
-        return current + timedelta(days=7)
-    if cadence == "quarterly":
-        month = current.month + 3
-        year = current.year
-        if month > 12:
-            month -= 12
-            year += 1
-        day = min(current.day, _last_day_of_month(year, month))
-        return current.replace(year=year, month=month, day=day)
-    if cadence == "yearly":
-        day = min(current.day, _last_day_of_month(current.year + 1, current.month))
-        return current.replace(year=current.year + 1, day=day)
-    # monthly
-    month = current.month + 1
-    year = current.year
-    if month > 12:
-        month = 1
-        year += 1
-    day = min(current.day, _last_day_of_month(year, month))
-    return current.replace(year=year, month=month, day=day)
-
-
-def rollback_billing_date(current: date, cadence: str) -> date:
-    """Roll back a billing date by one cadence cycle."""
-    if cadence == "weekly":
-        return current - timedelta(days=7)
-    if cadence == "quarterly":
-        month = current.month - 3
-        year = current.year
-        if month < 1:
-            month += 12
-            year -= 1
-        day = min(current.day, _last_day_of_month(year, month))
-        return current.replace(year=year, month=month, day=day)
-    if cadence == "yearly":
-        day = min(current.day, _last_day_of_month(current.year - 1, current.month))
-        return current.replace(year=current.year - 1, day=day)
-    # monthly
-    month = current.month - 1
-    year = current.year
-    if month < 1:
-        month = 12
-        year -= 1
-    day = min(current.day, _last_day_of_month(year, month))
-    return current.replace(year=year, month=month, day=day)
-
-
-def _last_day_of_month(year: int, month: int) -> int:
-    if month == 12:
-        return 31
-    return (date(year, month + 1, 1) - timedelta(days=1)).day
-
-
-async def sync_billing_date_on_link(
-    recurrent_id: int, uow: IUnitOfWork
+async def create_payment(
+    recurrent_id: int,
+    transaction_id: int,
+    transaction_date: date,
+    cadence: str,
+    uow: IUnitOfWork,
 ) -> None:
-    """Advance the recurrent item's next_billing_date after linking."""
-    recurrent = await uow.recurrent_transactions.get_by_id(recurrent_id)
-    new_date = advance_billing_date(recurrent.next_billing_date, recurrent.cadence)
-    await uow.recurrent_transactions.update_by_id(
-        recurrent_id, next_billing_date=new_date
+    """Create a RecurrentPayment record for the cycle of the transaction date."""
+    cycle_start, cycle_end = get_cycle_range(cadence, transaction_date)
+    await uow.recurrent_payments.create(
+        recurrent_id=recurrent_id,
+        transaction_id=transaction_id,
+        cycle_start=cycle_start,
+        cycle_end=cycle_end,
     )
 
 
-async def sync_billing_date_on_unlink(
-    recurrent_id: int, uow: IUnitOfWork
+async def delete_payment_by_transaction(
+    transaction_id: int,
+    uow: IUnitOfWork,
 ) -> None:
-    """Roll back the recurrent item's next_billing_date after unlinking."""
-    recurrent = await uow.recurrent_transactions.get_by_id(recurrent_id)
-    new_date = rollback_billing_date(recurrent.next_billing_date, recurrent.cadence)
-    await uow.recurrent_transactions.update_by_id(
-        recurrent_id, next_billing_date=new_date
-    )
+    """Delete the RecurrentPayment record linked to a transaction."""
+    await uow.recurrent_payments.delete_by_transaction_id(transaction_id)

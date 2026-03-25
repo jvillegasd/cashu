@@ -223,22 +223,23 @@ async def get_spending_breakdown(month: date, uow: IUnitOfWork) -> BreakdownOut:
 
 
 async def get_upcoming_payments(uow: IUnitOfWork) -> list[UpcomingPaymentOut]:
+    from src.recurrent.service import compute_billing_date
+
     today = date.today()
     end_date = today + timedelta(days=30)
 
     result = await uow.recurrent_transactions.find_all(
         filters=[
             QueryFilter(field_name="status", operation=eq, value="active"),
-            QueryFilter(field_name="next_billing_date", operation=ge, value=today),
-            QueryFilter(field_name="next_billing_date", operation=le, value=end_date),
         ],
-        pagination=PaginationParams(page=1, page_size=10),
-        sort_by="next_billing_date",
-        sort_order="asc",
+        pagination=ALL_RESULTS,
     )
 
     payments = []
     for r in result.items:
+        billing = compute_billing_date(r.anchor_date, r.cadence, today)
+        if not (today <= billing <= end_date):
+            continue
         is_income = r.category.treat_as_income if r.category else False
         label = r.account.name if r.account else None
 
@@ -246,11 +247,12 @@ async def get_upcoming_payments(uow: IUnitOfWork) -> list[UpcomingPaymentOut]:
             UpcomingPaymentOut(
                 id=r.id,
                 name=r.merchant,
-                date=r.next_billing_date,
+                date=billing,
                 amount=float(r.expected_amount),
                 is_income=is_income,
                 label=label,
             )
         )
 
-    return payments
+    payments.sort(key=lambda p: p.date)
+    return payments[:10]

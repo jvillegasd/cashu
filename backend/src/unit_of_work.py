@@ -15,7 +15,7 @@ from src.auth.repositories import AuthRefreshTokenRepository, AuthUserRepository
 from src.budget_allocation.repositories import BudgetRepository
 from src.category.repositories import CategoryGroupRepository, CategoryRepository
 from src.interfaces import IUnitOfWork
-from src.recurrent.repositories import RecurrentTransactionRepository
+from src.recurrent.repositories import RecurrentPaymentRepository, RecurrentTransactionRepository
 from src.security.repositories import (
     SecurityPermissionRepository,
     SecurityRolePermissionRepository,
@@ -62,6 +62,7 @@ class UnitOfWork(IUnitOfWork):
         self._categories: CategoryRepository | None = None
         self._transactions: TransactionRepository | None = None
         self._recurrent_transactions: RecurrentTransactionRepository | None = None
+        self._recurrent_payments: RecurrentPaymentRepository | None = None
         self._budgets: BudgetRepository | None = None
 
     @property
@@ -148,6 +149,16 @@ class UnitOfWork(IUnitOfWork):
                 self.session, self._tenant_id
             )
         return self._recurrent_transactions
+
+    @property
+    def recurrent_payments(self) -> RecurrentPaymentRepository:
+        if self._tenant_id is None:
+            raise TenantNotFound()
+        if self._recurrent_payments is None:
+            self._recurrent_payments = RecurrentPaymentRepository(
+                self.session, self._tenant_id
+            )
+        return self._recurrent_payments
 
     @property
     def budgets(self) -> BudgetRepository:
