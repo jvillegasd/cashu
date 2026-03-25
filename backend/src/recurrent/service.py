@@ -71,9 +71,7 @@ async def get_linked_transaction_map(
     txn_by_recurrent: dict[int, list[tuple[int, date]]] = {}
     for t in txn_result.items:
         if t.recurrent_id:
-            txn_by_recurrent.setdefault(t.recurrent_id, []).append(
-                (t.id, t.date)
-            )
+            txn_by_recurrent.setdefault(t.recurrent_id, []).append((t.id, t.date))
 
     linked: dict[int, int] = {}
     for r in recurrent_items:
@@ -89,3 +87,81 @@ async def get_linked_transaction_map(
                 break
 
     return linked
+
+
+def advance_billing_date(current: date, cadence: str) -> date:
+    """Advance a billing date by one cadence cycle."""
+    if cadence == "weekly":
+        return current + timedelta(days=7)
+    if cadence == "quarterly":
+        month = current.month + 3
+        year = current.year
+        if month > 12:
+            month -= 12
+            year += 1
+        day = min(current.day, _last_day_of_month(year, month))
+        return current.replace(year=year, month=month, day=day)
+    if cadence == "yearly":
+        day = min(current.day, _last_day_of_month(current.year + 1, current.month))
+        return current.replace(year=current.year + 1, day=day)
+    # monthly
+    month = current.month + 1
+    year = current.year
+    if month > 12:
+        month = 1
+        year += 1
+    day = min(current.day, _last_day_of_month(year, month))
+    return current.replace(year=year, month=month, day=day)
+
+
+def rollback_billing_date(current: date, cadence: str) -> date:
+    """Roll back a billing date by one cadence cycle."""
+    if cadence == "weekly":
+        return current - timedelta(days=7)
+    if cadence == "quarterly":
+        month = current.month - 3
+        year = current.year
+        if month < 1:
+            month += 12
+            year -= 1
+        day = min(current.day, _last_day_of_month(year, month))
+        return current.replace(year=year, month=month, day=day)
+    if cadence == "yearly":
+        day = min(current.day, _last_day_of_month(current.year - 1, current.month))
+        return current.replace(year=current.year - 1, day=day)
+    # monthly
+    month = current.month - 1
+    year = current.year
+    if month < 1:
+        month = 12
+        year -= 1
+    day = min(current.day, _last_day_of_month(year, month))
+    return current.replace(year=year, month=month, day=day)
+
+
+def _last_day_of_month(year: int, month: int) -> int:
+    if month == 12:
+        return 31
+    return (date(year, month + 1, 1) - timedelta(days=1)).day
+
+
+async def sync_billing_date_on_link(
+    recurrent_id: int, uow: IUnitOfWork
+) -> None:
+    """Advance the recurrent item's next_billing_date after linking."""
+    recurrent = await uow.recurrent_transactions.get_by_id(recurrent_id)
+    new_date = advance_billing_date(recurrent.next_billing_date, recurrent.cadence)
+    await uow.recurrent_transactions.update_by_id(
+        recurrent_id, next_billing_date=new_date
+    )
+
+
+async def sync_billing_date_on_unlink(
+    recurrent_id: int, uow: IUnitOfWork
+) -> None:
+    """Roll back the recurrent item's next_billing_date after unlinking."""
+    recurrent = await uow.recurrent_transactions.get_by_id(recurrent_id)
+    new_date = rollback_billing_date(recurrent.next_billing_date, recurrent.cadence)
+    await uow.recurrent_transactions.update_by_id(
+        recurrent_id, next_billing_date=new_date
+    )

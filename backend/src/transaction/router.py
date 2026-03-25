@@ -6,6 +6,10 @@ from src.dependencies import (
     TenantableUnitOfWorkDependency,
 )
 from src.pagination import PaginationResponse
+from src.recurrent.service import (
+    sync_billing_date_on_link,
+    sync_billing_date_on_unlink,
+)
 from src.transaction.dependencies import TransactionFiltersDep
 from src.transaction.schemas import (
     TransactionCreateIn,
@@ -39,6 +43,8 @@ async def create_transaction(
     data: TransactionCreateIn, uow: TenantableUnitOfWorkDependency
 ):
     transaction = await uow.transactions.create(**data.model_dump())
+    if transaction.recurrent_id:
+        await sync_billing_date_on_link(transaction.recurrent_id, uow)
     return TransactionOut.model_validate(transaction, from_attributes=True)
 
 
@@ -52,12 +58,27 @@ async def get_transaction(transaction_id: int, uow: TenantableUnitOfWorkDependen
 async def update_transaction(
     transaction_id: int, data: TransactionUpdateIn, uow: TenantableUnitOfWorkDependency
 ):
+    old = await uow.transactions.get_by_id(transaction_id)
+    old_recurrent_id = old.recurrent_id
+
     transaction = await uow.transactions.update_by_id(
         transaction_id, **data.model_dump(exclude_unset=True)
     )
+    new_recurrent_id = transaction.recurrent_id
+
+    # Detect link/unlink changes
+    if old_recurrent_id != new_recurrent_id:
+        if old_recurrent_id:
+            await sync_billing_date_on_unlink(old_recurrent_id, uow)
+        if new_recurrent_id:
+            await sync_billing_date_on_link(new_recurrent_id, uow)
+
     return TransactionOut.model_validate(transaction, from_attributes=True)
 
 
 @router.delete("/{transaction_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_transaction(transaction_id: int, uow: TenantableUnitOfWorkDependency):
+    transaction = await uow.transactions.get_by_id(transaction_id)
+    if transaction.recurrent_id:
+        await sync_billing_date_on_unlink(transaction.recurrent_id, uow)
     await uow.transactions.delete_by_id(transaction_id)
