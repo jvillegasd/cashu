@@ -18,7 +18,7 @@ class RecurrentTransactionCreateIn(Schema):
     account_id: int
     description: str = Field(default="", max_length=500)
     notes: str = Field(default="", max_length=1000)
-    start_date: Optional[date] = None
+    start_date: date
     end_date: Optional[date] = None
 
 

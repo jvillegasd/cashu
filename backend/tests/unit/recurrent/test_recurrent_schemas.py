@@ -19,6 +19,7 @@ class TestRecurrentTransactionCreateIn:
             expected_amount=15.99,
             category_id=1,
             account_id=1,
+            start_date=date(2024, 4, 1),
         )
         assert data.merchant == "Netflix"
         assert data.cadence == "monthly"
@@ -33,6 +34,7 @@ class TestRecurrentTransactionCreateIn:
                 expected_amount=10,
                 category_id=1,
                 account_id=1,
+                start_date=date(2024, 1, 1),
             )
             assert data.cadence == c
 
@@ -45,6 +47,7 @@ class TestRecurrentTransactionCreateIn:
                 expected_amount=10,
                 category_id=1,
                 account_id=1,
+                start_date=date(2024, 1, 1),
             )
 
     def test_invalid_status_rejected(self):
@@ -56,6 +59,7 @@ class TestRecurrentTransactionCreateIn:
                 expected_amount=10,
                 category_id=1,
                 account_id=1,
+                start_date=date(2024, 1, 1),
                 status="cancelled",
             )
 
@@ -63,6 +67,18 @@ class TestRecurrentTransactionCreateIn:
         with pytest.raises(ValidationError):
             RecurrentTransactionCreateIn(
                 merchant="",
+                cadence="monthly",
+                anchor_date=date(2024, 1, 1),
+                expected_amount=10,
+                category_id=1,
+                account_id=1,
+                start_date=date(2024, 1, 1),
+            )
+
+    def test_start_date_required(self):
+        with pytest.raises(ValidationError):
+            RecurrentTransactionCreateIn(
+                merchant="Test",
                 cadence="monthly",
                 anchor_date=date(2024, 1, 1),
                 expected_amount=10,
@@ -77,6 +93,7 @@ class TestRecurrentTransactionCreateIn:
                 cadence="monthly",
                 anchor_date=date(2024, 1, 1),
                 expected_amount=10,
+                start_date=date(2024, 1, 1),
             )
 
     def test_optional_fields(self):

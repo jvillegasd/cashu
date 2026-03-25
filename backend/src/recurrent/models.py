@@ -27,7 +27,7 @@ class RecurrentTransaction(TenantableBase):
     )
     description: Mapped[str] = mapped_column(String(500), nullable=True, default="")
     notes: Mapped[str] = mapped_column(String(1000), nullable=True, default="")
-    start_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
+    start_date: Mapped[date] = mapped_column(Date, nullable=False)
     end_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
 
     category: Mapped[Optional["Category"]] = relationship("Category", lazy="selectin")  # noqa: F821
