@@ -147,71 +147,124 @@ export function TopNav() {
     ? user.fullname.split(" ").map((n) => n[0]).join("").toUpperCase().slice(0, 2)
     : "??";
 
+  const [mobileOpen, setMobileOpen] = useState(false);
+
   return (
-    <nav className="glass-nav shadow-ambient sticky top-0 z-50 flex items-center justify-between px-8 h-16">
-      <div className="flex items-center gap-10">
-        <Link
-          href="/"
-          className="text-xl font-bold tracking-tighter text-on-surface"
-        >
-          Cashu
-        </Link>
-        <div className="hidden md:flex items-center gap-6 h-full">
-          {navItems.map((item) => {
-            const isActive =
-              item.href === "/"
-                ? pathname === "/"
-                : pathname.startsWith(item.href);
-
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={cn(
-                  "text-sm font-medium h-16 flex items-center px-1 transition-colors duration-200 border-b-2",
-                  isActive
-                    ? "text-on-surface font-semibold border-primary"
-                    : "text-on-surface-variant hover:text-on-surface border-transparent"
-                )}
-              >
-                {item.label}
-              </Link>
-            );
-          })}
-        </div>
-      </div>
-      <div className="flex items-center gap-4">
-        {/* Notifications */}
-        <div className="relative">
+    <>
+      <nav className="glass-nav shadow-ambient sticky top-0 z-50 flex items-center justify-between px-4 md:px-8 h-14 md:h-16">
+        <div className="flex items-center gap-6 md:gap-10">
+          {/* Mobile hamburger */}
           <button
-            onClick={() => { setNotifOpen(!notifOpen); setUserOpen(false); }}
-            className={cn(
-              "p-2 rounded-lg transition-colors relative",
-              notifOpen ? "text-on-surface bg-surface-container-high" : "text-on-surface-variant hover:text-on-surface"
-            )}
+            onClick={() => setMobileOpen(true)}
+            className="md:hidden p-1.5 -ml-1 text-on-surface-variant hover:text-on-surface"
           >
-            <span className="material-symbols-outlined">notifications</span>
-            {unreadCount > 0 && (
-              <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-error rounded-full border-2 border-surface" />
-            )}
+            <span className="material-symbols-outlined">menu</span>
           </button>
-          <NotificationsPopover open={notifOpen} onClose={() => setNotifOpen(false)} />
-        </div>
+          <Link
+            href="/"
+            className="text-xl font-bold tracking-tighter text-on-surface"
+          >
+            Cashu
+          </Link>
+          <div className="hidden md:flex items-center gap-6 h-full">
+            {navItems.map((item) => {
+              const isActive =
+                item.href === "/"
+                  ? pathname === "/"
+                  : pathname.startsWith(item.href);
 
-        {/* User Menu */}
-        <div className="relative">
-          <button
-            onClick={() => { setUserOpen(!userOpen); setNotifOpen(false); }}
-            className={cn(
-              "w-8 h-8 rounded-full bg-secondary-container flex items-center justify-center text-xs font-bold text-on-surface ml-2 transition-all",
-              userOpen && "ring-2 ring-primary-container"
-            )}
-          >
-            {initials}
-          </button>
-          <UserMenuPopover open={userOpen} onClose={() => setUserOpen(false)} />
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className={cn(
+                    "text-sm font-medium h-16 flex items-center px-1 transition-colors duration-200 border-b-2",
+                    isActive
+                      ? "text-on-surface font-semibold border-primary"
+                      : "text-on-surface-variant hover:text-on-surface border-transparent"
+                  )}
+                >
+                  {item.label}
+                </Link>
+              );
+            })}
+          </div>
         </div>
-      </div>
-    </nav>
+        <div className="flex items-center gap-3 md:gap-4">
+          {/* Notifications */}
+          <div className="relative">
+            <button
+              onClick={() => { setNotifOpen(!notifOpen); setUserOpen(false); }}
+              className={cn(
+                "p-2 rounded-lg transition-colors relative",
+                notifOpen ? "text-on-surface bg-surface-container-high" : "text-on-surface-variant hover:text-on-surface"
+              )}
+            >
+              <span className="material-symbols-outlined">notifications</span>
+              {unreadCount > 0 && (
+                <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-error rounded-full border-2 border-surface" />
+              )}
+            </button>
+            <NotificationsPopover open={notifOpen} onClose={() => setNotifOpen(false)} />
+          </div>
+
+          {/* User Menu */}
+          <div className="relative">
+            <button
+              onClick={() => { setUserOpen(!userOpen); setNotifOpen(false); }}
+              className={cn(
+                "w-8 h-8 rounded-full bg-secondary-container flex items-center justify-center text-xs font-bold text-on-surface transition-all",
+                userOpen && "ring-2 ring-primary-container"
+              )}
+            >
+              {initials}
+            </button>
+            <UserMenuPopover open={userOpen} onClose={() => setUserOpen(false)} />
+          </div>
+        </div>
+      </nav>
+
+      {/* Mobile drawer */}
+      {mobileOpen && (
+        <>
+          <div className="fixed inset-0 z-50 bg-on-surface/30 md:hidden" onClick={() => setMobileOpen(false)} />
+          <div className="fixed inset-y-0 left-0 z-50 w-72 bg-surface-container-lowest shadow-[4px_0_24px_rgba(11,28,48,0.12)] flex flex-col md:hidden animate-in slide-in-from-left duration-200">
+            {/* Drawer header */}
+            <div className="flex items-center justify-between px-6 h-14 border-b border-outline-variant/15">
+              <span className="text-lg font-bold tracking-tighter text-on-surface">Cashu</span>
+              <button onClick={() => setMobileOpen(false)} className="p-1.5 text-on-surface-variant hover:text-on-surface">
+                <span className="material-symbols-outlined">close</span>
+              </button>
+            </div>
+            {/* Nav links */}
+            <div className="flex-1 py-2 overflow-y-auto">
+              {navItems.map((item) => {
+                const isActive = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={() => setMobileOpen(false)}
+                    className={cn(
+                      "flex items-center gap-3 px-6 py-3.5 text-sm font-medium transition-colors",
+                      isActive
+                        ? "text-on-surface font-semibold bg-primary/5 border-l-2 border-primary"
+                        : "text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low/50"
+                    )}
+                  >
+                    {item.label}
+                  </Link>
+                );
+              })}
+            </div>
+            {/* User info */}
+            <div className="px-6 py-4 border-t border-outline-variant/15">
+              <p className="text-sm font-semibold text-on-surface">{user?.fullname ?? "User"}</p>
+              <p className="text-xs text-on-surface-variant">{user?.email ?? ""}</p>
+            </div>
+          </div>
+        </>
+      )}
+    </>
   );
 }
