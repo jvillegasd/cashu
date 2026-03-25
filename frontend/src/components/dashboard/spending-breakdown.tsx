@@ -10,7 +10,7 @@ function BarSegment({ item, color, total }: { item: BreakdownItem; color: string
   return (
     <div
       className={`h-full ${color} relative`}
-      style={{ width: `${item.percentTotal}%` }}
+      style={{ width: `${total > 0 ? (item.actual / total) * 100 : 0}%` }}
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
     >
