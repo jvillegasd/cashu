@@ -20,8 +20,8 @@ class AuthUser(Base):
     fullname: Mapped[str] = mapped_column(String, nullable=False)
     email: Mapped[str] = mapped_column(String, nullable=False, unique=True)
     password: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
-    role_id: Mapped[int] = mapped_column(
-        ForeignKey("security_role.id", ondelete="SET NULL")
+    role_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("security_role.id", ondelete="SET NULL"), nullable=True
     )
     tenant_id: Mapped[int] = mapped_column(
         BigInteger,
@@ -60,7 +60,7 @@ class AuthRefreshToken(Base):
         ForeignKey("auth_user.id", ondelete="CASCADE"), nullable=False
     )
     refresh_token: Mapped[str] = mapped_column(String, nullable=False)
-    expires_at: Mapped[DateTime] = mapped_column(
+    expires_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False
     )
 

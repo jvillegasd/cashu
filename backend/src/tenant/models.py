@@ -2,7 +2,7 @@
 
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import Boolean, ForeignKey, Integer, String
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from src.models import Base
 from src.tenant.settings import tenant_settings
@@ -39,9 +39,12 @@ class TenantInvitation(TenantableBase):
 
     email: Mapped[str] = mapped_column(String, nullable=False, index=True)
     token: Mapped[str] = mapped_column(String, nullable=False, unique=True, index=True)
-    accepted_at: Mapped[datetime] = mapped_column(nullable=True, default=None)
+    accepted_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=True, default=None
+    )
     is_used: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     expires_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
         nullable=False,
         default=lambda: datetime.now(UTC)
         + timedelta(minutes=tenant_settings.INVITATION_EXPIRATION_MINUTES),  # type: ignore[assignment]
