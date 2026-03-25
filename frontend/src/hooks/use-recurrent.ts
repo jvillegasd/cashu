@@ -78,7 +78,7 @@ export function useRecurrentForDisplay(filters: RecurrentFilters = {}) {
       id: r.id,
       merchant: r.merchant,
       cadence: r.cadence as RecurrentTransaction["cadence"],
-      nextBillingDate: r.next_billing_date,
+      anchorDate: r.anchor_date,
       amount: r.expected_amount,
       currency: r.currency,
       status: r.status as RecurrentTransaction["status"],
@@ -92,10 +92,15 @@ export function useRecurrentForDisplay(filters: RecurrentFilters = {}) {
       isIncome: r.category_id ? incomeCategories.has(r.category_id) : false,
       description: r.description ?? "",
       notes: r.notes ?? "",
-      lastDayOfMonth: r.last_day_of_month,
-      startMonth: r.start_month ? r.start_month.slice(0, 7) : null,
-      endMonth: r.end_month ? r.end_month.slice(0, 7) : null,
-      linkedTransactionId: r.linked_transaction_id,
+      startDate: r.start_date,
+      endDate: r.end_date,
+      cycles: (r.cycles ?? []).map((c) => ({
+        billingDate: c.billing_date,
+        cycleStart: c.cycle_start,
+        cycleEnd: c.cycle_end,
+        isPaid: c.is_paid,
+        transactionId: c.transaction_id,
+      })),
     }));
   }, [rawPage, lookup, accountMap, incomeCategories]);
 

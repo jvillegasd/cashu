@@ -167,7 +167,7 @@ function RecurrenceOptionsView({
                       <div className="flex flex-col">
                         <span className="text-on-surface font-medium text-sm">{rt.merchant}</span>
                         <span className="text-[10px] text-on-surface-variant uppercase tracking-tight">
-                          Every {rt.cadence} &bull; Next: {rt.nextBillingDate}
+                          Every {rt.cadence} &bull; Due: {rt.cycles[0]?.billingDate ?? rt.anchorDate}
                         </span>
                         {taken && (
                           <span className="text-[10px] text-error font-medium mt-0.5">Already linked this cycle</span>
@@ -201,10 +201,9 @@ function RecurrenceOptionsView({
 /* ─── Create New Recurrent View ─── */
 interface RecurrentErrors {
   merchant?: string;
-  initialDate?: string;
-  billingDate?: string;
-  startMonth?: string;
-  endMonth?: string;
+  anchorDate?: string;
+  startDate?: string;
+  endDate?: string;
 }
 
 function CreateRecurrentView({
@@ -222,13 +221,11 @@ function CreateRecurrentView({
 }) {
   const [merchant, setMerchant] = useState(transaction.payee);
   const [cadence, setCadence] = useState("Monthly");
-  const [initialDate, setInitialDate] = useState(transaction.date);
-  const [billingDate, setBillingDate] = useState("");
-  const [lastDayOfMonth, setLastDayOfMonth] = useState(false);
-  const [category, setCategory] = useState(transaction.category);
-  const [account, setAccount] = useState(transaction.account);
-  const [startMonth, setStartMonth] = useState("");
-  const [endMonth, setEndMonth] = useState("");
+  const [anchorDate, setAnchorDate] = useState(transaction.date);
+  const [category, setCategory] = useState(transaction.categoryId ? String(transaction.categoryId) : "");
+  const [account, setAccount] = useState(transaction.accountId ? String(transaction.accountId) : "");
+  const [startDate, setStartDate] = useState(transaction.date);
+  const [endDate, setEndDate] = useState("");
   const [notes, setNotes] = useState(transaction.notes);
   const [errors, setErrors] = useState<RecurrentErrors>({});
 
@@ -242,17 +239,14 @@ function CreateRecurrentView({
     if (!merchant.trim()) {
       newErrors.merchant = "Merchant name is required";
     }
-    if (!initialDate) {
-      newErrors.initialDate = "Initial date is required";
+    if (!anchorDate) {
+      newErrors.anchorDate = "Anchor date is required";
     }
-    if (!billingDate.trim() && !lastDayOfMonth) {
-      newErrors.billingDate = "Enter a billing date or enable last day of month";
+    if (!startDate) {
+      newErrors.startDate = "Start date is required";
     }
-    if (!startMonth) {
-      newErrors.startMonth = "Start month is required";
-    }
-    if (endMonth && startMonth && endMonth < startMonth) {
-      newErrors.endMonth = "End month must be after start month";
+    if (endDate && startDate && endDate < startDate) {
+      newErrors.endDate = "End date must be after start date";
     }
 
     setErrors(newErrors);
@@ -329,57 +323,14 @@ function CreateRecurrentView({
             </select>
           </div>
           <div className="space-y-2">
-            <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Initial Date</label>
+            <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Anchor Date</label>
             <input
-              value={initialDate}
-              onChange={(e) => { setInitialDate(e.target.value); clearError("initialDate"); }}
-              className={cn(inputBase, errors.initialDate && inputError)}
+              value={anchorDate}
+              onChange={(e) => { setAnchorDate(e.target.value); clearError("anchorDate"); }}
+              className={cn(inputBase, errors.anchorDate && inputError)}
               type="date"
             />
-            {errors.initialDate && <p className="text-xs font-medium text-error">{errors.initialDate}</p>}
-          </div>
-        </div>
-
-        {/* Billing Logic */}
-        <div className="space-y-4">
-          {!lastDayOfMonth && (
-            <div className="space-y-2">
-              <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Estimated Billing Date</label>
-              <div className="relative">
-                <input
-                  value={billingDate}
-                  onChange={(e) => { setBillingDate(e.target.value); clearError("billingDate"); }}
-                  className={cn(inputBase, "pr-12 [&::-webkit-calendar-picker-indicator]:opacity-0 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:right-0 [&::-webkit-calendar-picker-indicator]:w-12 [&::-webkit-calendar-picker-indicator]:h-full [&::-webkit-calendar-picker-indicator]:cursor-pointer", errors.billingDate && inputError)}
-                  type="date"
-                />
-                <span className="material-symbols-outlined absolute right-4 top-1/2 -translate-y-1/2 text-on-surface-variant text-sm pointer-events-none">
-                  calendar_today
-                </span>
-              </div>
-              {errors.billingDate && <p className="text-xs font-medium text-error">{errors.billingDate}</p>}
-            </div>
-          )}
-          <div className="flex items-center justify-between p-4 bg-surface-container-low rounded-xl">
-            <div className="flex flex-col">
-              <span className="text-sm font-semibold text-on-surface">Last day of the month</span>
-              <span className="text-xs text-on-surface-variant">Adjust automatically for short months</span>
-            </div>
-            <button
-              onClick={() => { setLastDayOfMonth(!lastDayOfMonth); clearError("billingDate"); }}
-              className={cn(
-                "w-11 h-6 rounded-full relative transition-colors duration-200",
-                lastDayOfMonth ? "bg-tertiary-fixed" : "bg-surface-dim"
-              )}
-            >
-              <div
-                className={cn(
-                  "absolute top-1 left-1 w-4 h-4 rounded-full transition-transform duration-200 ease-in-out",
-                  lastDayOfMonth
-                    ? "translate-x-[18px] bg-on-tertiary-fixed"
-                    : "translate-x-0 bg-on-surface-variant"
-                )}
-              />
-            </button>
+            {errors.anchorDate && <p className="text-xs font-medium text-error">{errors.anchorDate}</p>}
           </div>
         </div>
 
@@ -417,23 +368,23 @@ function CreateRecurrentView({
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1">
               <input
-                value={startMonth}
-                onChange={(e) => { setStartMonth(e.target.value); clearError("startMonth"); }}
-                className={cn(inputBase, errors.startMonth && inputError)}
-                placeholder="Start Month"
-                type="month"
+                value={startDate}
+                onChange={(e) => { setStartDate(e.target.value); clearError("startDate"); }}
+                className={cn(inputBase, errors.startDate && inputError)}
+                placeholder="Start Date"
+                type="date"
               />
-              {errors.startMonth && <p className="text-xs font-medium text-error">{errors.startMonth}</p>}
+              {errors.startDate && <p className="text-xs font-medium text-error">{errors.startDate}</p>}
             </div>
             <div className="space-y-1">
               <input
-                value={endMonth}
-                onChange={(e) => { setEndMonth(e.target.value); clearError("endMonth"); }}
-                className={cn(inputBase, errors.endMonth && inputError)}
-                placeholder="End Month (Optional)"
-                type="month"
+                value={endDate}
+                onChange={(e) => { setEndDate(e.target.value); clearError("endDate"); }}
+                className={cn(inputBase, errors.endDate && inputError)}
+                placeholder="End Date (Optional)"
+                type="date"
               />
-              {errors.endMonth && <p className="text-xs font-medium text-error">{errors.endMonth}</p>}
+              {errors.endDate && <p className="text-xs font-medium text-error">{errors.endDate}</p>}
             </div>
           </div>
         </div>
@@ -487,7 +438,7 @@ export function UpdateTransactionSheet({ open, onOpenChange, transaction }: Upda
     id: rt.id,
     merchant: rt.merchant,
     cadence: rt.cadence as RecurrentTransaction["cadence"],
-    nextBillingDate: rt.next_billing_date,
+    anchorDate: rt.anchor_date,
     amount: rt.expected_amount,
     currency: rt.currency,
     status: rt.status as RecurrentTransaction["status"],
@@ -499,16 +450,22 @@ export function UpdateTransactionSheet({ open, onOpenChange, transaction }: Upda
     isIncome: false,
     description: rt.description ?? "",
     notes: rt.notes ?? "",
-    lastDayOfMonth: rt.last_day_of_month,
-    startMonth: rt.start_month ? rt.start_month.slice(0, 7) : null,
-    endMonth: rt.end_month ? rt.end_month.slice(0, 7) : null,
-    linkedTransactionId: rt.linked_transaction_id,
+    startDate: rt.start_date,
+    endDate: rt.end_date,
+    cycles: (rt.cycles ?? []).map((c: { billing_date: string; cycle_start: string; cycle_end: string; is_paid: boolean; transaction_id: number | null }) => ({
+      billingDate: c.billing_date,
+      cycleStart: c.cycle_start,
+      cycleEnd: c.cycle_end,
+      isPaid: c.is_paid,
+      transactionId: c.transaction_id,
+    })),
   }));
 
   // Items already linked this cycle (from backend), excluding the current transaction
+  // An item is taken if any cycle is paid by a different transaction
   const takenIds = new Set<number>(
     recurrentItems
-      .filter((rt) => rt.linkedTransactionId && rt.linkedTransactionId !== transaction?.id)
+      .filter((rt) => rt.cycles.some((c) => c.isPaid && c.transactionId !== transaction?.id))
       .map((rt) => rt.id)
   );
 

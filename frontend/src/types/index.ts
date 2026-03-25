@@ -45,11 +45,19 @@ export interface BudgetGroup {
   rows: BudgetRow[];
 }
 
+export interface RecurrentCycle {
+  billingDate: string;
+  cycleStart: string;
+  cycleEnd: string;
+  isPaid: boolean;
+  transactionId: number | null;
+}
+
 export interface RecurrentTransaction {
   id: number;
   merchant: string;
   cadence: "weekly" | "monthly" | "quarterly" | "yearly";
-  nextBillingDate: string;
+  anchorDate: string;
   amount: number;
   currency: string;
   status: "active" | "pending";
@@ -61,10 +69,9 @@ export interface RecurrentTransaction {
   isIncome: boolean;
   description: string;
   notes: string;
-  lastDayOfMonth: boolean;
-  startMonth: string | null;
-  endMonth: string | null;
-  linkedTransactionId: number | null;
+  startDate: string | null;
+  endDate: string | null;
+  cycles: RecurrentCycle[];
 }
 
 export interface Category {

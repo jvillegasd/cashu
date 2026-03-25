@@ -128,7 +128,7 @@ export default function RecurrentPage() {
   const filtered = recurrentTransactions.filter((tx: RecurrentTransaction) => {
     if (filterMerchant && !tx.merchant.toLowerCase().includes(filterMerchant.toLowerCase())) return false;
     if (filterCadence && tx.cadence !== filterCadence.toLowerCase()) return false;
-    if (filterCurrentMonth && !tx.nextBillingDate.startsWith(currentMonthPrefix)) return false;
+    if (filterCurrentMonth && !(tx.cycles[0]?.billingDate ?? "").startsWith(currentMonthPrefix)) return false;
     return true;
   });
 
@@ -287,20 +287,34 @@ export default function RecurrentPage() {
                         </span>
                       </td>
                       <td className="px-6 py-5 text-on-surface-variant">
-                        {tx.nextBillingDate}
+                        {tx.cycles[0]?.billingDate ?? "—"}
                       </td>
                       <td className={cn("px-6 py-5 font-semibold", tx.isIncome ? "text-on-tertiary-fixed-variant" : "text-on-surface")}>
                         {tx.isIncome ? "+ " : "- "}{formatCurrency(tx.amount)}
                       </td>
                       <td className="px-6 py-5">
                         <div className="flex items-center justify-between">
-                          <span
-                            className="material-symbols-outlined"
-                            style={{ fontVariationSettings: "'FILL' 1", color: tx.linkedTransactionId ? "#4edea3" : "#c6c6cd" }}
-                            title={tx.linkedTransactionId ? "Linked this cycle" : "Not linked yet"}
-                          >
-                            {tx.linkedTransactionId ? "check_circle" : "radio_button_unchecked"}
-                          </span>
+                          {(() => {
+                            const paidCount = tx.cycles.filter((c) => c.isPaid).length;
+                            const totalCycles = tx.cycles.length;
+                            if (totalCycles <= 1) {
+                              const paid = paidCount > 0;
+                              return (
+                                <span
+                                  className="material-symbols-outlined"
+                                  style={{ fontVariationSettings: "'FILL' 1", color: paid ? "#4edea3" : "#c6c6cd" }}
+                                  title={paid ? "Paid this cycle" : "Not paid yet"}
+                                >
+                                  {paid ? "check_circle" : "radio_button_unchecked"}
+                                </span>
+                              );
+                            }
+                            return (
+                              <span className="text-xs font-bold text-on-surface-variant" title={`${paidCount} of ${totalCycles} cycles paid`}>
+                                {paidCount}/{totalCycles}
+                              </span>
+                            );
+                          })()}
                           <button
                             onClick={(e) => { e.stopPropagation(); setDeleteItem(tx); }}
                             className="p-1.5 rounded-lg text-on-surface-variant opacity-0 group-hover:opacity-100 hover:bg-error-container/30 hover:text-error transition-all"

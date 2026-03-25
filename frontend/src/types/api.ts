@@ -60,11 +60,19 @@ export interface ApiTransaction {
   updated_at: string | null;
 }
 
+export interface ApiRecurrentCycle {
+  billing_date: string;
+  cycle_start: string;
+  cycle_end: string;
+  is_paid: boolean;
+  transaction_id: number | null;
+}
+
 export interface ApiRecurrentTransaction {
   id: number;
   merchant: string;
   cadence: string;
-  next_billing_date: string;
+  anchor_date: string;
   expected_amount: number;
   currency: string;
   status: string;
@@ -72,10 +80,9 @@ export interface ApiRecurrentTransaction {
   account_id: number | null;
   description: string;
   notes: string;
-  last_day_of_month: boolean;
-  start_month: string | null;
-  end_month: string | null;
-  linked_transaction_id: number | null;
+  start_date: string | null;
+  end_date: string | null;
+  cycles: ApiRecurrentCycle[];
   created_at: string;
   updated_at: string | null;
 }
