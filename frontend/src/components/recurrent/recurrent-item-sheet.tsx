@@ -8,6 +8,7 @@ import { useAllCategoryGroups } from "@/hooks/use-categories";
 import { useAllAccounts } from "@/hooks/use-accounts";
 import { useCreateRecurrent, useUpdateRecurrent } from "@/hooks/use-recurrent";
 import { formatCurrency } from "@/lib/currency";
+import { endOfMonth, format } from "date-fns";
 import type { RecurrentTransaction } from "@/types";
 
 interface RecurrentItemSheetProps {
@@ -65,6 +66,7 @@ export function RecurrentItemSheet({ open, onOpenChange, item }: RecurrentItemSh
   const [expectedAmount, setExpectedAmount] = useState(item ? String(Math.abs(item.amount)) : "");
   const [cadence, setCadence] = useState(item ? item.cadence.charAt(0).toUpperCase() + item.cadence.slice(1) : "Monthly");
   const [anchorDate, setAnchorDate] = useState(item?.anchorDate ?? "");
+  const [lastDayToggle, setLastDayToggle] = useState(false);
   const [category, setCategory] = useState(item?.categoryId ? String(item.categoryId) : "");
   const [account, setAccount] = useState(item?.accountId ? String(item.accountId) : "");
   const [startDate, setStartDate] = useState(item?.startDate ?? "");
@@ -248,12 +250,34 @@ export function RecurrentItemSheet({ open, onOpenChange, item }: RecurrentItemSh
               <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Anchor Date</label>
               <input
                 value={anchorDate}
-                onChange={(e) => { setAnchorDate(e.target.value); clearError("anchorDate"); }}
+                onChange={(e) => { setAnchorDate(e.target.value); setLastDayToggle(false); clearError("anchorDate"); }}
                 className={cn(inputBase, errors.anchorDate && inputError)}
                 type="date"
+                disabled={lastDayToggle}
               />
               {errors.anchorDate && <p className="text-xs font-medium text-error">{errors.anchorDate}</p>}
             </div>
+          </div>
+
+          {/* Last day of month shortcut */}
+          <div className="flex items-center justify-between p-4 bg-surface-container-low rounded-xl">
+            <div className="flex flex-col">
+              <span className="text-sm font-semibold text-on-surface">Last day of the month</span>
+              <span className="text-xs text-on-surface-variant">Set anchor to end of current month</span>
+            </div>
+            <button
+              onClick={() => {
+                const next = !lastDayToggle;
+                setLastDayToggle(next);
+                if (next) {
+                  setAnchorDate(format(endOfMonth(new Date()), "yyyy-MM-dd"));
+                  clearError("anchorDate");
+                }
+              }}
+              className={cn("w-11 h-6 rounded-full relative transition-colors duration-200", lastDayToggle ? "bg-tertiary-fixed" : "bg-surface-dim")}
+            >
+              <div className={cn("absolute top-1 left-1 w-4 h-4 rounded-full transition-transform duration-200 ease-in-out", lastDayToggle ? "translate-x-[18px] bg-on-tertiary-fixed" : "translate-x-0 bg-on-surface-variant")} />
+            </button>
           </div>
 
           {/* Category & Account */}
