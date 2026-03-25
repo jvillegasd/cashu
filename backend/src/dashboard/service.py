@@ -189,8 +189,8 @@ async def get_spending_breakdown(month: date, uow: IUnitOfWork) -> BreakdownOut:
         if _is_income_category(t):
             income_by_group[group_name] = income_by_group.get(group_name, 0) + amount
         else:
-            expense_by_group[group_name] = (
-                expense_by_group.get(group_name, 0) + abs(amount)
+            expense_by_group[group_name] = expense_by_group.get(group_name, 0) + abs(
+                amount
             )
 
         if cat and cat.id:
