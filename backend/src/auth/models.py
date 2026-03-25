@@ -20,8 +20,8 @@ class AuthUser(Base):
     fullname: Mapped[str] = mapped_column(String, nullable=False)
     email: Mapped[str] = mapped_column(String, nullable=False, unique=True)
     password: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
-    role_id: Mapped[Optional[int]] = mapped_column(
-        ForeignKey("security_role.id", ondelete="SET NULL"), nullable=True
+    role_id: Mapped[int] = mapped_column(
+        ForeignKey("security_role.id", ondelete="RESTRICT"), nullable=False
     )
     tenant_id: Mapped[int] = mapped_column(
         BigInteger,
