@@ -61,6 +61,8 @@ def get_filters(request: Request, filter_set: Type[BaseFilterSet]) -> list[Query
     query_params: dict[str, Any] = dict(request.query_params)
     for pagination_param in PaginationParams.model_fields.keys():
         query_params.pop(pagination_param, None)
+    # Skip params without bracket operators — they are regular query params
+    query_params = {k: v for k, v in query_params.items() if "[" in k}
 
     filters: list[QueryFilter] = []
 

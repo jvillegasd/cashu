@@ -75,6 +75,7 @@ export interface ApiRecurrentTransaction {
   last_day_of_month: boolean;
   start_month: string | null;
   end_month: string | null;
+  linked_transaction_id: number | null;
   created_at: string;
   updated_at: string | null;
 }

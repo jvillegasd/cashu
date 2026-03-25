@@ -5,29 +5,11 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { formatCurrency } from "@/lib/currency";
-import { useQuery } from "@tanstack/react-query";
-import { clientApi } from "@/lib/api-client";
 import { useAllCategoryGroups } from "@/hooks/use-categories";
 import { useAllAccounts } from "@/hooks/use-accounts";
 import { useUpdateTransaction } from "@/hooks/use-transactions";
 import { useRecurrentTransactions } from "@/hooks/use-recurrent";
-import type { PaginatedResponse, ApiTransaction } from "@/types/api";
 import type { Transaction, RecurrentTransaction } from "@/types";
-import { startOfMonth, endOfMonth, startOfWeek, endOfWeek, startOfQuarter, endOfQuarter, format } from "date-fns";
-
-/** Get the cycle date range for a recurrent item's cadence given a reference date. */
-function getCycleRange(cadence: string, refDate: Date): { start: string; end: string } {
-  switch (cadence) {
-    case "weekly":
-      return { start: format(startOfWeek(refDate, { weekStartsOn: 1 }), "yyyy-MM-dd"), end: format(endOfWeek(refDate, { weekStartsOn: 1 }), "yyyy-MM-dd") };
-    case "quarterly":
-      return { start: format(startOfQuarter(refDate), "yyyy-MM-dd"), end: format(endOfQuarter(refDate), "yyyy-MM-dd") };
-    case "yearly":
-      return { start: `${refDate.getFullYear()}-01-01`, end: `${refDate.getFullYear()}-12-31` };
-    default: // monthly
-      return { start: format(startOfMonth(refDate), "yyyy-MM-dd"), end: format(endOfMonth(refDate), "yyyy-MM-dd") };
-  }
-}
 
 interface UpdateTransactionSheetProps {
   open: boolean;
@@ -493,20 +475,11 @@ function CreateRecurrentView({
 export function UpdateTransactionSheet({ open, onOpenChange, transaction }: UpdateTransactionSheetProps) {
   const { data: categoryGroups = [] } = useAllCategoryGroups();
   const { data: accountsList = [] } = useAllAccounts();
-  const { data: recurrentData } = useRecurrentTransactions({ page: -1 });
-  const updateTransaction = useUpdateTransaction();
-
-  // Fetch transactions linked to recurrents to determine which are "taken" this cycle
-  const txDate = transaction?.date ? new Date(transaction.date + "T12:00:00") : new Date();
-  const cycleMonth = format(startOfMonth(txDate), "yyyy-MM-dd");
-  const cycleMonthEnd = format(endOfMonth(txDate), "yyyy-MM-dd");
-  const { data: linkedTxData } = useQuery({
-    queryKey: ["transactions", "linked-recurrents", cycleMonth],
-    queryFn: () => clientApi.get<PaginatedResponse<ApiTransaction>>("/transactions", {
-      params: { "recurrent_id[is_not_null]": "true", "date[ge]": cycleMonth, "date[le]": cycleMonthEnd, page: -1 },
-    }),
-    enabled: open,
+  const { data: recurrentData } = useRecurrentTransactions({
+    page: -1,
+    cycle_date: transaction?.date,
   });
+  const updateTransaction = useUpdateTransaction();
 
   const allCategories = categoryGroups.flatMap((g) => g.categories);
   const allAccounts = accountsList;
@@ -529,28 +502,15 @@ export function UpdateTransactionSheet({ open, onOpenChange, transaction }: Upda
     lastDayOfMonth: rt.last_day_of_month,
     startMonth: rt.start_month ? rt.start_month.slice(0, 7) : null,
     endMonth: rt.end_month ? rt.end_month.slice(0, 7) : null,
+    linkedTransactionId: rt.linked_transaction_id,
   }));
 
-  // Compute taken recurrent IDs: items already linked by another transaction this cycle
-  // For non-monthly cadences, we do a per-item cycle check
-  const takenIds = new Set<number>();
-  if (linkedTxData?.items) {
-    for (const tx of linkedTxData.items) {
-      if (tx.recurrent_id && tx.id !== transaction?.id) {
-        // For monthly (most common), the month query already scopes correctly
-        // For other cadences, check the specific cycle range
-        const rt = recurrentItems.find((r) => r.id === tx.recurrent_id);
-        if (rt && rt.cadence !== "monthly") {
-          const range = getCycleRange(rt.cadence, new Date(tx.date + "T12:00:00"));
-          const txDateStr = transaction?.date ?? "";
-          const myRange = getCycleRange(rt.cadence, new Date(txDateStr + "T12:00:00"));
-          if (range.start === myRange.start) takenIds.add(tx.recurrent_id);
-        } else if (tx.recurrent_id) {
-          takenIds.add(tx.recurrent_id);
-        }
-      }
-    }
-  }
+  // Items already linked this cycle (from backend), excluding the current transaction
+  const takenIds = new Set<number>(
+    recurrentItems
+      .filter((rt) => rt.linkedTransactionId && rt.linkedTransactionId !== transaction?.id)
+      .map((rt) => rt.id)
+  );
 
   const initialLinkedId = transaction?.recurrentId ?? null;
 

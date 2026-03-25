@@ -54,5 +54,6 @@ class RecurrentTransactionOut(Schema):
     last_day_of_month: bool
     start_month: Optional[date] = None
     end_month: Optional[date] = None
+    linked_transaction_id: Optional[int] = None
     created_at: UTCDatetime
     updated_at: Optional[UTCDatetime] = None

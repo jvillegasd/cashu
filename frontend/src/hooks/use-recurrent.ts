@@ -95,6 +95,7 @@ export function useRecurrentForDisplay(filters: RecurrentFilters = {}) {
       lastDayOfMonth: r.last_day_of_month,
       startMonth: r.start_month ? r.start_month.slice(0, 7) : null,
       endMonth: r.end_month ? r.end_month.slice(0, 7) : null,
+      linkedTransactionId: r.linked_transaction_id,
     }));
   }, [rawPage, lookup, accountMap, incomeCategories]);
 

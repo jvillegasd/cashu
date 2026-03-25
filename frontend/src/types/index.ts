@@ -64,6 +64,7 @@ export interface RecurrentTransaction {
   lastDayOfMonth: boolean;
   startMonth: string | null;
   endMonth: string | null;
+  linkedTransactionId: number | null;
 }
 
 export interface Category {

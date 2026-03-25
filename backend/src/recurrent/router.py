@@ -1,8 +1,9 @@
 """Recurrent transaction domain API endpoints."""
 
+from datetime import date
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Request, status
 from src.dependencies import (
     PaginationDependency,
     TenantableUnitOfWorkDependency,
@@ -15,6 +16,7 @@ from src.recurrent.schemas import (
     RecurrentTransactionOut,
     RecurrentTransactionUpdateIn,
 )
+from src.recurrent.service import get_linked_transaction_map
 from src.schemas import QueryFilter
 
 RecurrentFiltersDep = Annotated[
@@ -27,6 +29,7 @@ router = APIRouter(prefix="/recurrent-transactions", tags=["Recurrent Transactio
 
 @router.get("", response_model=PaginationResponse[RecurrentTransactionOut])
 async def list_recurrent_transactions(
+    request: Request,
     uow: TenantableUnitOfWorkDependency,
     pagination: PaginationDependency,
     filters: RecurrentFiltersDep,
@@ -37,13 +40,18 @@ async def list_recurrent_transactions(
         sort_by=pagination.sort_by or "next_billing_date",
         sort_order=pagination.sort_order,
     )
-    return PaginationResponse.from_pagination_result(
-        result,
-        [
-            RecurrentTransactionOut.model_validate(i, from_attributes=True)
-            for i in result.items
-        ],
-    )
+
+    cycle_date_str = request.query_params.get("cycle_date")
+    ref = date.fromisoformat(cycle_date_str) if cycle_date_str else date.today()
+    linked_map = await get_linked_transaction_map(result.items, ref, uow)
+
+    items = []
+    for i in result.items:
+        out = RecurrentTransactionOut.model_validate(i, from_attributes=True)
+        out.linked_transaction_id = linked_map.get(i.id)
+        items.append(out)
+
+    return PaginationResponse.from_pagination_result(result, items)
 
 
 @router.post(
