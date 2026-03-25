@@ -690,6 +690,12 @@ export function UpdateTransactionSheet({ open, onOpenChange, transaction }: Upda
                     </span>
                   </div>
                   {errors.payee && <p className="text-xs font-medium text-error">{errors.payee}</p>}
+                  {linkedRecurrent && transaction && transaction.payee !== payee && (
+                    <div className="flex items-center gap-2 mt-1">
+                      <span className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant">Original:</span>
+                      <span className="text-xs text-on-surface-variant">{transaction.payee}</span>
+                    </div>
+                  )}
                 </div>
               </div>
 
