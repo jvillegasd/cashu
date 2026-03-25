@@ -20,6 +20,8 @@ interface FormErrors {
   merchant?: string;
   initialDate?: string;
   billingDate?: string;
+  category?: string;
+  account?: string;
   startMonth?: string;
   endMonth?: string;
 }
@@ -84,9 +86,11 @@ export function RecurrentItemSheet({ open, onOpenChange, item }: RecurrentItemSh
     const newErrors: FormErrors = {};
     if (!merchant.trim()) newErrors.merchant = "Merchant name is required";
     const parsedAmount = parseFloat(expectedAmount);
-    if (!expectedAmount || isNaN(parsedAmount) || parsedAmount <= 0) newErrors.merchant = "Enter a valid expected amount";
+    if (!expectedAmount || isNaN(parsedAmount) || parsedAmount <= 0) newErrors.merchant = newErrors.merchant || "Enter a valid expected amount";
     if (!initialDate) newErrors.initialDate = "Initial date is required";
     if (!isEditing && !billingDate.trim() && !lastDayOfMonth) newErrors.billingDate = "Enter a billing date or enable last day of month";
+    if (!category) newErrors.category = "Category is required";
+    if (!account) newErrors.account = "Account is required";
     if (!startMonth) newErrors.startMonth = "Start month is required";
     if (endMonth && startMonth && endMonth < startMonth) newErrors.endMonth = "End month must be after start month";
 
@@ -292,17 +296,19 @@ export function RecurrentItemSheet({ open, onOpenChange, item }: RecurrentItemSh
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
               <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Category</label>
-              <select value={category} onChange={(e) => setCategory(e.target.value)} className={cn(inputBase, "appearance-none")}>
+              <select value={category} onChange={(e) => { setCategory(e.target.value); clearError("category"); }} className={cn(inputBase, "appearance-none", errors.category && inputError)}>
                 <option value="">Select...</option>
                 {allCategories.map((c: { id: number; name: string }) => (<option key={c.id} value={c.id}>{c.name}</option>))}
               </select>
+              {errors.category && <p className="text-xs font-medium text-error">{errors.category}</p>}
             </div>
             <div className="space-y-2">
               <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Paid From</label>
-              <select value={account} onChange={(e) => setAccount(e.target.value)} className={cn(inputBase, "appearance-none")}>
+              <select value={account} onChange={(e) => { setAccount(e.target.value); clearError("account"); }} className={cn(inputBase, "appearance-none", errors.account && inputError)}>
                 <option value="">Select...</option>
                 {accounts.map((a: { id: number; name: string }) => (<option key={a.id} value={a.id}>{a.name}</option>))}
               </select>
+              {errors.account && <p className="text-xs font-medium text-error">{errors.account}</p>}
             </div>
           </div>
 

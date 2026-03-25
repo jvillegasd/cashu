@@ -14,8 +14,8 @@ class RecurrentTransactionCreateIn(Schema):
     expected_amount: float
     currency: str = Field(default="USD", max_length=3)
     status: str = Field(default="active", pattern=r"^(active|pending)$")
-    category_id: Optional[int] = None
-    account_id: Optional[int] = None
+    category_id: int
+    account_id: int
     description: str = Field(default="", max_length=500)
     notes: str = Field(default="", max_length=1000)
     last_day_of_month: bool = False
