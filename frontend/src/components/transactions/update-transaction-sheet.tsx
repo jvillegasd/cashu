@@ -480,8 +480,15 @@ export function UpdateTransactionSheet({ open, onOpenChange, transaction }: Upda
     currency: rt.currency,
     status: rt.status as RecurrentTransaction["status"],
     category: "",
+    categoryId: rt.category_id,
     categoryGroup: "",
     account: "",
+    accountId: rt.account_id,
+    description: rt.description ?? "",
+    notes: rt.notes ?? "",
+    lastDayOfMonth: rt.last_day_of_month,
+    startMonth: rt.start_month ? rt.start_month.slice(0, 7) : null,
+    endMonth: rt.end_month ? rt.end_month.slice(0, 7) : null,
   }));
 
   const initialLinkedId = transaction?.recurrentId ?? null;
@@ -509,6 +516,8 @@ export function UpdateTransactionSheet({ open, onOpenChange, transaction }: Upda
     if (rt) {
       setLinkedRecurrentId(recurrentId);
       setPayee(rt.merchant);
+      if (rt.categoryId) setCategory(String(rt.categoryId));
+      if (rt.accountId) setAccount(String(rt.accountId));
     }
     setView("edit");
   }
@@ -517,7 +526,7 @@ export function UpdateTransactionSheet({ open, onOpenChange, transaction }: Upda
     setLinkedRecurrentId(null);
     if (transaction) {
       setPayee(transaction.payee);
-      setCategory(transaction.category);
+      setCategory(transaction.categoryId ? String(transaction.categoryId) : "");
     }
     showSuccessToast("Unlinked", "Transaction is no longer recurring");
   }
@@ -692,7 +701,7 @@ export function UpdateTransactionSheet({ open, onOpenChange, transaction }: Upda
                   </label>
                   {linkedRecurrent ? (
                     <div className="w-full bg-surface-container-low rounded-lg p-4 text-on-surface opacity-60 cursor-not-allowed flex items-center justify-between">
-                      <span>{category}</span>
+                      <span>{allCategories.find((c) => String(c.id) === category)?.name ?? "—"}</span>
                       <span className="material-symbols-outlined text-on-surface-variant text-sm">lock</span>
                     </div>
                   ) : (
