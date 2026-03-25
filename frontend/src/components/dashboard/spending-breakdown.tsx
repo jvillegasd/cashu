@@ -1,7 +1,33 @@
 "use client";
 
+import { useState } from "react";
 import { usePeriodSummary, useSpendingBreakdown } from "@/hooks/use-dashboard";
 import { formatCurrency } from "@/lib/currency";
+import type { SpendingBreakdown as BreakdownItem } from "@/types";
+
+function BarSegment({ item, color, total }: { item: BreakdownItem; color: string; total: number }) {
+  const [hover, setHover] = useState(false);
+  return (
+    <div
+      className={`h-full ${color} relative`}
+      style={{ width: `${item.percentTotal}%` }}
+      onMouseEnter={() => setHover(true)}
+      onMouseLeave={() => setHover(false)}
+    >
+      {hover && (
+        <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 z-50 pointer-events-none">
+          <div className="bg-on-surface text-surface-container-lowest rounded-lg px-3 py-2 shadow-lg whitespace-nowrap text-center">
+            <p className="text-[11px] font-bold">{item.category}</p>
+            <p className="text-[11px] font-medium opacity-80">
+              {formatCurrency(item.actual)} · {item.percentTotal}%
+            </p>
+          </div>
+          <div className="w-2 h-2 bg-on-surface rotate-45 mx-auto -mt-1" />
+        </div>
+      )}
+    </div>
+  );
+}
 
 
 export function SpendingBreakdown() {
@@ -77,12 +103,13 @@ export function SpendingBreakdown() {
               </span>
             </div>
           </div>
-          <div className="w-full h-8 bg-surface-container-low rounded-sm flex overflow-hidden">
+          <div className="w-full h-8 bg-surface-container-low rounded-sm flex overflow-visible relative">
             {incomeBreakdown.length > 0 ? incomeBreakdown.map((item, idx) => (
-              <div
+              <BarSegment
                 key={item.category}
-                className={`h-full ${incomeBarColors[idx % incomeBarColors.length]}`}
-                style={{ width: `${item.percentTotal}%` }}
+                item={item}
+                color={incomeBarColors[idx % incomeBarColors.length]}
+                total={totalIncome}
               />
             )) : (
               <div className="h-full bg-tertiary-fixed/25 w-full" />
@@ -102,12 +129,13 @@ export function SpendingBreakdown() {
               </span>
             </div>
           </div>
-          <div className="w-full h-8 bg-surface-container-low rounded-sm flex overflow-hidden">
+          <div className="w-full h-8 bg-surface-container-low rounded-sm flex overflow-visible relative">
             {expenseBreakdown.length > 0 ? expenseBreakdown.map((item, idx) => (
-              <div
+              <BarSegment
                 key={item.category}
-                className={`h-full ${expenseBarColors[idx % expenseBarColors.length]}`}
-                style={{ width: `${item.percentTotal}%` }}
+                item={item}
+                color={expenseBarColors[idx % expenseBarColors.length]}
+                total={totalExpenses}
               />
             )) : (
               <div className="h-full bg-primary/25 w-full" />
