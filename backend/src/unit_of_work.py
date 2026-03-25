@@ -15,7 +15,10 @@ from src.auth.repositories import AuthRefreshTokenRepository, AuthUserRepository
 from src.budget_allocation.repositories import BudgetRepository
 from src.category.repositories import CategoryGroupRepository, CategoryRepository
 from src.interfaces import IUnitOfWork
-from src.recurrent.repositories import RecurrentPaymentRepository, RecurrentTransactionRepository
+from src.recurrent.repositories import (
+    RecurrentPaymentRepository,
+    RecurrentTransactionRepository,
+)
 from src.security.repositories import (
     SecurityPermissionRepository,
     SecurityRolePermissionRepository,

@@ -26,28 +26,24 @@ class RecurrentPaymentRepository(TenantableRepository[RecurrentPayment]):
         """Batch lookup: find all payments for given recurrent IDs within a cycle range."""
         if not recurrent_ids:
             return []
-        stmt = (
-            select(RecurrentPayment)
-            .where(
-                RecurrentPayment.recurrent_id.in_(recurrent_ids),
-                RecurrentPayment.cycle_start >= cycle_start,
-                RecurrentPayment.cycle_end <= cycle_end,
-                RecurrentPayment.deleted_at.is_(None),
-                RecurrentPayment.tenant_id == self._tenant_id,
-            )
+        stmt = select(RecurrentPayment).where(
+            RecurrentPayment.recurrent_id.in_(recurrent_ids),
+            RecurrentPayment.cycle_start >= cycle_start,
+            RecurrentPayment.cycle_end <= cycle_end,
+            RecurrentPayment.deleted_at.is_(None),
+            RecurrentPayment.tenant_id == self._tenant_id,
         )
         result = await self._session.execute(stmt)
         return list(result.scalars().all())
 
-    async def find_by_transaction_id(self, transaction_id: int) -> RecurrentPayment | None:
+    async def find_by_transaction_id(
+        self, transaction_id: int
+    ) -> RecurrentPayment | None:
         """Find payment record by linked transaction."""
-        stmt = (
-            select(RecurrentPayment)
-            .where(
-                RecurrentPayment.transaction_id == transaction_id,
-                RecurrentPayment.deleted_at.is_(None),
-                RecurrentPayment.tenant_id == self._tenant_id,
-            )
+        stmt = select(RecurrentPayment).where(
+            RecurrentPayment.transaction_id == transaction_id,
+            RecurrentPayment.deleted_at.is_(None),
+            RecurrentPayment.tenant_id == self._tenant_id,
         )
         result = await self._session.execute(stmt)
         return result.scalars().first()

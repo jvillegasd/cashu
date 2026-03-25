@@ -41,9 +41,7 @@ async def create_transaction(
 ):
     transaction = await uow.transactions.create(**data.model_dump())
     if transaction.recurrent_id:
-        recurrent = await uow.recurrent_transactions.get_by_id(
-            transaction.recurrent_id
-        )
+        recurrent = await uow.recurrent_transactions.get_by_id(transaction.recurrent_id)
         await create_payment(
             recurrent_id=transaction.recurrent_id,
             transaction_id=transaction.id,

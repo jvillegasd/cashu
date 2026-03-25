@@ -21,9 +21,9 @@ def get_cycle_range(cadence: str, ref_date: date) -> tuple[date, date]:
         q_month = ((ref_date.month - 1) // 3) * 3 + 1
         start = ref_date.replace(month=q_month, day=1)
         if q_month + 3 > 12:
-            end = ref_date.replace(
-                year=ref_date.year + 1, month=1, day=1
-            ) - timedelta(days=1)
+            end = ref_date.replace(year=ref_date.year + 1, month=1, day=1) - timedelta(
+                days=1
+            )
         else:
             end = ref_date.replace(month=q_month + 3, day=1) - timedelta(days=1)
         return start, end
@@ -32,9 +32,9 @@ def get_cycle_range(cadence: str, ref_date: date) -> tuple[date, date]:
     # monthly (default)
     start = ref_date.replace(day=1)
     if ref_date.month == 12:
-        end = ref_date.replace(
-            year=ref_date.year + 1, month=1, day=1
-        ) - timedelta(days=1)
+        end = ref_date.replace(year=ref_date.year + 1, month=1, day=1) - timedelta(
+            days=1
+        )
     else:
         end = ref_date.replace(month=ref_date.month + 1, day=1) - timedelta(days=1)
     return start, end
