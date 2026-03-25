@@ -71,6 +71,13 @@ class _CategoryGroupRef(Schema):
     hidden: bool = False
 
 
+class _RecurrentRef(Schema):
+    id: int
+    merchant: str
+    cadence: str
+    expected_amount: float
+
+
 class TransactionOut(Schema):
     id: int
     date: Date
@@ -83,5 +90,6 @@ class TransactionOut(Schema):
     recurrent_id: Optional[int] = None
     account: _AccountRef
     category: Optional[_CategoryRef] = None
+    recurrent: Optional[_RecurrentRef] = None
     created_at: UTCDatetime
     updated_at: Optional[UTCDatetime] = None

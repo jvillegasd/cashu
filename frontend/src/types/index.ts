@@ -12,7 +12,8 @@ export interface Transaction {
   notes: string;
   isIncome: boolean;
   isTrackable: boolean;
-  recurrentId?: number;
+  recurrentId: number | null;
+  recurrent: { id: number; merchant: string; cadence: string; expectedAmount: number } | null;
 }
 
 export interface Account {

@@ -55,6 +55,7 @@ export interface ApiTransaction {
   recurrent_id: number | null;
   account: { id: number; name: string };
   category: { id: number; name: string; treat_as_income: boolean; hidden: boolean; category_group: { id: number; name: string; treat_as_income: boolean; hidden: boolean } | null } | null;
+  recurrent: { id: number; merchant: string; cadence: string; expected_amount: number } | null;
   created_at: string;
   updated_at: string | null;
 }
