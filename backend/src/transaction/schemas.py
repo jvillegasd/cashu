@@ -1,6 +1,6 @@
 """Transaction domain Pydantic schemas."""
 
-from datetime import date
+from datetime import date as Date
 from typing import ClassVar, Optional
 
 from pydantic import Field
@@ -30,7 +30,7 @@ class TransactionFilterSet(BaseFilterSet):
 
 
 class TransactionCreateIn(Schema):
-    date: date
+    date: Date
     payee: str = Field(min_length=1, max_length=255)
     amount: float
     currency: str = Field(default="USD", max_length=3)
@@ -41,7 +41,7 @@ class TransactionCreateIn(Schema):
 
 
 class TransactionUpdateIn(Schema):
-    date: Optional[date] = None
+    date: Optional[Date] = None
     payee: Optional[str] = Field(None, min_length=1, max_length=255)
     amount: Optional[float] = None
     currency: Optional[str] = Field(None, max_length=3)
@@ -73,7 +73,7 @@ class _CategoryGroupRef(Schema):
 
 class TransactionOut(Schema):
     id: int
-    date: date
+    date: Date
     payee: str
     amount: float
     currency: str
