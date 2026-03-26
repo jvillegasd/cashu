@@ -46,8 +46,10 @@ class TenantInvitation(TenantableBase):
     expires_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,
-        default=lambda: datetime.now(UTC)
-        + timedelta(minutes=tenant_settings.INVITATION_EXPIRATION_MINUTES),  # type: ignore[assignment]
+        default=lambda: (
+            datetime.now(UTC)
+            + timedelta(minutes=tenant_settings.INVITATION_EXPIRATION_MINUTES)
+        ),  # type: ignore[assignment]
     )
 
     # Relationships
