@@ -206,24 +206,17 @@ function TransactionTable({
                   {format(new Date(tx.date), "MMM dd, yyyy")}
                 </td>
                 <td className="py-4">
-                  <div className="flex items-center gap-1.5">
-                    <span className="px-2 py-1 bg-surface-container-high text-on-surface-variant text-[10px] font-bold uppercase tracking-wider rounded">
-                      {tx.category}
-                    </span>
-                    {tx.recurrent && (
-                      <span className="material-symbols-outlined text-on-tertiary-fixed-variant text-sm" title={`Linked to ${tx.recurrent.merchant}`}>autorenew</span>
-                    )}
-                  </div>
+                  <span className="px-2 py-1 bg-surface-container-high text-on-surface-variant text-[10px] font-bold uppercase tracking-wider rounded">
+                    {tx.category}
+                  </span>
                 </td>
                 <td className="py-4 font-semibold text-on-surface">
-                  <div className="flex items-center gap-1.5">
-                    {tx.payee}
-                    {tx.recurrent && tx.recurrent.merchant !== tx.payee && (
-                      <span className="text-[10px] font-normal text-on-surface-variant" title={`Recurrent: ${tx.recurrent.merchant}`}>
-                        ({tx.recurrent.merchant})
-                      </span>
-                    )}
-                  </div>
+                  {tx.recurrent ? (
+                    <div className="flex items-center gap-1.5">
+                      <span className="material-symbols-outlined text-on-tertiary-fixed-variant text-sm">autorenew</span>
+                      {tx.recurrent.merchant}
+                    </div>
+                  ) : tx.payee}
                 </td>
                 <td className="py-4 text-right">
                   <span
