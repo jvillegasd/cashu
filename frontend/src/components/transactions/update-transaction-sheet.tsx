@@ -639,17 +639,7 @@ export function UpdateTransactionSheet({ open, onOpenChange, transaction }: Upda
                   {errors.date && <p className="text-xs font-medium text-error">{errors.date}</p>}
                 </div>
                 <div className="space-y-2">
-                  <div className="flex items-center gap-2">
-                    <label className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant">Payee</label>
-                    {linkedRecurrent && (
-                      <div className="relative group/payee">
-                        <span className="material-symbols-outlined text-on-surface-variant/50 text-xs cursor-help">info</span>
-                        <div className="absolute bottom-full left-0 mb-2 px-3 py-2 bg-primary-container text-on-primary text-[11px] rounded-lg leading-relaxed w-52 opacity-0 invisible group-hover/payee:opacity-100 group-hover/payee:visible transition-all duration-200 shadow-ambient pointer-events-none z-10">
-                          Auto-filled from linked recurrent item <span className="font-bold">{linkedRecurrent.merchant}</span>
-                        </div>
-                      </div>
-                    )}
-                  </div>
+                  <label className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant">Payee</label>
                   <div className="relative">
                     <input value={payee} onChange={(e) => { setPayee(e.target.value); setErrors((p) => ({ ...p, payee: undefined })); }}
                       className={cn(
@@ -666,17 +656,7 @@ export function UpdateTransactionSheet({ open, onOpenChange, transaction }: Upda
               {/* Category & Account */}
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <div className="flex items-center gap-2">
-                    <label className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant">Category</label>
-                    {linkedRecurrent && linkedRecurrent.categoryId && (
-                      <div className="relative group/cat">
-                        <span className="material-symbols-outlined text-on-surface-variant/50 text-xs cursor-help">info</span>
-                        <div className="absolute bottom-full left-0 mb-2 px-3 py-2 bg-primary-container text-on-primary text-[11px] rounded-lg leading-relaxed w-52 opacity-0 invisible group-hover/cat:opacity-100 group-hover/cat:visible transition-all duration-200 shadow-ambient pointer-events-none z-10">
-                          Inherited from linked recurrent item <span className="font-bold">{linkedRecurrent.merchant}</span>
-                        </div>
-                      </div>
-                    )}
-                  </div>
+                  <label className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant">Category</label>
                   <select value={category} onChange={(e) => setCategory(e.target.value)}
                     className="w-full bg-surface-container-low border-none rounded-lg p-4 text-on-surface focus:ring-2 focus:ring-primary-container/10 appearance-none outline-none">
                     <option value="">Select...</option>
