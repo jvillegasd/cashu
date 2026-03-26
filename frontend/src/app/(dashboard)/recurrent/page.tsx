@@ -285,7 +285,7 @@ export default function RecurrentPage() {
                         {tx.cycles[0]?.billingDate ?? "—"}
                       </td>
                       <td className={cn("px-6 py-5 font-semibold", tx.isIncome ? "text-on-tertiary-fixed-variant" : "text-on-surface")}>
-                        {tx.isIncome ? "+ " : "- "}{formatCurrency(tx.amount)}
+                        {formatCurrency(tx.amount)}
                       </td>
                       <td className="px-6 py-5">
                         <div className="flex items-center justify-between">
