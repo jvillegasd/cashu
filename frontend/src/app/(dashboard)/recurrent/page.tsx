@@ -2,7 +2,7 @@
 
 import { useState, Fragment } from "react";
 import { PageHeader } from "@/components/layout/page-header";
-import { useRecurrentForDisplay, useDeleteRecurrent } from "@/hooks/use-recurrent";
+import { useRecurrentForDisplay, useDeleteRecurrent, useRecurrentBurn } from "@/hooks/use-recurrent";
 import { TableSkeleton, QueryError } from "@/components/shared/page-skeleton";
 import { EmptyState } from "@/components/shared/empty-state";
 import { formatCurrency } from "@/lib/currency";
@@ -60,7 +60,7 @@ function BurnIndicator({ monthlyBurn, totalRecurrentIncome }: { monthlyBurn: num
               <div className="space-y-3">
                 <div className="flex justify-between items-baseline">
                   <span className="text-xs text-on-surface-variant">Expenses</span>
-                  <span className="text-lg font-black text-error">-{formatCurrency(monthlyBurn)}</span>
+                  <span className="text-lg font-black text-error">{formatCurrency(monthlyBurn)}</span>
                 </div>
                 <div className="flex justify-between items-baseline">
                   <span className="text-xs text-on-surface-variant">Income</span>
@@ -91,10 +91,6 @@ function BurnIndicator({ monthlyBurn, totalRecurrentIncome }: { monthlyBurn: num
 }
 
 export default function RecurrentPage() {
-  const { recurrentTransactions, isLoading, isError, refetch } = useRecurrentForDisplay({ page: -1 });
-  const deleteRecurrent = useDeleteRecurrent();
-
-  const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [addOpen, setAddOpen] = useState(false);
@@ -106,6 +102,29 @@ export default function RecurrentPage() {
   const [filterMerchant, setFilterMerchant] = useState("");
   const [filterCadence, setFilterCadence] = useState<string | null>(null);
   const [filterCurrentMonth, setFilterCurrentMonth] = useState(false);
+
+  // Build API filters
+  const apiFilters: Record<string, string | number | boolean | undefined> = {
+    page,
+    page_size: pageSize,
+  };
+  if (filterMerchant) apiFilters["merchant[ilike]"] = filterMerchant;
+  if (filterCadence) apiFilters["cadence[eq]"] = filterCadence.toLowerCase();
+
+  const {
+    recurrentTransactions,
+    total,
+    totalPages,
+    hasNext,
+    hasPrev,
+    isLoading,
+    isError,
+    refetch,
+  } = useRecurrentForDisplay(apiFilters);
+  const { data: burn } = useRecurrentBurn();
+  const deleteRecurrent = useDeleteRecurrent();
+
+  const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
 
   const toggleGroup = (name: string) => {
     setExpandedGroups((prev) => {
@@ -122,42 +141,26 @@ export default function RecurrentPage() {
     if (allGroups.size > 0) setExpandedGroups(allGroups);
   }
 
-  // Apply filters
-  const now = new Date();
-  const currentMonthPrefix = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-  const filtered = recurrentTransactions.filter((tx: RecurrentTransaction) => {
-    if (filterMerchant && !tx.merchant.toLowerCase().includes(filterMerchant.toLowerCase())) return false;
-    if (filterCadence && tx.cadence !== filterCadence.toLowerCase()) return false;
-    if (filterCurrentMonth && !(tx.cycles[0]?.billingDate ?? "").startsWith(currentMonthPrefix)) return false;
-    return true;
-  });
-
-  // Pagination on filtered
-  const total = filtered.length;
-  const totalPages = Math.ceil(total / pageSize);
-  const start = (page - 1) * pageSize;
-  const end = Math.min(start + pageSize, total);
-  const visible = filtered.slice(start, end);
-  const hasPrev = page > 1;
-  const hasNext = page < totalPages;
-
-  // Group visible transactions
+  // Group visible transactions (already paginated by server)
   const grouped: Record<string, RecurrentTransaction[]> = {};
-  for (const tx of visible) {
+  for (const tx of recurrentTransactions) {
     if (!grouped[tx.categoryGroup]) grouped[tx.categoryGroup] = [];
     grouped[tx.categoryGroup].push(tx);
   }
 
-  const monthlyBurn = filtered.filter((t: RecurrentTransaction) => !t.isIncome).reduce((s: number, t: RecurrentTransaction) => s + t.amount, 0);
-  const totalRecurrentIncome = filtered.filter((t: RecurrentTransaction) => t.isIncome).reduce((s: number, t: RecurrentTransaction) => s + t.amount, 0);
+  const monthlyBurn = burn?.total_expenses ?? 0;
+  const totalRecurrentIncome = burn?.total_income ?? 0;
 
-  // Month overview: expected vs received (from filtered set)
-  const expectedExpenses = filtered.filter((t: RecurrentTransaction) => !t.isIncome).reduce((s: number, t: RecurrentTransaction) => s + t.amount, 0);
-  const expectedIncome = filtered.filter((t: RecurrentTransaction) => t.isIncome).reduce((s: number, t: RecurrentTransaction) => s + t.amount, 0);
+  // Month overview: expected vs received (from burn endpoint)
+  const expectedExpenses = monthlyBurn;
+  const expectedIncome = totalRecurrentIncome;
 
   // Linked transactions tracking — these are placeholders until a dashboard endpoint exists
   const receivedIncome = 0;
   const receivedExpenses = 0;
+
+  const start = (page - 1) * pageSize;
+  const end = Math.min(start + pageSize, total);
 
   const hasActiveFilters = !!filterMerchant || !!filterCadence || filterCurrentMonth;
 
@@ -169,7 +172,7 @@ export default function RecurrentPage() {
   if (isLoading) return <div className="max-w-7xl mx-auto"><PageHeader title="Recurrent" subtitle="Manage your subscriptions and recurring commitments." /><TableSkeleton rows={8} /></div>;
   if (isError) return <div className="max-w-7xl mx-auto"><PageHeader title="Recurrent" subtitle="Manage your subscriptions and recurring commitments." /><QueryError message="Failed to load recurrent transactions." onRetry={() => refetch()} /></div>;
 
-  if (recurrentTransactions.length === 0) {
+  if (total === 0 && !hasActiveFilters) {
     return (
       <div className="max-w-7xl mx-auto">
         <PageHeader

@@ -45,6 +45,11 @@ class CycleOut(BaseModel):
     transaction_id: Optional[int] = None
 
 
+class RecurrentBurnOut(Schema):
+    total_income: float
+    total_expenses: float
+
+
 class RecurrentTransactionOut(Schema):
     id: int
     merchant: str

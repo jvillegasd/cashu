@@ -27,7 +27,7 @@ export function useRecurrentTransactions(filters: RecurrentFilters = {}) {
 
 /** Recurrent transactions with resolved category/account names. */
 export function useRecurrentForDisplay(filters: RecurrentFilters = {}) {
-  const { data: rawPage, isLoading: rtLoading, isError, refetch } = useRecurrentTransactions(filters);
+  const { data: rawPage, isLoading: rtLoading, isError, refetch, isFetching } = useRecurrentTransactions(filters);
   const { data: groups = [] } = useAllCategoryGroups();
   const { data: accounts = [] } = useAllAccounts();
 
@@ -106,10 +106,30 @@ export function useRecurrentForDisplay(filters: RecurrentFilters = {}) {
 
   return {
     recurrentTransactions,
+    total: rawPage?.total ?? 0,
+    page: rawPage?.page ?? 1,
+    pageSize: rawPage?.page_size ?? 20,
+    totalPages: rawPage?.total_pages ?? 1,
+    hasNext: rawPage?.has_next ?? false,
+    hasPrev: rawPage?.has_prev ?? false,
     isLoading: rtLoading,
+    isFetching,
     isError,
     refetch,
   };
+}
+
+interface RecurrentBurn {
+  total_income: number;
+  total_expenses: number;
+}
+
+/** Fetch monthly burn totals (income + expenses) for all active recurrent items. */
+export function useRecurrentBurn() {
+  return useQuery({
+    queryKey: ["recurrent-transactions", "burn"],
+    queryFn: () => apiClient.get<RecurrentBurn>("/recurrent-transactions/burn"),
+  });
 }
 
 export function useCreateRecurrent() {

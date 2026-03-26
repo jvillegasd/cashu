@@ -12,6 +12,7 @@ from src.dependencies import (
 from src.pagination import PaginationResponse
 from src.recurrent.dependencies import RecurrentTransactionFilterSet
 from src.recurrent.schemas import (
+    RecurrentBurnOut,
     RecurrentTransactionCreateIn,
     RecurrentTransactionOut,
     RecurrentTransactionUpdateIn,
@@ -64,6 +65,12 @@ async def list_recurrent_transactions(
         items.append(out)
 
     return PaginationResponse.from_pagination_result(result, items)
+
+
+@router.get("/burn", response_model=RecurrentBurnOut)
+async def get_monthly_burn(uow: TenantableUnitOfWorkDependency):
+    result = await uow.recurrent_transactions.get_monthly_burn()
+    return RecurrentBurnOut(**result)
 
 
 @router.post(

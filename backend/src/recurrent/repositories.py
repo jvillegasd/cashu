@@ -1,9 +1,11 @@
 """Recurrent transaction domain repository."""
 
 from datetime import date
+from decimal import Decimal
 
-from sqlalchemy import select
+from sqlalchemy import case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from src.category.models import Category, CategoryGroup
 from src.recurrent.models import RecurrentPayment, RecurrentTransaction
 from src.tenant.repositories import TenantableRepository
 
@@ -11,6 +13,52 @@ from src.tenant.repositories import TenantableRepository
 class RecurrentTransactionRepository(TenantableRepository[RecurrentTransaction]):
     def __init__(self, session: AsyncSession, tenant_id: int):
         super().__init__(RecurrentTransaction, session, tenant_id)
+
+    async def get_monthly_burn(self) -> dict[str, Decimal]:
+        """Return total recurring expenses and income for active items."""
+        is_income = case(
+            (Category.treat_as_income.is_(True), True),
+            (CategoryGroup.treat_as_income.is_(True), True),
+            else_=False,
+        )
+
+        stmt = (
+            select(
+                func.coalesce(
+                    func.sum(
+                        case(
+                            (is_income, RecurrentTransaction.expected_amount),
+                            else_=Decimal(0),
+                        )
+                    ),
+                    Decimal(0),
+                ).label("total_income"),
+                func.coalesce(
+                    func.sum(
+                        case(
+                            (~is_income, RecurrentTransaction.expected_amount),
+                            else_=Decimal(0),
+                        )
+                    ),
+                    Decimal(0),
+                ).label("total_expenses"),
+            )
+            .outerjoin(Category, RecurrentTransaction.category_id == Category.id)
+            .outerjoin(
+                CategoryGroup, Category.category_group_id == CategoryGroup.id
+            )
+            .where(
+                RecurrentTransaction.tenant_id == self._tenant_id,
+                RecurrentTransaction.status == "active",
+                RecurrentTransaction.deleted_at.is_(None),
+            )
+        )
+        result = await self._session.execute(stmt)
+        row = result.one()
+        return {
+            "total_income": row.total_income,
+            "total_expenses": row.total_expenses,
+        }
 
 
 class RecurrentPaymentRepository(TenantableRepository[RecurrentPayment]):
