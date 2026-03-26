@@ -79,9 +79,9 @@ def generate_cycles_for_month(
         cycles = []
         month_start = viewing_month.replace(day=1)
         month_end = _month_end(viewing_month)
-        anchor_weekday = anchor_date.weekday()
-        days_ahead = (anchor_weekday - month_start.weekday()) % 7
-        current = month_start + timedelta(days=days_ahead)
+        current = compute_billing_date(anchor_date, "weekly", month_start)
+        if current < month_start:
+            current += timedelta(days=7)
         while current <= month_end:
             c_start, c_end = get_cycle_range("weekly", current)
             cycles.append(
