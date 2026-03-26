@@ -1,3 +1,4 @@
+import logging
 from datetime import timedelta
 
 from fastapi import (
@@ -30,6 +31,8 @@ from src.auth.settings import auth_settings
 from src.dependencies import UnitOfWorkDependency
 from src.schemas import GenericResponse
 from src.tenant.schemas import TenantWithUserCreateIn, TenantWithUserOut
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(
     prefix="/auth",
@@ -199,8 +202,8 @@ async def logout_user(
             db_token = await service.get_refresh_token(refresh_token, uow)
             if db_token:
                 await service.expire_refresh_token(db_token.uuid, uow)
-        except Exception:
-            pass
+        except Exception:  # nosec B110
+            logger.warning("Failed to expire refresh token during logout", exc_info=True)
 
     response.delete_cookie(**utils.get_refresh_token_cookie_settings("", expired=True))
 
