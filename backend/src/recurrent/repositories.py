@@ -44,9 +44,7 @@ class RecurrentTransactionRepository(TenantableRepository[RecurrentTransaction])
                 ).label("total_expenses"),
             )
             .outerjoin(Category, RecurrentTransaction.category_id == Category.id)
-            .outerjoin(
-                CategoryGroup, Category.category_group_id == CategoryGroup.id
-            )
+            .outerjoin(CategoryGroup, Category.category_group_id == CategoryGroup.id)
             .where(
                 RecurrentTransaction.tenant_id == self._tenant_id,
                 RecurrentTransaction.status == "active",
