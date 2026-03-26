@@ -38,3 +38,11 @@ make frontend-dev # Start frontend dev server locally
 - **CI**: GitHub Actions in `.github/workflows/` — separate pipelines for backend and frontend, triggered by path filters
 - **Backend package manager**: uv
 - **Frontend package manager**: pnpm
+
+## Docker — Important Rules
+
+- **Code changes**: Use `docker compose restart backend` — the volume mount (`./backend:/backend`) syncs code automatically. No rebuild needed.
+- **Rebuild image** (dependency changes): Use `docker compose up -d --build backend`.
+- **NEVER use `--force-recreate`** on individual services — it cascades to dependencies via `depends_on` and recreates the `db` container, which can cause PostgreSQL data loss or stale connection errors ("relation does not exist").
+- The `db` service has a healthcheck (`pg_isready`). The backend waits for it before starting.
+- If you see "relation X does not exist" after a container restart, check if `alembic_version` exists but tables don't — if so, clear the stamp (`DELETE FROM alembic_version`) and re-run `alembic upgrade head`.
