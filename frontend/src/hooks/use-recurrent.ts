@@ -134,12 +134,17 @@ export function useRecurrentBurn() {
   });
 }
 
+function invalidateRecurrentAndDashboard(qc: ReturnType<typeof useQueryClient>) {
+  qc.invalidateQueries({ queryKey: ["recurrent-transactions"] });
+  qc.invalidateQueries({ queryKey: ["dashboard"] });
+}
+
 export function useCreateRecurrent() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (data: Record<string, unknown>) =>
       apiClient.post<ApiRecurrentTransaction>("/recurrent-transactions", data),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["recurrent-transactions"] }),
+    onSuccess: () => invalidateRecurrentAndDashboard(qc),
   });
 }
 
@@ -148,7 +153,7 @@ export function useUpdateRecurrent() {
   return useMutation({
     mutationFn: ({ id, ...data }: { id: number } & Record<string, unknown>) =>
       apiClient.put<ApiRecurrentTransaction>(`/recurrent-transactions/${id}`, data),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["recurrent-transactions"] }),
+    onSuccess: () => invalidateRecurrentAndDashboard(qc),
   });
 }
 
@@ -156,6 +161,6 @@ export function useDeleteRecurrent() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: number) => apiClient.delete(`/recurrent-transactions/${id}`),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["recurrent-transactions"] }),
+    onSuccess: () => invalidateRecurrentAndDashboard(qc),
   });
 }

@@ -164,7 +164,7 @@ export default function RecurrentPage() {
   if (isLoading) return <div className="max-w-7xl mx-auto"><PageHeader title="Recurrent" subtitle="Manage your subscriptions and recurring commitments." /><TableSkeleton rows={8} /></div>;
   if (isError) return <div className="max-w-7xl mx-auto"><PageHeader title="Recurrent" subtitle="Manage your subscriptions and recurring commitments." /><QueryError message="Failed to load recurrent transactions." onRetry={() => refetch()} /></div>;
 
-  if (total === 0 && !hasActiveFilters) {
+  if (total === 0) {
     return (
       <div className="max-w-7xl mx-auto">
         <PageHeader
@@ -172,10 +172,16 @@ export default function RecurrentPage() {
           subtitle="Manage your subscriptions and recurring commitments."
         />
         <EmptyState
-          icon="autorenew"
-          title="No recurring items yet"
-          description="Track your subscriptions, bills, and recurring income to stay on top of your monthly commitments."
-          action={{ label: "New Item", onClick: () => setAddOpen(true) }}
+          icon={hasActiveFilters ? "filter_list_off" : "autorenew"}
+          title={hasActiveFilters ? "No results match your filters" : "No recurring items yet"}
+          description={hasActiveFilters
+            ? "Try adjusting your search or clearing filters to see all recurring items."
+            : "Track your subscriptions, bills, and recurring income to stay on top of your monthly commitments."
+          }
+          action={hasActiveFilters
+            ? { label: "Clear Filters", onClick: () => { setFilterMerchant(""); setFilterCadence(null); setFilterCurrentMonth(false); } }
+            : { label: "New Item", onClick: () => setAddOpen(true) }
+          }
         />
         <RecurrentItemSheet key="add" open={addOpen} onOpenChange={setAddOpen} />
       </div>

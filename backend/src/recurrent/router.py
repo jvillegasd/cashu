@@ -48,9 +48,12 @@ async def list_recurrent_transactions(
     cycle_date_str = request.query_params.get("cycle_date")
     ref = date.fromisoformat(cycle_date_str) if cycle_date_str else date.today()
 
-    # Generate cycles for each item
+    # Generate cycles for each item (skip expired)
     cycles_map: dict[int, list] = {}
     for item in result.items:
+        if item.end_date and item.end_date < ref.replace(day=1):
+            cycles_map[item.id] = []
+            continue
         cycles_map[item.id] = generate_cycles_for_month(
             item.anchor_date, item.cadence, ref
         )

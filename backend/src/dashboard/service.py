@@ -96,7 +96,10 @@ async def get_period_summary(month: date, uow: IUnitOfWork) -> PeriodSummaryOut:
     income_projected = sum(
         abs(float(r.expected_amount))
         for r in recurrents
-        if r.category and r.category.treat_as_income and not r.category.hidden
+        if r.category
+        and r.category.treat_as_income
+        and not r.category.hidden
+        and not (r.category.category_group and r.category.category_group.hidden)
     )
     if income_projected == 0:
         income_projected = income_earned
@@ -237,6 +240,19 @@ async def get_upcoming_payments(uow: IUnitOfWork) -> list[UpcomingPaymentOut]:
 
     payments = []
     for r in result.items:
+        # Skip expired items
+        if r.end_date and r.end_date < today:
+            continue
+        # Skip hidden categories/groups
+        if r.category and r.category.hidden:
+            continue
+        if (
+            r.category
+            and r.category.category_group
+            and r.category.category_group.hidden
+        ):
+            continue
+
         billing = compute_billing_date(r.anchor_date, r.cadence, today)
         if not (today <= billing <= end_date):
             continue

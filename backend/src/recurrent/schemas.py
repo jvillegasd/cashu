@@ -3,7 +3,7 @@
 from datetime import date
 from typing import Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from src.schemas import Schema, UTCDatetime
 
 
@@ -21,6 +21,12 @@ class RecurrentTransactionCreateIn(Schema):
     start_date: date
     end_date: Optional[date] = None
 
+    @model_validator(mode="after")
+    def validate_dates(self) -> "RecurrentTransactionCreateIn":
+        if self.end_date and self.end_date < self.start_date:
+            raise ValueError("end_date must be on or after start_date")
+        return self
+
 
 class RecurrentTransactionUpdateIn(Schema):
     merchant: Optional[str] = Field(None, min_length=1, max_length=255)
@@ -35,6 +41,12 @@ class RecurrentTransactionUpdateIn(Schema):
     notes: Optional[str] = Field(None, max_length=1000)
     start_date: Optional[date] = None
     end_date: Optional[date] = None
+
+    @model_validator(mode="after")
+    def validate_dates(self) -> "RecurrentTransactionUpdateIn":
+        if self.start_date and self.end_date and self.end_date < self.start_date:
+            raise ValueError("end_date must be on or after start_date")
+        return self
 
 
 class CycleOut(BaseModel):
