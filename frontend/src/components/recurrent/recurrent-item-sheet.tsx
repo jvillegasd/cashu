@@ -8,6 +8,7 @@ import { useAllCategoryGroups } from "@/hooks/use-categories";
 import { useAllAccounts } from "@/hooks/use-accounts";
 import { useCreateRecurrent, useUpdateRecurrent } from "@/hooks/use-recurrent";
 import { formatCurrency } from "@/lib/currency";
+import { endOfMonth, format } from "date-fns";
 import type { RecurrentTransaction } from "@/types";
 
 interface RecurrentItemSheetProps {
@@ -18,10 +19,11 @@ interface RecurrentItemSheetProps {
 
 interface FormErrors {
   merchant?: string;
-  initialDate?: string;
-  billingDate?: string;
-  startMonth?: string;
-  endMonth?: string;
+  anchorDate?: string;
+  category?: string;
+  account?: string;
+  startDate?: string;
+  endDate?: string;
 }
 
 function showSuccessToast(title: string, subtitle: string) {
@@ -61,17 +63,16 @@ export function RecurrentItemSheet({ open, onOpenChange, item }: RecurrentItemSh
   const isSaving = createRecurrent.isPending || updateRecurrent.isPending;
 
   const [merchant, setMerchant] = useState(item?.merchant ?? "");
-  const [expectedAmount, setExpectedAmount] = useState(item ? String(item.amount) : "");
+  const [expectedAmount, setExpectedAmount] = useState(item ? String(Math.abs(item.amount)) : "");
   const [cadence, setCadence] = useState(item ? item.cadence.charAt(0).toUpperCase() + item.cadence.slice(1) : "Monthly");
-  const [initialDate, setInitialDate] = useState(item?.nextBillingDate ?? "");
-  const [billingDate, setBillingDate] = useState("");
-  const [lastDayOfMonth, setLastDayOfMonth] = useState(false);
-  const [category, setCategory] = useState(item?.category ?? "");
-  const [account, setAccount] = useState(item?.account ?? "");
-  const [startMonth, setStartMonth] = useState("");
-  const [endMonth, setEndMonth] = useState("");
-  const [description, setDescription] = useState("");
-  const [notes, setNotes] = useState("");
+  const [anchorDate, setAnchorDate] = useState(item?.anchorDate ?? "");
+  const [lastDayToggle, setLastDayToggle] = useState(false);
+  const [category, setCategory] = useState(item?.categoryId ? String(item.categoryId) : "");
+  const [account, setAccount] = useState(item?.accountId ? String(item.accountId) : "");
+  const [startDate, setStartDate] = useState(item?.startDate ?? "");
+  const [endDate, setEndDate] = useState(item?.endDate ?? "");
+  const [description, setDescription] = useState(item?.description ?? "");
+  const [notes, setNotes] = useState(item?.notes ?? "");
   const [errors, setErrors] = useState<FormErrors>({});
 
   const allCategories = categoryGroups.flatMap((g: { categories: { id: number; name: string }[] }) => g.categories);
@@ -84,11 +85,12 @@ export function RecurrentItemSheet({ open, onOpenChange, item }: RecurrentItemSh
     const newErrors: FormErrors = {};
     if (!merchant.trim()) newErrors.merchant = "Merchant name is required";
     const parsedAmount = parseFloat(expectedAmount);
-    if (!expectedAmount || isNaN(parsedAmount) || parsedAmount <= 0) newErrors.merchant = "Enter a valid expected amount";
-    if (!initialDate) newErrors.initialDate = "Initial date is required";
-    if (!billingDate.trim() && !lastDayOfMonth) newErrors.billingDate = "Enter a billing date or enable last day of month";
-    if (!startMonth) newErrors.startMonth = "Start month is required";
-    if (endMonth && startMonth && endMonth < startMonth) newErrors.endMonth = "End month must be after start month";
+    if (!expectedAmount || isNaN(parsedAmount) || parsedAmount <= 0) newErrors.merchant = newErrors.merchant || "Enter a valid expected amount";
+    if (!anchorDate) newErrors.anchorDate = "Anchor date is required";
+    if (!category) newErrors.category = "Category is required";
+    if (!account) newErrors.account = "Account is required";
+    if (!startDate) newErrors.startDate = "Start date is required";
+    if (endDate && startDate && endDate < startDate) newErrors.endDate = "End date must be after start date";
 
     setErrors(newErrors);
     if (Object.keys(newErrors).length > 0) {
@@ -103,7 +105,7 @@ export function RecurrentItemSheet({ open, onOpenChange, item }: RecurrentItemSh
     const payload = {
       merchant: merchant.trim(),
       cadence: cadence.toLowerCase(),
-      next_billing_date: initialDate,
+      anchor_date: anchorDate,
       expected_amount: parseFloat(expectedAmount),
       currency: "USD",
       status: "active",
@@ -111,9 +113,8 @@ export function RecurrentItemSheet({ open, onOpenChange, item }: RecurrentItemSh
       account_id: account ? Number(account) : null,
       description: description.trim(),
       notes: notes.trim(),
-      last_day_of_month: lastDayOfMonth,
-      start_month: startMonth || null,
-      end_month: endMonth || null,
+      start_date: startDate || null,
+      end_date: endDate || null,
     };
     const callbacks = {
       onSuccess: () => {
@@ -239,70 +240,63 @@ export function RecurrentItemSheet({ open, onOpenChange, item }: RecurrentItemSh
             <div className="space-y-2">
               <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Repeating Cadence</label>
               <select value={cadence} onChange={(e) => setCadence(e.target.value)} className={cn(inputBase, "appearance-none")}>
-                <option>Monthly</option>
                 <option>Weekly</option>
-                <option>Daily</option>
+                <option>Monthly</option>
+                <option>Quarterly</option>
                 <option>Yearly</option>
               </select>
             </div>
             <div className="space-y-2">
-              <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Initial Date</label>
+              <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Anchor Date</label>
               <input
-                value={initialDate}
-                onChange={(e) => { setInitialDate(e.target.value); clearError("initialDate"); }}
-                className={cn(inputBase, errors.initialDate && inputError)}
+                value={anchorDate}
+                onChange={(e) => { setAnchorDate(e.target.value); setLastDayToggle(false); clearError("anchorDate"); }}
+                className={cn(inputBase, errors.anchorDate && inputError)}
                 type="date"
+                disabled={lastDayToggle}
               />
-              {errors.initialDate && <p className="text-xs font-medium text-error">{errors.initialDate}</p>}
+              {errors.anchorDate && <p className="text-xs font-medium text-error">{errors.anchorDate}</p>}
             </div>
           </div>
 
-          {/* Billing Logic */}
-          <div className="space-y-4">
-            {!lastDayOfMonth && (
-              <div className="space-y-2">
-                <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Estimated Billing Date</label>
-                <div className="relative">
-                  <input
-                    value={billingDate}
-                    onChange={(e) => { setBillingDate(e.target.value); clearError("billingDate"); }}
-                    className={cn(inputBase, "pr-12 [&::-webkit-calendar-picker-indicator]:opacity-0 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:right-0 [&::-webkit-calendar-picker-indicator]:w-12 [&::-webkit-calendar-picker-indicator]:h-full [&::-webkit-calendar-picker-indicator]:cursor-pointer", errors.billingDate && inputError)}
-                    type="date"
-                  />
-                  <span className="material-symbols-outlined absolute right-4 top-1/2 -translate-y-1/2 text-on-surface-variant text-sm pointer-events-none">calendar_today</span>
-                </div>
-                {errors.billingDate && <p className="text-xs font-medium text-error">{errors.billingDate}</p>}
-              </div>
-            )}
-            <div className="flex items-center justify-between p-4 bg-surface-container-low rounded-xl">
-              <div className="flex flex-col">
-                <span className="text-sm font-semibold text-on-surface">Last day of the month</span>
-                <span className="text-xs text-on-surface-variant">Adjust automatically for short months</span>
-              </div>
-              <button
-                onClick={() => { setLastDayOfMonth(!lastDayOfMonth); clearError("billingDate"); }}
-                className={cn("w-11 h-6 rounded-full relative transition-colors duration-200", lastDayOfMonth ? "bg-tertiary-fixed" : "bg-surface-dim")}
-              >
-                <div className={cn("absolute top-1 left-1 w-4 h-4 rounded-full transition-transform duration-200 ease-in-out", lastDayOfMonth ? "translate-x-[18px] bg-on-tertiary-fixed" : "translate-x-0 bg-on-surface-variant")} />
-              </button>
+          {/* Last day of month shortcut */}
+          <div className="flex items-center justify-between p-4 bg-surface-container-low rounded-xl">
+            <div className="flex flex-col">
+              <span className="text-sm font-semibold text-on-surface">Last day of the month</span>
+              <span className="text-xs text-on-surface-variant">Set anchor to end of current month</span>
             </div>
+            <button
+              onClick={() => {
+                const next = !lastDayToggle;
+                setLastDayToggle(next);
+                if (next) {
+                  setAnchorDate(format(endOfMonth(new Date()), "yyyy-MM-dd"));
+                  clearError("anchorDate");
+                }
+              }}
+              className={cn("w-11 h-6 rounded-full relative transition-colors duration-200", lastDayToggle ? "bg-tertiary-fixed" : "bg-surface-dim")}
+            >
+              <div className={cn("absolute top-1 left-1 w-4 h-4 rounded-full transition-transform duration-200 ease-in-out", lastDayToggle ? "translate-x-[18px] bg-on-tertiary-fixed" : "translate-x-0 bg-on-surface-variant")} />
+            </button>
           </div>
 
           {/* Category & Account */}
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
               <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Category</label>
-              <select value={category} onChange={(e) => setCategory(e.target.value)} className={cn(inputBase, "appearance-none")}>
+              <select value={category} onChange={(e) => { setCategory(e.target.value); clearError("category"); }} className={cn(inputBase, "appearance-none", errors.category && inputError)}>
                 <option value="">Select...</option>
                 {allCategories.map((c: { id: number; name: string }) => (<option key={c.id} value={c.id}>{c.name}</option>))}
               </select>
+              {errors.category && <p className="text-xs font-medium text-error">{errors.category}</p>}
             </div>
             <div className="space-y-2">
               <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Paid From</label>
-              <select value={account} onChange={(e) => setAccount(e.target.value)} className={cn(inputBase, "appearance-none")}>
+              <select value={account} onChange={(e) => { setAccount(e.target.value); clearError("account"); }} className={cn(inputBase, "appearance-none", errors.account && inputError)}>
                 <option value="">Select...</option>
                 {accounts.map((a: { id: number; name: string }) => (<option key={a.id} value={a.id}>{a.name}</option>))}
               </select>
+              {errors.account && <p className="text-xs font-medium text-error">{errors.account}</p>}
             </div>
           </div>
 
@@ -312,23 +306,23 @@ export function RecurrentItemSheet({ open, onOpenChange, item }: RecurrentItemSh
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-1">
                 <input
-                  value={startMonth}
-                  onChange={(e) => { setStartMonth(e.target.value); clearError("startMonth"); }}
-                  className={cn(inputBase, errors.startMonth && inputError)}
-                  placeholder="Start Month"
-                  type="month"
+                  value={startDate}
+                  onChange={(e) => { setStartDate(e.target.value); clearError("startDate"); }}
+                  className={cn(inputBase, errors.startDate && inputError)}
+                  placeholder="Start Date"
+                  type="date"
                 />
-                {errors.startMonth && <p className="text-xs font-medium text-error">{errors.startMonth}</p>}
+                {errors.startDate && <p className="text-xs font-medium text-error">{errors.startDate}</p>}
               </div>
               <div className="space-y-1">
                 <input
-                  value={endMonth}
-                  onChange={(e) => { setEndMonth(e.target.value); clearError("endMonth"); }}
-                  className={cn(inputBase, errors.endMonth && inputError)}
-                  placeholder="End Month (Optional)"
-                  type="month"
+                  value={endDate}
+                  onChange={(e) => { setEndDate(e.target.value); clearError("endDate"); }}
+                  className={cn(inputBase, errors.endDate && inputError)}
+                  placeholder="End Date (Optional)"
+                  type="date"
                 />
-                {errors.endMonth && <p className="text-xs font-medium text-error">{errors.endMonth}</p>}
+                {errors.endDate && <p className="text-xs font-medium text-error">{errors.endDate}</p>}
               </div>
             </div>
           </div>

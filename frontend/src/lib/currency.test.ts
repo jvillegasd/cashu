@@ -39,4 +39,24 @@ describe("formatCompactCurrency", () => {
     const result = formatCompactCurrency(-2000000);
     expect(result).toContain("2M");
   });
+
+  it("formats billions in compact notation", () => {
+    const result = formatCompactCurrency(2500000000);
+    expect(result).toContain("2.5B");
+  });
+
+  it("formats tens of millions in compact notation", () => {
+    const result = formatCompactCurrency(45000000);
+    expect(result).toContain("45M");
+  });
+});
+
+describe("formatCurrency edge cases", () => {
+  it("formats very large numbers with commas", () => {
+    expect(formatCurrency(1234567890.12)).toBe("$1,234,567,890.12");
+  });
+
+  it("formats small negative expenses", () => {
+    expect(formatCurrency(-0.99)).toBe("-$0.99");
+  });
 });

@@ -13,6 +13,7 @@ import { UpdateTransactionSheet } from "@/components/transactions/update-transac
 import { DeleteTransactionDialog } from "@/components/transactions/delete-transaction-dialog";
 import { useTransactionsForDisplay } from "@/hooks/use-transactions";
 import { usePeriodSummary } from "@/hooks/use-dashboard";
+import { TrendBadge } from "@/components/shared/trend-badge";
 import { TableSkeleton, QueryError } from "@/components/shared/page-skeleton";
 import { EmptyState } from "@/components/shared/empty-state";
 import type { Transaction } from "@/types";
@@ -322,7 +323,9 @@ function TableSidebarSkeleton({ month, onPrev, onNext, onSelect }: { month: Date
 }
 
 function TableSidebar({ month, monthStr, onPrev, onNext, onSelect }: { month: Date; monthStr: string; onPrev: () => void; onNext: () => void; onSelect: (m: Date) => void }) {
+  const prevMonthStr = format(subMonths(month, 1), "yyyy-MM");
   const { data: summary, isLoading } = usePeriodSummary(monthStr);
+  const { data: prevSummary } = usePeriodSummary(prevMonthStr);
 
   if (isLoading || !summary) return <TableSidebarSkeleton month={month} onPrev={onPrev} onNext={onNext} onSelect={onSelect} />;
 
@@ -352,10 +355,11 @@ function TableSidebar({ month, monthStr, onPrev, onNext, onSelect }: { month: Da
                 {summary.currentNet >= 0 ? "+" : "-"}{formatCurrency(Math.abs(summary.currentNet))}
               </p>
             </div>
-            <div className="bg-on-primary/10 text-on-primary/40 px-2 py-1 text-[10px] font-bold flex items-center gap-1 rounded">
-              <span className="material-symbols-outlined text-xs">trending_flat</span>
-              --%
-            </div>
+            <TrendBadge
+              current={summary.currentNet}
+              previous={prevSummary?.currentNet ?? 0}
+              variant="light"
+            />
           </div>
         </div>
 

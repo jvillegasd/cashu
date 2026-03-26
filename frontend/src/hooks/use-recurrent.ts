@@ -62,23 +62,47 @@ export function useRecurrentForDisplay(filters: RecurrentFilters = {}) {
     return m;
   }, [accounts]);
 
+  const incomeCategories = useMemo(() => {
+    const set = new Set<number>();
+    for (const g of groups) {
+      for (const c of g.categories) {
+        if (c.treatAsIncome || g.treatAsIncome) set.add(c.id);
+      }
+    }
+    return set;
+  }, [groups]);
+
   const recurrentTransactions = useMemo(() => {
     if (!rawPage?.items || !lookup) return [];
     return rawPage.items.map((r): RecurrentTransaction => ({
       id: r.id,
       merchant: r.merchant,
       cadence: r.cadence as RecurrentTransaction["cadence"],
-      nextBillingDate: r.next_billing_date,
+      anchorDate: r.anchor_date,
       amount: r.expected_amount,
       currency: r.currency,
       status: r.status as RecurrentTransaction["status"],
       category: r.category_id ? (lookup.categoryName[r.category_id] ?? "Uncategorized") : "Uncategorized",
+      categoryId: r.category_id,
       categoryGroup: r.category_id
         ? (lookup.categoryGroupName[lookup.categoryToGroup[r.category_id]] ?? "")
         : "",
       account: r.account_id ? (accountMap[r.account_id] ?? "Unknown") : "Unknown",
+      accountId: r.account_id,
+      isIncome: r.category_id ? incomeCategories.has(r.category_id) : false,
+      description: r.description ?? "",
+      notes: r.notes ?? "",
+      startDate: r.start_date,
+      endDate: r.end_date,
+      cycles: (r.cycles ?? []).map((c) => ({
+        billingDate: c.billing_date,
+        cycleStart: c.cycle_start,
+        cycleEnd: c.cycle_end,
+        isPaid: c.is_paid,
+        transactionId: c.transaction_id,
+      })),
     }));
-  }, [rawPage, lookup, accountMap]);
+  }, [rawPage, lookup, accountMap, incomeCategories]);
 
   return {
     recurrentTransactions,

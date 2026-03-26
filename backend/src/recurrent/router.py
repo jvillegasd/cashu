@@ -1,8 +1,9 @@
 """Recurrent transaction domain API endpoints."""
 
+from datetime import date
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Request, status
 from src.dependencies import (
     PaginationDependency,
     TenantableUnitOfWorkDependency,
@@ -14,6 +15,10 @@ from src.recurrent.schemas import (
     RecurrentTransactionCreateIn,
     RecurrentTransactionOut,
     RecurrentTransactionUpdateIn,
+)
+from src.recurrent.service import (
+    enrich_cycles_with_payments,
+    generate_cycles_for_month,
 )
 from src.schemas import QueryFilter
 
@@ -27,6 +32,7 @@ router = APIRouter(prefix="/recurrent-transactions", tags=["Recurrent Transactio
 
 @router.get("", response_model=PaginationResponse[RecurrentTransactionOut])
 async def list_recurrent_transactions(
+    request: Request,
     uow: TenantableUnitOfWorkDependency,
     pagination: PaginationDependency,
     filters: RecurrentFiltersDep,
@@ -34,16 +40,30 @@ async def list_recurrent_transactions(
     result = await uow.recurrent_transactions.find_all(
         filters=filters,
         pagination=pagination,
-        sort_by=pagination.sort_by or "next_billing_date",
+        sort_by=pagination.sort_by or "anchor_date",
         sort_order=pagination.sort_order,
     )
-    return PaginationResponse.from_pagination_result(
-        result,
-        [
-            RecurrentTransactionOut.model_validate(i, from_attributes=True)
-            for i in result.items
-        ],
-    )
+
+    cycle_date_str = request.query_params.get("cycle_date")
+    ref = date.fromisoformat(cycle_date_str) if cycle_date_str else date.today()
+
+    # Generate cycles for each item
+    cycles_map: dict[int, list] = {}
+    for item in result.items:
+        cycles_map[item.id] = generate_cycles_for_month(
+            item.anchor_date, item.cadence, ref
+        )
+
+    # Batch-enrich with payment status
+    await enrich_cycles_with_payments(result.items, cycles_map, uow)
+
+    items = []
+    for i in result.items:
+        out = RecurrentTransactionOut.model_validate(i, from_attributes=True)
+        out.cycles = cycles_map.get(i.id, [])
+        items.append(out)
+
+    return PaginationResponse.from_pagination_result(result, items)
 
 
 @router.post(

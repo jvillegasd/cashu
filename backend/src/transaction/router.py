@@ -6,6 +6,7 @@ from src.dependencies import (
     TenantableUnitOfWorkDependency,
 )
 from src.pagination import PaginationResponse
+from src.recurrent.service import create_payment, delete_payment_by_transaction
 from src.transaction.dependencies import TransactionFiltersDep
 from src.transaction.schemas import (
     TransactionCreateIn,
@@ -39,6 +40,15 @@ async def create_transaction(
     data: TransactionCreateIn, uow: TenantableUnitOfWorkDependency
 ):
     transaction = await uow.transactions.create(**data.model_dump())
+    if transaction.recurrent_id:
+        recurrent = await uow.recurrent_transactions.get_by_id(transaction.recurrent_id)
+        await create_payment(
+            recurrent_id=transaction.recurrent_id,
+            transaction_id=transaction.id,
+            transaction_date=transaction.date,
+            cadence=recurrent.cadence,
+            uow=uow,
+        )
     return TransactionOut.model_validate(transaction, from_attributes=True)
 
 
@@ -52,12 +62,35 @@ async def get_transaction(transaction_id: int, uow: TenantableUnitOfWorkDependen
 async def update_transaction(
     transaction_id: int, data: TransactionUpdateIn, uow: TenantableUnitOfWorkDependency
 ):
+    old = await uow.transactions.get_by_id(transaction_id)
+    old_recurrent_id = old.recurrent_id
+
     transaction = await uow.transactions.update_by_id(
         transaction_id, **data.model_dump(exclude_unset=True)
     )
+    new_recurrent_id = transaction.recurrent_id
+
+    if old_recurrent_id != new_recurrent_id:
+        # Unlink old
+        if old_recurrent_id:
+            await delete_payment_by_transaction(transaction.id, uow)
+        # Link new
+        if new_recurrent_id:
+            recurrent = await uow.recurrent_transactions.get_by_id(new_recurrent_id)
+            await create_payment(
+                recurrent_id=new_recurrent_id,
+                transaction_id=transaction.id,
+                transaction_date=transaction.date,
+                cadence=recurrent.cadence,
+                uow=uow,
+            )
+
     return TransactionOut.model_validate(transaction, from_attributes=True)
 
 
 @router.delete("/{transaction_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_transaction(transaction_id: int, uow: TenantableUnitOfWorkDependency):
+    transaction = await uow.transactions.get_by_id(transaction_id)
+    if transaction.recurrent_id:
+        await delete_payment_by_transaction(transaction.id, uow)
     await uow.transactions.delete_by_id(transaction_id)

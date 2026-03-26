@@ -51,7 +51,13 @@ export function useTransactionsForDisplay(filters: TransactionFilters = {}) {
         notes: t.notes,
         isIncome,
         isTrackable,
-        recurrentId: t.recurrent_id ?? undefined,
+        recurrentId: t.recurrent_id,
+        recurrent: t.recurrent ? {
+          id: t.recurrent.id,
+          merchant: t.recurrent.merchant,
+          cadence: t.recurrent.cadence,
+          expectedAmount: t.recurrent.expected_amount,
+        } : null,
       };
     });
   }, [rawPage]);

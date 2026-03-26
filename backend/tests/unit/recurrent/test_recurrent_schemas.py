@@ -15,21 +15,26 @@ class TestRecurrentTransactionCreateIn:
         data = RecurrentTransactionCreateIn(
             merchant="Netflix",
             cadence="monthly",
-            next_billing_date=date(2024, 4, 15),
+            anchor_date=date(2024, 4, 15),
             expected_amount=15.99,
+            category_id=1,
+            account_id=1,
+            start_date=date(2024, 4, 1),
         )
         assert data.merchant == "Netflix"
         assert data.cadence == "monthly"
         assert data.status == "active"
-        assert data.last_day_of_month is False
 
     def test_all_cadences(self):
         for c in ("weekly", "monthly", "quarterly", "yearly"):
             data = RecurrentTransactionCreateIn(
                 merchant="Test",
                 cadence=c,
-                next_billing_date=date(2024, 1, 1),
+                anchor_date=date(2024, 1, 1),
                 expected_amount=10,
+                category_id=1,
+                account_id=1,
+                start_date=date(2024, 1, 1),
             )
             assert data.cadence == c
 
@@ -38,8 +43,11 @@ class TestRecurrentTransactionCreateIn:
             RecurrentTransactionCreateIn(
                 merchant="Test",
                 cadence="daily",
-                next_billing_date=date(2024, 1, 1),
+                anchor_date=date(2024, 1, 1),
                 expected_amount=10,
+                category_id=1,
+                account_id=1,
+                start_date=date(2024, 1, 1),
             )
 
     def test_invalid_status_rejected(self):
@@ -47,8 +55,11 @@ class TestRecurrentTransactionCreateIn:
             RecurrentTransactionCreateIn(
                 merchant="Test",
                 cadence="monthly",
-                next_billing_date=date(2024, 1, 1),
+                anchor_date=date(2024, 1, 1),
                 expected_amount=10,
+                category_id=1,
+                account_id=1,
+                start_date=date(2024, 1, 1),
                 status="cancelled",
             )
 
@@ -57,25 +68,48 @@ class TestRecurrentTransactionCreateIn:
             RecurrentTransactionCreateIn(
                 merchant="",
                 cadence="monthly",
-                next_billing_date=date(2024, 1, 1),
+                anchor_date=date(2024, 1, 1),
                 expected_amount=10,
+                category_id=1,
+                account_id=1,
+                start_date=date(2024, 1, 1),
+            )
+
+    def test_start_date_required(self):
+        with pytest.raises(ValidationError):
+            RecurrentTransactionCreateIn(
+                merchant="Test",
+                cadence="monthly",
+                anchor_date=date(2024, 1, 1),
+                expected_amount=10,
+                category_id=1,
+                account_id=1,
+            )
+
+    def test_category_and_account_required(self):
+        with pytest.raises(ValidationError):
+            RecurrentTransactionCreateIn(
+                merchant="Test",
+                cadence="monthly",
+                anchor_date=date(2024, 1, 1),
+                expected_amount=10,
+                start_date=date(2024, 1, 1),
             )
 
     def test_optional_fields(self):
         data = RecurrentTransactionCreateIn(
             merchant="Rent",
             cadence="monthly",
-            next_billing_date=date(2024, 4, 1),
+            anchor_date=date(2024, 4, 1),
             expected_amount=1500,
             category_id=5,
             account_id=1,
-            last_day_of_month=True,
-            start_month=date(2024, 1, 1),
-            end_month=date(2024, 12, 1),
+            start_date=date(2024, 1, 1),
+            end_date=date(2024, 12, 1),
         )
         assert data.category_id == 5
-        assert data.last_day_of_month is True
-        assert data.start_month == date(2024, 1, 1)
+        assert data.start_date == date(2024, 1, 1)
+        assert data.end_date == date(2024, 12, 1)
 
 
 class TestRecurrentTransactionUpdateIn:

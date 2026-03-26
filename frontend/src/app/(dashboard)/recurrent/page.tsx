@@ -11,15 +11,27 @@ import { RecurrentItemSheet } from "@/components/recurrent/recurrent-item-sheet"
 import { RecurrentFilterSheet } from "@/components/recurrent/recurrent-filter-sheet";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { toast } from "sonner";
+import { format, subMonths } from "date-fns";
+import { usePeriodSummary } from "@/hooks/use-dashboard";
+import { TrendBadge } from "@/components/shared/trend-badge";
 import type { RecurrentTransaction } from "@/types";
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
 
 function BurnIndicator({ monthlyBurn, totalRecurrentIncome }: { monthlyBurn: number; totalRecurrentIncome: number }) {
   const [open, setOpen] = useState(false);
+  const now = new Date();
+  const currentMonthStr = format(now, "yyyy-MM");
+  const prevMonthStr = format(subMonths(now, 1), "yyyy-MM");
+  const { data: currentSummary } = usePeriodSummary(currentMonthStr);
+  const { data: prevSummary } = usePeriodSummary(prevMonthStr);
 
   const totalIncome = totalRecurrentIncome;
   const net = totalIncome - monthlyBurn;
+
+  // Use actual recurring expense data from dashboard for trend
+  const currentRecurringExpenses = currentSummary?.expensesRecurring ?? 0;
+  const prevRecurringExpenses = prevSummary?.expensesRecurring ?? 0;
 
   return (
     <div className="relative">
@@ -63,10 +75,11 @@ function BurnIndicator({ monthlyBurn, totalRecurrentIncome }: { monthlyBurn: num
               </div>
 
               <div className="flex items-center gap-1.5">
-                <div className="bg-error/10 text-error px-2 py-0.5 text-[10px] font-bold flex items-center gap-1 rounded">
-                  <span className="material-symbols-outlined text-[12px]">trending_up</span>
-                  3.2%
-                </div>
+                <TrendBadge
+                  current={currentRecurringExpenses}
+                  previous={prevRecurringExpenses}
+                  variant="dark"
+                />
                 <span className="text-[10px] text-on-surface-variant">vs last month</span>
               </div>
             </div>
@@ -115,7 +128,7 @@ export default function RecurrentPage() {
   const filtered = recurrentTransactions.filter((tx: RecurrentTransaction) => {
     if (filterMerchant && !tx.merchant.toLowerCase().includes(filterMerchant.toLowerCase())) return false;
     if (filterCadence && tx.cadence !== filterCadence.toLowerCase()) return false;
-    if (filterCurrentMonth && !tx.nextBillingDate.startsWith(currentMonthPrefix)) return false;
+    if (filterCurrentMonth && !(tx.cycles[0]?.billingDate ?? "").startsWith(currentMonthPrefix)) return false;
     return true;
   });
 
@@ -135,14 +148,12 @@ export default function RecurrentPage() {
     grouped[tx.categoryGroup].push(tx);
   }
 
-  const monthlyBurn = filtered.filter((t: RecurrentTransaction) => t.amount > 0).reduce((s: number, t: RecurrentTransaction) => s + t.amount, 0);
-  const totalRecurrentIncome = filtered.filter((t: RecurrentTransaction) => t.amount < 0).reduce((s: number, t: RecurrentTransaction) => s + Math.abs(t.amount), 0);
+  const monthlyBurn = filtered.filter((t: RecurrentTransaction) => !t.isIncome).reduce((s: number, t: RecurrentTransaction) => s + t.amount, 0);
+  const totalRecurrentIncome = filtered.filter((t: RecurrentTransaction) => t.isIncome).reduce((s: number, t: RecurrentTransaction) => s + t.amount, 0);
 
   // Month overview: expected vs received (from filtered set)
-  const recurrentExpenses = filtered.filter((t: RecurrentTransaction) => t.amount > 0);
-  const recurrentIncomes = filtered.filter((t: RecurrentTransaction) => t.amount < 0);
-  const expectedExpenses = recurrentExpenses.reduce((s: number, t: RecurrentTransaction) => s + t.amount, 0);
-  const expectedIncome = recurrentIncomes.reduce((s: number, t: RecurrentTransaction) => s + Math.abs(t.amount), 0);
+  const expectedExpenses = filtered.filter((t: RecurrentTransaction) => !t.isIncome).reduce((s: number, t: RecurrentTransaction) => s + t.amount, 0);
+  const expectedIncome = filtered.filter((t: RecurrentTransaction) => t.isIncome).reduce((s: number, t: RecurrentTransaction) => s + t.amount, 0);
 
   // Linked transactions tracking — these are placeholders until a dashboard endpoint exists
   const receivedIncome = 0;
@@ -276,19 +287,34 @@ export default function RecurrentPage() {
                         </span>
                       </td>
                       <td className="px-6 py-5 text-on-surface-variant">
-                        {tx.nextBillingDate}
+                        {tx.cycles[0]?.billingDate ?? "—"}
                       </td>
-                      <td className={cn("px-6 py-5 font-semibold", tx.amount < 0 ? "text-on-tertiary-fixed-variant" : "text-on-surface")}>
-                        {tx.amount < 0 ? "+ " : "- "}{formatCurrency(Math.abs(tx.amount))}
+                      <td className={cn("px-6 py-5 font-semibold", tx.isIncome ? "text-on-tertiary-fixed-variant" : "text-on-surface")}>
+                        {tx.isIncome ? "+ " : "- "}{formatCurrency(tx.amount)}
                       </td>
                       <td className="px-6 py-5">
                         <div className="flex items-center justify-between">
-                          <span
-                            className="material-symbols-outlined"
-                            style={{ fontVariationSettings: "'FILL' 1", color: tx.status === "active" ? "#4edea3" : "#c6c6cd" }}
-                          >
-                            {tx.status === "active" ? "check_circle" : "radio_button_unchecked"}
-                          </span>
+                          {(() => {
+                            const paidCount = tx.cycles.filter((c) => c.isPaid).length;
+                            const totalCycles = tx.cycles.length;
+                            if (totalCycles <= 1) {
+                              const paid = paidCount > 0;
+                              return (
+                                <span
+                                  className="material-symbols-outlined"
+                                  style={{ fontVariationSettings: "'FILL' 1", color: paid ? "#4edea3" : "#c6c6cd" }}
+                                  title={paid ? "Paid this cycle" : "Not paid yet"}
+                                >
+                                  {paid ? "check_circle" : "radio_button_unchecked"}
+                                </span>
+                              );
+                            }
+                            return (
+                              <span className="text-xs font-bold text-on-surface-variant" title={`${paidCount} of ${totalCycles} cycles paid`}>
+                                {paidCount}/{totalCycles}
+                              </span>
+                            );
+                          })()}
                           <button
                             onClick={(e) => { e.stopPropagation(); setDeleteItem(tx); }}
                             className="p-1.5 rounded-lg text-on-surface-variant opacity-0 group-hover:opacity-100 hover:bg-error-container/30 hover:text-error transition-all"
