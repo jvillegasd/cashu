@@ -8,7 +8,7 @@ import { formatCurrency } from "@/lib/currency";
 import { useAllCategoryGroups } from "@/hooks/use-categories";
 import { useAllAccounts } from "@/hooks/use-accounts";
 import { useUpdateTransaction } from "@/hooks/use-transactions";
-import { useRecurrentTransactions } from "@/hooks/use-recurrent";
+import { useRecurrentTransactions, useCreateRecurrent } from "@/hooks/use-recurrent";
 import type { Transaction, RecurrentTransaction } from "@/types";
 
 interface UpdateTransactionSheetProps {
@@ -209,16 +209,19 @@ interface RecurrentErrors {
 function CreateRecurrentView({
   onBack,
   onClose,
+  onLink,
   transaction,
   allCategories,
   allAccounts,
 }: {
   onBack: () => void;
   onClose: () => void;
+  onLink: (recurrentId: number) => void;
   transaction: Transaction;
   allCategories: { id: number; name: string }[];
   allAccounts: { id: number; name: string }[];
 }) {
+  const createRecurrent = useCreateRecurrent();
   const [merchant, setMerchant] = useState(transaction.payee);
   const [cadence, setCadence] = useState("Monthly");
   const [anchorDate, setAnchorDate] = useState(transaction.date);
@@ -260,8 +263,24 @@ function CreateRecurrentView({
 
   function handleSave() {
     if (!validate()) return;
-    onClose();
-    showSuccessToast("Recurrent transaction saved", `${merchant} — ${cadence}`);
+    const payload: Record<string, unknown> = {
+      merchant: merchant.trim(),
+      cadence: cadence.toLowerCase(),
+      anchor_date: anchorDate,
+      expected_amount: Math.abs(transaction.amount),
+      category_id: category ? Number(category) : undefined,
+      account_id: account ? Number(account) : undefined,
+      start_date: startDate,
+      end_date: endDate || undefined,
+      notes: notes.trim(),
+    };
+    createRecurrent.mutate(payload, {
+      onSuccess: (data) => {
+        onLink(data.id);
+        showSuccessToast("Recurrent item created", `${merchant} — ${cadence}`);
+      },
+      onError: () => showErrorToast("Failed to create recurrent item"),
+    });
   }
 
   const inputBase = "w-full bg-surface-container-low border-none rounded-lg p-4 text-sm text-on-surface focus:ring-2 focus:ring-primary-container/10 outline-none";
@@ -563,6 +582,7 @@ export function UpdateTransactionSheet({ open, onOpenChange, transaction }: Upda
           <CreateRecurrentView
             onBack={() => setView("recurrence-options")}
             onClose={handleClose}
+            onLink={handleLink}
             transaction={transaction}
             allCategories={allCategories}
             allAccounts={allAccounts}

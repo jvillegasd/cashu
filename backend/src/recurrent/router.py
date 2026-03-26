@@ -1,6 +1,6 @@
 """Recurrent transaction domain API endpoints."""
 
-from datetime import date
+from datetime import date, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request, status
@@ -12,6 +12,7 @@ from src.dependencies import (
 from src.pagination import PaginationResponse
 from src.recurrent.dependencies import RecurrentTransactionFilterSet
 from src.recurrent.schemas import (
+    RecurrentBurnOut,
     RecurrentTransactionCreateIn,
     RecurrentTransactionOut,
     RecurrentTransactionUpdateIn,
@@ -47,9 +48,12 @@ async def list_recurrent_transactions(
     cycle_date_str = request.query_params.get("cycle_date")
     ref = date.fromisoformat(cycle_date_str) if cycle_date_str else date.today()
 
-    # Generate cycles for each item
+    # Generate cycles for each item (skip expired)
     cycles_map: dict[int, list] = {}
     for item in result.items:
+        if item.end_date and item.end_date < ref.replace(day=1):
+            cycles_map[item.id] = []
+            continue
         cycles_map[item.id] = generate_cycles_for_month(
             item.anchor_date, item.cadence, ref
         )
@@ -64,6 +68,25 @@ async def list_recurrent_transactions(
         items.append(out)
 
     return PaginationResponse.from_pagination_result(result, items)
+
+
+@router.get("/burn", response_model=RecurrentBurnOut)
+async def get_monthly_burn(uow: TenantableUnitOfWorkDependency):
+    today = date.today()
+    prev_month = (today.replace(day=1) - timedelta(days=1)).replace(day=1)
+
+    result = await uow.recurrent_transactions.get_monthly_burn()
+    current_paid = await uow.recurrent_transactions.get_recurring_expenses_for_month(
+        today
+    )
+    previous_paid = await uow.recurrent_transactions.get_recurring_expenses_for_month(
+        prev_month
+    )
+    return RecurrentBurnOut(
+        **result,
+        current_month_paid=float(current_paid),
+        previous_month_paid=float(previous_paid),
+    )
 
 
 @router.post(

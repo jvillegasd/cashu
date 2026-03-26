@@ -211,7 +211,12 @@ function TransactionTable({
                   </span>
                 </td>
                 <td className="py-4 font-semibold text-on-surface">
-                  {tx.payee}
+                  {tx.recurrent ? (
+                    <div className="flex items-center gap-1.5">
+                      <span className="material-symbols-outlined text-on-tertiary-fixed-variant text-sm">autorenew</span>
+                      {tx.recurrent.merchant}
+                    </div>
+                  ) : tx.payee}
                 </td>
                 <td className="py-4 text-right">
                   <span

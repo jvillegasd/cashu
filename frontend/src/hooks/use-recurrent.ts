@@ -27,7 +27,7 @@ export function useRecurrentTransactions(filters: RecurrentFilters = {}) {
 
 /** Recurrent transactions with resolved category/account names. */
 export function useRecurrentForDisplay(filters: RecurrentFilters = {}) {
-  const { data: rawPage, isLoading: rtLoading, isError, refetch } = useRecurrentTransactions(filters);
+  const { data: rawPage, isLoading: rtLoading, isError, refetch, isFetching } = useRecurrentTransactions(filters);
   const { data: groups = [] } = useAllCategoryGroups();
   const { data: accounts = [] } = useAllAccounts();
 
@@ -106,10 +106,37 @@ export function useRecurrentForDisplay(filters: RecurrentFilters = {}) {
 
   return {
     recurrentTransactions,
+    total: rawPage?.total ?? 0,
+    page: rawPage?.page ?? 1,
+    pageSize: rawPage?.page_size ?? 20,
+    totalPages: rawPage?.total_pages ?? 1,
+    hasNext: rawPage?.has_next ?? false,
+    hasPrev: rawPage?.has_prev ?? false,
     isLoading: rtLoading,
+    isFetching,
     isError,
     refetch,
   };
+}
+
+interface RecurrentBurn {
+  total_income: number;
+  total_expenses: number;
+  current_month_paid: number;
+  previous_month_paid: number;
+}
+
+/** Fetch monthly burn totals (income + expenses) for all active recurrent items. */
+export function useRecurrentBurn() {
+  return useQuery({
+    queryKey: ["recurrent-transactions", "burn"],
+    queryFn: () => apiClient.get<RecurrentBurn>("/recurrent-transactions/burn"),
+  });
+}
+
+function invalidateRecurrentAndDashboard(qc: ReturnType<typeof useQueryClient>) {
+  qc.invalidateQueries({ queryKey: ["recurrent-transactions"] });
+  qc.invalidateQueries({ queryKey: ["dashboard"] });
 }
 
 export function useCreateRecurrent() {
@@ -117,7 +144,7 @@ export function useCreateRecurrent() {
   return useMutation({
     mutationFn: (data: Record<string, unknown>) =>
       apiClient.post<ApiRecurrentTransaction>("/recurrent-transactions", data),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["recurrent-transactions"] }),
+    onSuccess: () => invalidateRecurrentAndDashboard(qc),
   });
 }
 
@@ -126,7 +153,7 @@ export function useUpdateRecurrent() {
   return useMutation({
     mutationFn: ({ id, ...data }: { id: number } & Record<string, unknown>) =>
       apiClient.put<ApiRecurrentTransaction>(`/recurrent-transactions/${id}`, data),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["recurrent-transactions"] }),
+    onSuccess: () => invalidateRecurrentAndDashboard(qc),
   });
 }
 
@@ -134,6 +161,6 @@ export function useDeleteRecurrent() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: number) => apiClient.delete(`/recurrent-transactions/${id}`),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["recurrent-transactions"] }),
+    onSuccess: () => invalidateRecurrentAndDashboard(qc),
   });
 }
