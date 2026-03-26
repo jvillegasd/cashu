@@ -14,7 +14,6 @@ async def test_create_transaction(integration_client, account_id, category_id):
             "amount": -1500.00,
             "account_id": account_id,
             "category_id": category_id,
-            "is_income": False,
             "notes": "March rent",
         },
     )
@@ -24,25 +23,6 @@ async def test_create_transaction(integration_client, account_id, category_id):
     assert body["amount"] == -1500.00
     assert body["account_id"] == account_id
     assert body["category_id"] == category_id
-    assert body["is_income"] is False
-
-
-@pytest.mark.integration
-async def test_create_income_transaction(integration_client, account_id):
-    """POST /transactions with is_income=true creates an income entry."""
-    resp = await integration_client.post(
-        "/transactions",
-        json={
-            "date": "2024-03-01",
-            "payee": "ACME Corp",
-            "amount": 5000.00,
-            "account_id": account_id,
-            "is_income": True,
-        },
-    )
-    assert resp.status_code == 201
-    assert resp.json()["is_income"] is True
-    assert resp.json()["amount"] == 5000.00
 
 
 @pytest.mark.integration
