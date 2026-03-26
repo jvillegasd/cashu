@@ -48,6 +48,8 @@ class CycleOut(BaseModel):
 class RecurrentBurnOut(Schema):
     total_income: float
     total_expenses: float
+    current_month_paid: float
+    previous_month_paid: float
 
 
 class RecurrentTransactionOut(Schema):

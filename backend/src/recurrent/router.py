@@ -1,6 +1,6 @@
 """Recurrent transaction domain API endpoints."""
 
-from datetime import date
+from datetime import date, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request, status
@@ -69,8 +69,21 @@ async def list_recurrent_transactions(
 
 @router.get("/burn", response_model=RecurrentBurnOut)
 async def get_monthly_burn(uow: TenantableUnitOfWorkDependency):
+    today = date.today()
+    prev_month = (today.replace(day=1) - timedelta(days=1)).replace(day=1)
+
     result = await uow.recurrent_transactions.get_monthly_burn()
-    return RecurrentBurnOut(**result)
+    current_paid = await uow.recurrent_transactions.get_recurring_expenses_for_month(
+        today
+    )
+    previous_paid = await uow.recurrent_transactions.get_recurring_expenses_for_month(
+        prev_month
+    )
+    return RecurrentBurnOut(
+        **result,
+        current_month_paid=float(current_paid),
+        previous_month_paid=float(previous_paid),
+    )
 
 
 @router.post(

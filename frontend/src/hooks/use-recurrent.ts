@@ -122,6 +122,8 @@ export function useRecurrentForDisplay(filters: RecurrentFilters = {}) {
 interface RecurrentBurn {
   total_income: number;
   total_expenses: number;
+  current_month_paid: number;
+  previous_month_paid: number;
 }
 
 /** Fetch monthly burn totals (income + expenses) for all active recurrent items. */

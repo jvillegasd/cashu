@@ -1,6 +1,6 @@
 """Recurrent transaction domain repository."""
 
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
 from sqlalchemy import case, func, select
@@ -8,6 +8,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.category.models import Category, CategoryGroup
 from src.recurrent.models import RecurrentPayment, RecurrentTransaction
 from src.tenant.repositories import TenantableRepository
+from src.transaction.models import Transaction
+
+
+def _month_range(ref: date) -> tuple[date, date]:
+    """Return first and last day of the given month."""
+    first = ref.replace(day=1)
+    if ref.month == 12:
+        last = ref.replace(year=ref.year + 1, month=1, day=1) - timedelta(days=1)
+    else:
+        last = ref.replace(month=ref.month + 1, day=1) - timedelta(days=1)
+    return first, last
 
 
 class RecurrentTransactionRepository(TenantableRepository[RecurrentTransaction]):
@@ -57,6 +68,35 @@ class RecurrentTransactionRepository(TenantableRepository[RecurrentTransaction])
             "total_income": row.total_income,
             "total_expenses": row.total_expenses,
         }
+
+    async def get_recurring_expenses_for_month(self, month: date) -> Decimal:
+        """Sum of actual recurring expense transactions paid in a given month."""
+        first, last = _month_range(month)
+        is_income = case(
+            (Category.treat_as_income.is_(True), True),
+            (CategoryGroup.treat_as_income.is_(True), True),
+            else_=False,
+        )
+        stmt = (
+            select(
+                func.coalesce(
+                    func.sum(func.abs(Transaction.amount)),
+                    Decimal(0),
+                )
+            )
+            .outerjoin(Category, Transaction.category_id == Category.id)
+            .outerjoin(CategoryGroup, Category.category_group_id == CategoryGroup.id)
+            .where(
+                Transaction.tenant_id == self._tenant_id,
+                Transaction.recurrent_id.isnot(None),
+                Transaction.deleted_at.is_(None),
+                Transaction.date >= first,
+                Transaction.date <= last,
+                ~is_income,
+            )
+        )
+        result = await self._session.execute(stmt)
+        return result.scalar_one()
 
 
 class RecurrentPaymentRepository(TenantableRepository[RecurrentPayment]):

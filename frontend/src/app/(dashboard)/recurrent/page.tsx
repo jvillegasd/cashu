@@ -11,27 +11,19 @@ import { RecurrentItemSheet } from "@/components/recurrent/recurrent-item-sheet"
 import { RecurrentFilterSheet } from "@/components/recurrent/recurrent-filter-sheet";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { toast } from "sonner";
-import { format, subMonths } from "date-fns";
-import { usePeriodSummary } from "@/hooks/use-dashboard";
 import { TrendBadge } from "@/components/shared/trend-badge";
 import type { RecurrentTransaction } from "@/types";
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
 
-function BurnIndicator({ monthlyBurn, totalRecurrentIncome }: { monthlyBurn: number; totalRecurrentIncome: number }) {
+function BurnIndicator({ monthlyBurn, totalRecurrentIncome, currentMonthPaid, previousMonthPaid }: { monthlyBurn: number; totalRecurrentIncome: number; currentMonthPaid: number; previousMonthPaid: number }) {
   const [open, setOpen] = useState(false);
-  const now = new Date();
-  const currentMonthStr = format(now, "yyyy-MM");
-  const prevMonthStr = format(subMonths(now, 1), "yyyy-MM");
-  const { data: currentSummary } = usePeriodSummary(currentMonthStr);
-  const { data: prevSummary } = usePeriodSummary(prevMonthStr);
 
   const totalIncome = totalRecurrentIncome;
   const net = totalIncome - monthlyBurn;
 
-  // Use actual recurring expense data from dashboard for trend
-  const currentRecurringExpenses = currentSummary?.expensesRecurring ?? 0;
-  const prevRecurringExpenses = prevSummary?.expensesRecurring ?? 0;
+  const currentRecurringExpenses = currentMonthPaid;
+  const prevRecurringExpenses = previousMonthPaid;
 
   return (
     <div className="relative">
@@ -196,7 +188,7 @@ export default function RecurrentPage() {
         title={
           <span className="flex items-center gap-3">
             Recurrent
-            <BurnIndicator monthlyBurn={monthlyBurn} totalRecurrentIncome={totalRecurrentIncome} />
+            <BurnIndicator monthlyBurn={monthlyBurn} totalRecurrentIncome={totalRecurrentIncome} currentMonthPaid={burn?.current_month_paid ?? 0} previousMonthPaid={burn?.previous_month_paid ?? 0} />
           </span>
         }
         subtitle="Manage your subscriptions and recurring commitments."
