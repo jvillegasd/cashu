@@ -203,7 +203,9 @@ async def logout_user(
             if db_token:
                 await service.expire_refresh_token(db_token.uuid, uow)
         except Exception:  # nosec B110
-            logger.warning("Failed to expire refresh token during logout", exc_info=True)
+            logger.warning(
+                "Failed to expire refresh token during logout", exc_info=True
+            )
 
     response.delete_cookie(**utils.get_refresh_token_cookie_settings("", expired=True))
 
