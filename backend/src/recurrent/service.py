@@ -27,7 +27,9 @@ def get_cycle_range(cadence: str, ref_date: date) -> tuple[date, date]:
         q_month = ((ref_date.month - 1) // 3) * 3 + 1
         start = ref_date.replace(month=q_month, day=1)
         end_month = q_month + 2
-        return start, date(ref_date.year, end_month, _last_day_of_month(ref_date.year, end_month))
+        return start, date(
+            ref_date.year, end_month, _last_day_of_month(ref_date.year, end_month)
+        )
 
     if cadence == "yearly":
         return ref_date.replace(month=1, day=1), ref_date.replace(month=12, day=31)
@@ -82,7 +84,9 @@ def generate_cycles_for_month(
         current = month_start + timedelta(days=days_ahead)
         while current <= month_end:
             c_start, c_end = get_cycle_range("weekly", current)
-            cycles.append(CycleOut(billing_date=current, cycle_start=c_start, cycle_end=c_end))
+            cycles.append(
+                CycleOut(billing_date=current, cycle_start=c_start, cycle_end=c_end)
+            )
             current += timedelta(days=7)
         return cycles
 
