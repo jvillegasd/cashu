@@ -5,7 +5,11 @@ import pytest
 
 @pytest.mark.integration
 async def test_create_transaction_with_recurrent_creates_payment(
-    integration_client, dashboard_test_data, account_id, category_id, expense_recurrent_id
+    integration_client,
+    dashboard_test_data,
+    account_id,
+    category_id,
+    expense_recurrent_id,
 ):
     """Creating a transaction with recurrent_id marks the cycle as paid."""
     resp = await integration_client.post(

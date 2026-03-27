@@ -112,7 +112,9 @@ async def test_burn_endpoint(integration_client, dashboard_test_data):
 
 
 @pytest.mark.integration
-async def test_list_with_cycle_date(integration_client, dashboard_test_data, account_id, category_id):
+async def test_list_with_cycle_date(
+    integration_client, dashboard_test_data, account_id, category_id
+):
     """GET /recurrent-transactions?cycle_date=2024-03-01 enriches with cycles."""
     create_rec = await integration_client.post(
         "/recurrent-transactions",

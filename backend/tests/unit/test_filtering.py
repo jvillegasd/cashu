@@ -4,13 +4,11 @@ from datetime import date
 from typing import ClassVar
 
 import pytest
-
 from src.account.dependencies import AccountFilterSet
 from src.constants import BRACKET_OPERATORS
 from src.recurrent.dependencies import RecurrentTransactionFilterSet
 from src.schemas import BaseFilterSet, FilterField, QueryFilter
 from src.transaction.schemas import TransactionFilterSet
-
 
 # ---------------------------------------------------------------------------
 # QueryFilter.parse_value
@@ -137,7 +135,14 @@ class TestBaseFilterSet:
 class TestTransactionFilterSet:
     def test_fields_defined(self):
         fields = TransactionFilterSet.get_filter_fields()
-        expected = {"date", "payee", "account_id", "category_id", "recurrent_id", "amount"}
+        expected = {
+            "date",
+            "payee",
+            "account_id",
+            "category_id",
+            "recurrent_id",
+            "amount",
+        }
         assert set(fields.keys()) == expected
 
     def test_recurrent_id_allows_is_null(self):
@@ -154,7 +159,14 @@ class TestTransactionFilterSet:
 class TestRecurrentTransactionFilterSet:
     def test_fields_defined(self):
         fields = RecurrentTransactionFilterSet.get_filter_fields()
-        expected = {"merchant", "cadence", "status", "category_id", "account_id", "anchor_date"}
+        expected = {
+            "merchant",
+            "cadence",
+            "status",
+            "category_id",
+            "account_id",
+            "anchor_date",
+        }
         assert set(fields.keys()) == expected
 
     def test_cadence_allows_in(self):

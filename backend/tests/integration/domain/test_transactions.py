@@ -124,11 +124,21 @@ async def test_filter_by_date_range(integration_client, account_id):
     """Filter transactions by date range."""
     await integration_client.post(
         "/transactions",
-        json={"date": "2024-01-15", "payee": "January", "amount": -10, "account_id": account_id},
+        json={
+            "date": "2024-01-15",
+            "payee": "January",
+            "amount": -10,
+            "account_id": account_id,
+        },
     )
     await integration_client.post(
         "/transactions",
-        json={"date": "2024-03-15", "payee": "March", "amount": -20, "account_id": account_id},
+        json={
+            "date": "2024-03-15",
+            "payee": "March",
+            "amount": -20,
+            "account_id": account_id,
+        },
     )
 
     resp = await integration_client.get(
@@ -164,11 +174,21 @@ async def test_filter_by_amount_range(integration_client, account_id):
     """Filter transactions by amount range."""
     await integration_client.post(
         "/transactions",
-        json={"date": "2024-03-10", "payee": "Small", "amount": -25, "account_id": account_id},
+        json={
+            "date": "2024-03-10",
+            "payee": "Small",
+            "amount": -25,
+            "account_id": account_id,
+        },
     )
     await integration_client.post(
         "/transactions",
-        json={"date": "2024-03-10", "payee": "Big", "amount": -5000, "account_id": account_id},
+        json={
+            "date": "2024-03-10",
+            "payee": "Big",
+            "amount": -5000,
+            "account_id": account_id,
+        },
     )
 
     resp = await integration_client.get("/transactions?amount[ge]=-100&amount[le]=-10")
@@ -201,7 +221,12 @@ async def test_soft_delete_excludes_from_list(integration_client, account_id):
     """Deleted transaction does not appear in list."""
     create = await integration_client.post(
         "/transactions",
-        json={"date": "2024-03-10", "payee": "Ghost", "amount": -1, "account_id": account_id},
+        json={
+            "date": "2024-03-10",
+            "payee": "Ghost",
+            "amount": -1,
+            "account_id": account_id,
+        },
     )
     tx_id = create.json()["id"]
     await integration_client.delete(f"/transactions/{tx_id}")
@@ -216,7 +241,12 @@ async def test_soft_delete_returns_404_on_get(integration_client, account_id):
     """Deleted transaction returns 404 on get by ID."""
     create = await integration_client.post(
         "/transactions",
-        json={"date": "2024-03-10", "payee": "Ghost2", "amount": -1, "account_id": account_id},
+        json={
+            "date": "2024-03-10",
+            "payee": "Ghost2",
+            "amount": -1,
+            "account_id": account_id,
+        },
     )
     tx_id = create.json()["id"]
     await integration_client.delete(f"/transactions/{tx_id}")

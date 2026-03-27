@@ -3,8 +3,6 @@
 from datetime import date
 from types import SimpleNamespace
 
-import pytest
-
 from src.dashboard.service import _is_income_category, _is_trackable, _month_range
 
 
@@ -43,7 +41,10 @@ class TestMonthRange:
         assert _month_range(date(2024, 4, 20)) == (date(2024, 4, 1), date(2024, 4, 30))
 
     def test_december(self):
-        assert _month_range(date(2024, 12, 5)) == (date(2024, 12, 1), date(2024, 12, 31))
+        assert _month_range(date(2024, 12, 5)) == (
+            date(2024, 12, 1),
+            date(2024, 12, 31),
+        )
 
     def test_first_day_input(self):
         assert _month_range(date(2024, 6, 1)) == (date(2024, 6, 1), date(2024, 6, 30))

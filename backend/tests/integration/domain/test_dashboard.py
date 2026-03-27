@@ -4,7 +4,9 @@ import pytest
 
 
 @pytest.mark.integration
-async def test_summary_returns_income_and_expenses(integration_client, dashboard_test_data):
+async def test_summary_returns_income_and_expenses(
+    integration_client, dashboard_test_data
+):
     """GET /dashboard/summary?month=2024-03 returns correct totals."""
     resp = await integration_client.get("/dashboard/summary?month=2024-03")
     assert resp.status_code == 200
@@ -19,7 +21,9 @@ async def test_summary_returns_income_and_expenses(integration_client, dashboard
 
 
 @pytest.mark.integration
-async def test_summary_no_month_defaults_to_current(integration_client, dashboard_test_data):
+async def test_summary_no_month_defaults_to_current(
+    integration_client, dashboard_test_data
+):
     """GET /dashboard/summary without month param returns 200."""
     resp = await integration_client.get("/dashboard/summary")
     assert resp.status_code == 200
@@ -29,7 +33,9 @@ async def test_summary_no_month_defaults_to_current(integration_client, dashboar
 
 
 @pytest.mark.integration
-async def test_summary_hidden_categories_excluded(integration_client, dashboard_test_data):
+async def test_summary_hidden_categories_excluded(
+    integration_client, dashboard_test_data
+):
     """Hidden category groups should not appear in expenses_by_group."""
     resp = await integration_client.get("/dashboard/summary?month=2024-03")
     body = resp.json()
@@ -56,7 +62,9 @@ async def test_breakdown_returns_income_and_expense_groups(
 
 
 @pytest.mark.integration
-async def test_breakdown_budget_amounts_populated(integration_client, dashboard_test_data):
+async def test_breakdown_budget_amounts_populated(
+    integration_client, dashboard_test_data
+):
     """Budget allocation for Rent category appears in breakdown."""
     resp = await integration_client.get("/dashboard/breakdown?month=2024-03")
     body = resp.json()
