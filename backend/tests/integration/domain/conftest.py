@@ -1,13 +1,18 @@
 """Seed data fixtures for domain integration tests."""
 
+from datetime import date
+
 import pytest
 import pytest_asyncio
 from src.account.models import Account
 from src.auth.models import AuthUser
 from src.auth.security import hash_password
+from src.budget_allocation.models import Budget
 from src.category.models import Category, CategoryGroup
+from src.recurrent.models import RecurrentTransaction
 from src.security.models import SecurityRole
 from src.tenant.models import Tenant
+from src.transaction.models import Transaction
 
 
 @pytest_asyncio.fixture
@@ -108,3 +113,167 @@ def category_group_id(domain_test_data):
 @pytest.fixture
 def category_id(domain_test_data):
     return domain_test_data["category_id"]
+
+
+@pytest_asyncio.fixture
+async def dashboard_test_data(domain_test_data, _test_session):
+    """Extended seed data for dashboard, linkage, and burn tests.
+
+    Builds on domain_test_data (tenant, user, account, Housing group, Rent category).
+    Adds income/hidden categories, recurrent transactions, transactions, and a budget.
+    """
+    tid = domain_test_data["tenant_id"]
+    acct_id = domain_test_data["account_id"]
+    expense_cat_id = domain_test_data["category_id"]
+
+    # Income category group + category
+    income_group = CategoryGroup(
+        name="Employment",
+        description="Income sources",
+        treat_as_income=True,
+        hidden=False,
+        tenant_id=tid,
+    )
+    _test_session.add(income_group)
+    await _test_session.flush()
+
+    income_cat = Category(
+        name="Salary",
+        description="Monthly salary",
+        treat_as_income=True,
+        hidden=False,
+        category_group_id=income_group.id,
+        tenant_id=tid,
+    )
+    _test_session.add(income_cat)
+    await _test_session.flush()
+
+    # Hidden category group + category
+    hidden_group = CategoryGroup(
+        name="Internal",
+        description="Internal transfers",
+        treat_as_income=False,
+        hidden=True,
+        tenant_id=tid,
+    )
+    _test_session.add(hidden_group)
+    await _test_session.flush()
+
+    hidden_cat = Category(
+        name="Transfer",
+        description="Internal transfer",
+        treat_as_income=False,
+        hidden=True,
+        category_group_id=hidden_group.id,
+        tenant_id=tid,
+    )
+    _test_session.add(hidden_cat)
+    await _test_session.flush()
+
+    # Expense recurrent (Netflix, monthly)
+    expense_rec = RecurrentTransaction(
+        merchant="Netflix",
+        cadence="monthly",
+        anchor_date=date(2024, 3, 15),
+        expected_amount=-15.99,
+        currency="USD",
+        status="active",
+        start_date=date(2024, 1, 1),
+        category_id=expense_cat_id,
+        account_id=acct_id,
+        tenant_id=tid,
+    )
+    _test_session.add(expense_rec)
+    await _test_session.flush()
+
+    # Income recurrent (Paycheck, monthly)
+    income_rec = RecurrentTransaction(
+        merchant="Paycheck",
+        cadence="monthly",
+        anchor_date=date(2024, 3, 1),
+        expected_amount=5000,
+        currency="USD",
+        status="active",
+        start_date=date(2024, 1, 1),
+        category_id=income_cat.id,
+        account_id=acct_id,
+        tenant_id=tid,
+    )
+    _test_session.add(income_rec)
+    await _test_session.flush()
+
+    # Transactions in March 2024
+    salary_txn = Transaction(
+        date=date(2024, 3, 1),
+        payee="Employer Inc",
+        amount=5000,
+        currency="USD",
+        account_id=acct_id,
+        category_id=income_cat.id,
+        tenant_id=tid,
+    )
+    _test_session.add(salary_txn)
+    await _test_session.flush()
+
+    rent_txn = Transaction(
+        date=date(2024, 3, 5),
+        payee="Landlord",
+        amount=-1500,
+        currency="USD",
+        account_id=acct_id,
+        category_id=expense_cat_id,
+        recurrent_id=expense_rec.id,
+        tenant_id=tid,
+    )
+    _test_session.add(rent_txn)
+    await _test_session.flush()
+
+    groceries_txn = Transaction(
+        date=date(2024, 3, 10),
+        payee="Grocery Store",
+        amount=-200,
+        currency="USD",
+        account_id=acct_id,
+        category_id=expense_cat_id,
+        tenant_id=tid,
+    )
+    _test_session.add(groceries_txn)
+    await _test_session.flush()
+
+    # Budget allocation for Rent category in March
+    budget = Budget(
+        month=date(2024, 3, 1),
+        budgeted=1500,
+        activity=0,
+        available=0,
+        category_id=expense_cat_id,
+        tenant_id=tid,
+    )
+    _test_session.add(budget)
+    await _test_session.flush()
+
+    return {
+        **domain_test_data,
+        "income_category_group_id": income_group.id,
+        "income_category_id": income_cat.id,
+        "hidden_category_id": hidden_cat.id,
+        "expense_recurrent_id": expense_rec.id,
+        "income_recurrent_id": income_rec.id,
+        "salary_transaction_id": salary_txn.id,
+        "rent_transaction_id": rent_txn.id,
+    }
+
+
+@pytest.fixture
+def income_category_id(dashboard_test_data):
+    return dashboard_test_data["income_category_id"]
+
+
+@pytest.fixture
+def expense_recurrent_id(dashboard_test_data):
+    return dashboard_test_data["expense_recurrent_id"]
+
+
+@pytest.fixture
+def income_recurrent_id(dashboard_test_data):
+    return dashboard_test_data["income_recurrent_id"]

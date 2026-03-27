@@ -83,3 +83,49 @@ async def test_create_account_invalid_type(integration_client):
         },
     )
     assert resp.status_code == 422
+
+
+@pytest.mark.integration
+async def test_filter_by_type(integration_client):
+    """Filter accounts by type."""
+    await integration_client.post(
+        "/accounts",
+        json={"name": "Credit Card", "type": "credit", "balance": -500},
+    )
+
+    resp = await integration_client.get("/accounts?type[eq]=cash")
+    assert resp.status_code == 200
+    for item in resp.json()["items"]:
+        assert item["type"] == "cash"
+
+
+@pytest.mark.integration
+async def test_filter_by_name_ilike(integration_client):
+    """Filter accounts by name pattern."""
+    resp = await integration_client.get("/accounts?name[ilike]=%25Check%25")
+    assert resp.status_code == 200
+    for item in resp.json()["items"]:
+        assert "check" in item["name"].lower()
+
+
+@pytest.mark.integration
+async def test_filter_by_status(integration_client):
+    """Filter accounts by status."""
+    resp = await integration_client.get("/accounts?status[eq]=active")
+    assert resp.status_code == 200
+    for item in resp.json()["items"]:
+        assert item["status"] == "active"
+
+
+@pytest.mark.integration
+async def test_soft_delete_returns_404_on_get_by_id(integration_client):
+    """Deleted account returns 404 on get by ID."""
+    create = await integration_client.post(
+        "/accounts",
+        json={"name": "To Delete By ID", "type": "cash"},
+    )
+    acc_id = create.json()["id"]
+    await integration_client.delete(f"/accounts/{acc_id}")
+
+    resp = await integration_client.get(f"/accounts/{acc_id}")
+    assert resp.status_code == 404
