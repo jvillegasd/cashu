@@ -114,14 +114,153 @@ The `anchor_date` is a reference point that determines when billing occurs withi
 
 **Expired items**: If `end_date < first day of viewing month`, the router returns empty cycles.
 
-### Payment Enrichment
+### Cycle Generation Flow — Worked Example
 
-`enrich_cycles_with_payments(items, cycles_map, uow)` marks cycles as paid:
+**Scenario**: User views March 2026. They have 3 recurrent items:
+- Netflix: monthly, anchor = 15th
+- Yoga Class: weekly, anchor = Tuesday
+- Car Insurance: yearly, anchor = Sep 1
 
-1. Collect all recurrent IDs and cycle date ranges
-2. Single batch query: `RecurrentPaymentRepository.find_by_recurrent_ids_and_cycle()`
-3. Index results by `(recurrent_id, cycle_start)` for O(1) lookup
-4. Update each cycle in-place: set `is_paid=True` and `transaction_id`
+```
+GET /recurrent-transactions?cycle_date=2026-03-15
+                    │
+                    ▼
+    ┌───────────────────────────────┐
+    │  For each recurrent item:     │
+    │  Is end_date < Mar 1, 2026?   │──── Yes ──→ cycles = [] (skip)
+    │  (expired check)              │
+    └───────────┬───────────────────┘
+                │ No
+                ▼
+    ┌───────────────────────────────┐
+    │  generate_cycles_for_month()  │
+    │  (anchor_date, cadence, ref)  │
+    └───────────┬───────────────────┘
+                │
+       ┌────────┼────────┐
+       ▼        ▼        ▼
+   MONTHLY   WEEKLY   YEARLY
+```
+
+#### Netflix (monthly, anchor = 15th)
+
+```
+compute_billing_date(anchor=Jan 15, cadence="monthly", ref=Mar 2026)
+  → day = min(15, 31) = 15
+  → billing = 2026-03-15
+
+get_cycle_range("monthly", Mar 2026)
+  → start = 2026-03-01
+  → end   = 2026-03-31
+
+Result: 1 cycle
+  ┌─────────────────────────────────────────┐
+  │  billing: Mar 15  │  cycle: Mar 1 - 31  │
+  └─────────────────────────────────────────┘
+```
+
+#### Yoga Class (weekly, anchor = Tuesday)
+
+```
+compute_billing_date(anchor=Tue, cadence="weekly", ref=Mar 1 Sun)
+  → diff = 2 (Tue) - 6 (Sun) = -4
+  → billing = Feb 25 (before month start!)
+  → Adjust: Feb 25 + 7 = Mar 4 (first Tuesday in March)
+
+Then iterate every 7 days until past month end:
+
+  Mar 2026
+  Mo Tu We Th Fr Sa Su
+                     1
+   2  3  4  5  6  7  8    ← Mar 4  (Tue)  cycle: Mar 2 - Mar 8
+   9 10 11 12 13 14 15    ← Mar 11 (Tue)  cycle: Mar 9 - Mar 15
+  16 17 18 19 20 21 22    ← Mar 18 (Tue)  cycle: Mar 16 - Mar 22
+  23 24 25 26 27 28 29    ← Mar 25 (Tue)  cycle: Mar 23 - Mar 29
+  30 31
+
+Result: 4 cycles
+  ┌──────────────────────────────────────────┐
+  │  billing: Mar  4  │  cycle: Mar 2 -  8  │
+  │  billing: Mar 11  │  cycle: Mar 9 - 15  │
+  │  billing: Mar 18  │  cycle: Mar 16 - 22 │
+  │  billing: Mar 25  │  cycle: Mar 23 - 29 │
+  └──────────────────────────────────────────┘
+```
+
+#### Car Insurance (yearly, anchor = Sep 1)
+
+```
+compute_billing_date(anchor=Sep 1, cadence="yearly", ref=Mar 2026)
+  → day = min(1, 30) = 1
+  → billing = 2026-09-01 (outside March, but cycle still shown)
+
+get_cycle_range("yearly", Mar 2026)
+  → start = 2026-01-01
+  → end   = 2026-12-31
+
+Result: 1 cycle
+  ┌─────────────────────────────────────────────┐
+  │  billing: Sep 1  │  cycle: Jan 1 - Dec 31   │
+  └─────────────────────────────────────────────┘
+```
+
+### Payment Enrichment Flow
+
+After cycles are generated for all items, `enrich_cycles_with_payments` marks which are paid:
+
+```
+All generated cycles (from above):
+  Netflix   → [(Mar 1-31)]
+  Yoga      → [(Mar 2-8), (Mar 9-15), (Mar 16-22), (Mar 23-29)]
+  Insurance → [(Jan 1 - Dec 31)]
+                    │
+                    ▼
+    ┌────────────────────────────────────────────┐
+    │  Batch query RecurrentPayment              │
+    │  WHERE recurrent_id IN (1, 2, 3)           │
+    │    AND cycle_start >= Jan 1                 │
+    │    AND cycle_end   <= Dec 31                │
+    └───────────────────┬────────────────────────┘
+                        │
+                        ▼
+    ┌────────────────────────────────────────────┐
+    │  Build index:                              │
+    │  (Netflix, Mar 1)  → txn #42              │
+    │  (Yoga, Mar 2)     → txn #50              │
+    │  (Yoga, Mar 9)     → txn #55              │
+    └───────────────────┬────────────────────────┘
+                        │
+                        ▼
+    ┌────────────────────────────────────────────┐
+    │  Apply to cycles:                          │
+    │                                            │
+    │  Netflix  Mar 1-31:  is_paid=true  txn=42  │
+    │  Yoga     Mar 2-8:   is_paid=true  txn=50  │
+    │  Yoga     Mar 9-15:  is_paid=true  txn=55  │
+    │  Yoga     Mar 16-22: is_paid=false         │
+    │  Yoga     Mar 23-29: is_paid=false         │
+    │  Insurance Jan-Dec:  is_paid=false         │
+    └────────────────────────────────────────────┘
+```
+
+### Edge Cases in Billing Date Projection
+
+```
+Anchor = Jan 31 (monthly)
+  → Feb: min(31, 28) = Feb 28      (or Feb 29 in leap year)
+  → Mar: min(31, 31) = Mar 31
+  → Apr: min(31, 30) = Apr 30
+
+Anchor = Feb 29 (yearly, leap year)
+  → 2024 (leap):     Feb 29
+  → 2025 (non-leap): min(29, 28) = Feb 28
+
+Anchor = Nov 15 (quarterly, offset=1 in Q4)
+  → Q1: Jan + 1 = Feb 15
+  → Q2: Apr + 1 = May 15
+  → Q3: Jul + 1 = Aug 15
+  → Q4: Oct + 1 = Nov 15
+```
 
 ## Transaction Lifecycle
 
