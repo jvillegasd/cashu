@@ -117,91 +117,242 @@ The `anchor_date` is a reference point that determines when billing occurs withi
 ### Cycle Generation Flow — Worked Example
 
 **Scenario**: User views March 2026. They have 3 recurrent items:
-- Netflix: monthly, anchor = 15th
-- Yoga Class: weekly, anchor = Tuesday
-- Car Insurance: yearly, anchor = Sep 1
+
+| Item | merchant | cadence | anchor_date | end_date |
+|------|----------|---------|-------------|----------|
+| #1 | Netflix | monthly | 2025-01-15 | NULL |
+| #2 | Yoga Class | weekly | 2025-01-07 (Tue) | NULL |
+| #3 | Car Insurance | yearly | 2025-09-01 | NULL |
+
+**Request**: `GET /recurrent-transactions?cycle_date=2026-03-15`
+
+#### Step 1 — Router: expiration check + dispatch
+
+For each item the router checks `end_date` before calling `generate_cycles_for_month`:
 
 ```
-GET /recurrent-transactions?cycle_date=2026-03-15
-                    │
-                    ▼
-    ┌───────────────────────────────┐
-    │  For each recurrent item:     │
-    │  Is end_date < Mar 1, 2026?   │──── Yes ──→ cycles = [] (skip)
-    │  (expired check)              │
-    └───────────┬───────────────────┘
-                │ No
-                ▼
-    ┌───────────────────────────────┐
-    │  generate_cycles_for_month()  │
-    │  (anchor_date, cadence, ref)  │
-    └───────────┬───────────────────┘
-                │
-       ┌────────┼────────┐
-       ▼        ▼        ▼
-   MONTHLY   WEEKLY   YEARLY
+router.list_recurrent_transactions()
+│
+├─ item #1 Netflix: end_date=NULL → not expired
+│   └─ generate_cycles_for_month(
+│        anchor_date = 2025-01-15,
+│        cadence     = "monthly",
+│        viewing_month = 2026-03-15
+│      )
+│
+├─ item #2 Yoga: end_date=NULL → not expired
+│   └─ generate_cycles_for_month(
+│        anchor_date = 2025-01-07,   ← a Tuesday (weekday=1)
+│        cadence     = "weekly",
+│        viewing_month = 2026-03-15
+│      )
+│
+└─ item #3 Insurance: end_date=NULL → not expired
+    └─ generate_cycles_for_month(
+         anchor_date = 2025-09-01,
+         cadence     = "yearly",
+         viewing_month = 2026-03-15
+       )
 ```
 
-#### Netflix (monthly, anchor = 15th)
+#### Step 2 — Netflix (monthly): single cycle
+
+`generate_cycles_for_month` hits the non-weekly branch and calls two helpers:
 
 ```
-compute_billing_date(anchor=Jan 15, cadence="monthly", ref=Mar 2026)
-  → day = min(15, 31) = 15
-  → billing = 2026-03-15
-
-get_cycle_range("monthly", Mar 2026)
-  → start = 2026-03-01
-  → end   = 2026-03-31
-
-Result: 1 cycle
-  ┌─────────────────────────────────────────┐
-  │  billing: Mar 15  │  cycle: Mar 1 - 31  │
-  └─────────────────────────────────────────┘
+generate_cycles_for_month(anchor=2025-01-15, cadence="monthly", viewing=2026-03-15)
+│
+├─ compute_billing_date(
+│    anchor_date = 2025-01-15,
+│    cadence     = "monthly",
+│    ref_date    = 2026-03-15
+│  )
+│  │
+│  │  # monthly branch:
+│  │  _last_day_of_month(2026, 3) → 31
+│  │  day = min(15, 31) = 15
+│  │  return date(2026, 3, 15)
+│  │
+│  └─ billing = 2026-03-15
+│
+├─ get_cycle_range(
+│    cadence  = "monthly",
+│    ref_date = 2026-03-15
+│  )
+│  │
+│  │  # monthly branch:
+│  │  start = 2026-03-15.replace(day=1) = 2026-03-01
+│  │  _month_end(2026-03-15) → date(2026, 3, 31)
+│  │  return (2026-03-01, 2026-03-31)
+│  │
+│  └─ cycle_start = 2026-03-01, cycle_end = 2026-03-31
+│
+└─ return [CycleOut(billing=Mar 15, start=Mar 1, end=Mar 31)]
 ```
 
-#### Yoga Class (weekly, anchor = Tuesday)
+#### Step 3 — Yoga Class (weekly): multiple cycles
+
+`generate_cycles_for_month` hits the weekly branch and iterates:
 
 ```
-compute_billing_date(anchor=Tue, cadence="weekly", ref=Mar 1 Sun)
-  → diff = 2 (Tue) - 6 (Sun) = -4
-  → billing = Feb 25 (before month start!)
-  → Adjust: Feb 25 + 7 = Mar 4 (first Tuesday in March)
-
-Then iterate every 7 days until past month end:
+generate_cycles_for_month(anchor=2025-01-07, cadence="weekly", viewing=2026-03-15)
+│
+├─ month_start = 2026-03-01 (Sunday, weekday=6)
+├─ month_end   = 2026-03-31
+│
+├─ Find first occurrence of anchor weekday in month:
+│   │
+│   │  compute_billing_date(
+│   │    anchor_date = 2025-01-07,     ← Tuesday (weekday=1)
+│   │    cadence     = "weekly",
+│   │    ref_date    = 2026-03-01      ← Sunday (weekday=6)
+│   │  )
+│   │  │
+│   │  │  # weekly branch:
+│   │  │  diff = 1 (Tue) - 6 (Sun) = -5
+│   │  │  return 2026-03-01 + (-5 days) = 2026-02-24
+│   │  │
+│   │  └─ current = 2026-02-24 (before month_start!)
+│   │
+│   └─ current < month_start → current += 7 → 2026-03-03 (Tuesday)
+│
+├─ Iteration 1: current = 2026-03-03 (≤ Mar 31 ✓)
+│   └─ get_cycle_range("weekly", 2026-03-03)
+│       │  start = 2026-03-03 - 1 day (weekday=1) = 2026-03-02 (Monday)
+│       │  end   = 2026-03-02 + 6 = 2026-03-08 (Sunday)
+│       └─ CycleOut(billing=Mar 3, start=Mar 2, end=Mar 8)
+│
+├─ Iteration 2: current = 2026-03-10 (≤ Mar 31 ✓)
+│   └─ get_cycle_range("weekly", 2026-03-10)
+│       └─ CycleOut(billing=Mar 10, start=Mar 9, end=Mar 15)
+│
+├─ Iteration 3: current = 2026-03-17 (≤ Mar 31 ✓)
+│   └─ get_cycle_range("weekly", 2026-03-17)
+│       └─ CycleOut(billing=Mar 17, start=Mar 16, end=Mar 22)
+│
+├─ Iteration 4: current = 2026-03-24 (≤ Mar 31 ✓)
+│   └─ get_cycle_range("weekly", 2026-03-24)
+│       └─ CycleOut(billing=Mar 24, start=Mar 23, end=Mar 29)
+│
+├─ Iteration 5: current = 2026-03-31 (≤ Mar 31 ✓)
+│   └─ get_cycle_range("weekly", 2026-03-31)
+│       └─ CycleOut(billing=Mar 31, start=Mar 30, end=Apr 5)
+│
+├─ Iteration 6: current = 2026-04-07 (> Mar 31 ✗) → stop
+│
+└─ return 5 cycles
 
   Mar 2026
   Mo Tu We Th Fr Sa Su
                      1
-   2  3  4  5  6  7  8    ← Mar 4  (Tue)  cycle: Mar 2 - Mar 8
-   9 10 11 12 13 14 15    ← Mar 11 (Tue)  cycle: Mar 9 - Mar 15
-  16 17 18 19 20 21 22    ← Mar 18 (Tue)  cycle: Mar 16 - Mar 22
-  23 24 25 26 27 28 29    ← Mar 25 (Tue)  cycle: Mar 23 - Mar 29
-  30 31
-
-Result: 4 cycles
-  ┌──────────────────────────────────────────┐
-  │  billing: Mar  4  │  cycle: Mar 2 -  8  │
-  │  billing: Mar 11  │  cycle: Mar 9 - 15  │
-  │  billing: Mar 18  │  cycle: Mar 16 - 22 │
-  │  billing: Mar 25  │  cycle: Mar 23 - 29 │
-  └──────────────────────────────────────────┘
+   2  3  4  5  6  7  8    ← billing: Mar 3   cycle: Mar 2 - Mar 8
+   9 10 11 12 13 14 15    ← billing: Mar 10  cycle: Mar 9 - Mar 15
+  16 17 18 19 20 21 22    ← billing: Mar 17  cycle: Mar 16 - Mar 22
+  23 24 25 26 27 28 29    ← billing: Mar 24  cycle: Mar 23 - Mar 29
+  30 31                   ← billing: Mar 31  cycle: Mar 30 - Apr 5
 ```
 
-#### Car Insurance (yearly, anchor = Sep 1)
+#### Step 4 — Car Insurance (yearly): single cycle
 
 ```
-compute_billing_date(anchor=Sep 1, cadence="yearly", ref=Mar 2026)
-  → day = min(1, 30) = 1
-  → billing = 2026-09-01 (outside March, but cycle still shown)
+generate_cycles_for_month(anchor=2025-09-01, cadence="yearly", viewing=2026-03-15)
+│
+├─ compute_billing_date(
+│    anchor_date = 2025-09-01,
+│    cadence     = "yearly",
+│    ref_date    = 2026-03-15
+│  )
+│  │
+│  │  # yearly branch:
+│  │  _last_day_of_month(2026, 9) → 30
+│  │  day = min(1, 30) = 1
+│  │  return date(2026, 9, 1)
+│  │
+│  └─ billing = 2026-09-01 (outside March — but cycle still shown)
+│
+├─ get_cycle_range(
+│    cadence  = "yearly",
+│    ref_date = 2026-03-15
+│  )
+│  │
+│  │  # yearly branch:
+│  │  start = 2026-03-15.replace(month=1, day=1) = 2026-01-01
+│  │  end   = 2026-03-15.replace(month=12, day=31) = 2026-12-31
+│  │
+│  └─ cycle_start = 2026-01-01, cycle_end = 2026-12-31
+│
+└─ return [CycleOut(billing=Sep 1, start=Jan 1, end=Dec 31)]
+```
 
-get_cycle_range("yearly", Mar 2026)
-  → start = 2026-01-01
-  → end   = 2026-12-31
+#### Step 5 — Router: enrich with payments
 
-Result: 1 cycle
-  ┌─────────────────────────────────────────────┐
-  │  billing: Sep 1  │  cycle: Jan 1 - Dec 31   │
-  └─────────────────────────────────────────────┘
+```
+enrich_cycles_with_payments(
+  recurrent_items = [Netflix #1, Yoga #2, Insurance #3],
+  cycles_map = {
+    1: [CycleOut(Mar 15, Mar 1-31)],
+    2: [CycleOut(Mar 3, Mar 2-8), CycleOut(Mar 10, Mar 9-15), ...],  ← 5 cycles
+    3: [CycleOut(Sep 1, Jan 1-Dec 31)],
+  },
+  uow
+)
+│
+├─ all_ids    = [1, 2, 3]
+├─ all_cycles = flatten → 7 CycleOut objects
+├─ min_start  = min(Mar 1, Mar 2, ..., Jan 1) = 2026-01-01
+├─ max_end    = max(Mar 31, ..., Dec 31)       = 2026-12-31
+│
+├─ SQL: find_by_recurrent_ids_and_cycle([1,2,3], 2026-01-01, 2026-12-31)
+│   │
+│   │  SELECT * FROM recurrent_payment
+│   │  WHERE recurrent_id IN (1, 2, 3)
+│   │    AND cycle_start >= '2026-01-01'
+│   │    AND cycle_end   <= '2026-12-31'
+│   │    AND deleted_at IS NULL
+│   │    AND tenant_id = 1
+│   │
+│   └─ returns: [
+│        RecurrentPayment(recurrent_id=1, cycle_start=Mar 1,  txn_id=42),
+│        RecurrentPayment(recurrent_id=2, cycle_start=Mar 2,  txn_id=50),
+│        RecurrentPayment(recurrent_id=2, cycle_start=Mar 9,  txn_id=55),
+│      ]
+│
+├─ Build index (dict comprehension):
+│   payment_index = {
+│     (1, 2026-03-01): 42,
+│     (2, 2026-03-02): 50,
+│     (2, 2026-03-09): 55,
+│   }
+│
+└─ Apply to each cycle:
+    cycles_map[1][0]: key=(1, Mar 1)  → FOUND → is_paid=True, txn_id=42
+    cycles_map[2][0]: key=(2, Mar 2)  → FOUND → is_paid=True, txn_id=50
+    cycles_map[2][1]: key=(2, Mar 9)  → FOUND → is_paid=True, txn_id=55
+    cycles_map[2][2]: key=(2, Mar 16) → miss  → is_paid=False
+    cycles_map[2][3]: key=(2, Mar 23) → miss  → is_paid=False
+    cycles_map[2][4]: key=(2, Mar 30) → miss  → is_paid=False
+    cycles_map[3][0]: key=(3, Jan 1)  → miss  → is_paid=False
+```
+
+#### Step 6 — Router: build response
+
+```
+For each recurrent item:
+  out = RecurrentTransactionOut.model_validate(item)
+  out.cycles = cycles_map[item.id]
+
+return PaginationResponse(
+  items = [
+    Netflix  { ..., cycles: [{billing: Mar 15, start: Mar 1,  end: Mar 31, is_paid: true,  txn: 42}] },
+    Yoga     { ..., cycles: [{billing: Mar 3,  start: Mar 2,  end: Mar 8,  is_paid: true,  txn: 50},
+                             {billing: Mar 10, start: Mar 9,  end: Mar 15, is_paid: true,  txn: 55},
+                             {billing: Mar 17, start: Mar 16, end: Mar 22, is_paid: false, txn: null},
+                             {billing: Mar 24, start: Mar 23, end: Mar 29, is_paid: false, txn: null},
+                             {billing: Mar 31, start: Mar 30, end: Apr 5,  is_paid: false, txn: null}] },
+    Insurance { ..., cycles: [{billing: Sep 1, start: Jan 1, end: Dec 31, is_paid: false, txn: null}] },
+  ],
+  total = 3, page = 1, ...
+)
 ```
 
 ### Payment Enrichment Flow
