@@ -18,7 +18,20 @@ def _month_end(ref: date) -> date:
 
 
 def get_cycle_range(cadence: str, ref_date: date) -> tuple[date, date]:
-    """Return (start, end) of the billing cycle containing ref_date."""
+    """Return the calendar boundaries (start, end) of the cycle containing ref_date.
+
+    Determines **the container** — the time period a ref_date falls within.
+    This is independent of the anchor_date; it only depends on the cadence
+    and the calendar position of ref_date.
+
+    - weekly:    Monday–Sunday of the week containing ref_date
+    - monthly:   1st–last day of the month containing ref_date
+    - quarterly: 1st of quarter start month–last day of quarter end month
+    - yearly:    Jan 1–Dec 31 of the year containing ref_date
+
+    Used by generate_cycles_for_month (to set cycle_start/cycle_end)
+    and create_payment (to determine which cycle a transaction belongs to).
+    """
     if cadence == "weekly":
         start = ref_date - timedelta(days=ref_date.weekday())  # Monday
         return start, start + timedelta(days=6)
@@ -39,9 +52,23 @@ def get_cycle_range(cadence: str, ref_date: date) -> tuple[date, date]:
 
 
 def compute_billing_date(anchor_date: date, cadence: str, ref_date: date) -> date:
-    """Compute the billing date for the cycle containing ref_date.
+    """Project the anchor_date into the cycle containing ref_date.
 
-    Projects the anchor's day/weekday into the current cycle period.
+    Determines **the point** — when the bill is due within a cycle period.
+    The anchor_date acts as a template: its day-of-week (weekly), day-of-month
+    (monthly), month-offset+day (quarterly), or month+day (yearly) is projected
+    into the cycle that ref_date falls in.
+
+    - weekly:    same weekday as anchor in the week of ref_date
+    - monthly:   anchor's day in ref_date's month (capped to month length)
+    - quarterly: anchor's month offset within its quarter, applied to current quarter
+    - yearly:    anchor's month+day in ref_date's year (day capped to month length)
+
+    The day is capped via min(anchor.day, last_day_of_month) to handle months
+    shorter than the anchor day (e.g., anchor=Jan 31 → Feb 28).
+
+    Note: for weekly, the result may fall before ref_date (negative offset)
+    if anchor's weekday is earlier in the week than ref_date's weekday.
     """
     if cadence == "weekly":
         diff = anchor_date.weekday() - ref_date.weekday()
@@ -68,12 +95,23 @@ def compute_billing_date(anchor_date: date, cadence: str, ref_date: date) -> dat
 def generate_cycles_for_month(
     anchor_date: date, cadence: str, viewing_month: date
 ) -> list[CycleOut]:
-    """Generate all billing cycles within the viewing month.
+    """Generate all CycleOut objects visible within a calendar month.
 
-    For monthly: 1 cycle.
-    For weekly: 4-5 cycles (every occurrence of the anchor weekday in the month).
-    For quarterly/yearly: 1 cycle (the current period's cycle, even if billing
-    date falls in a different month).
+    Combines compute_billing_date (the point) and get_cycle_range (the container)
+    to produce complete cycle records for display.
+
+    - weekly:              4-5 cycles. Uses compute_billing_date to find the first
+                           occurrence of anchor's weekday in the month, adjusts
+                           forward if it lands before month start, then iterates
+                           every 7 days. Each iteration calls get_cycle_range to
+                           get that week's Monday-Sunday boundaries.
+    - monthly/quarterly/yearly: 1 cycle. Calls compute_billing_date once for the
+                           billing date and get_cycle_range once for boundaries.
+                           For quarterly/yearly the billing date may fall outside
+                           the viewing month but the cycle is still returned.
+
+    Each CycleOut is returned with is_paid=False; the caller is responsible for
+    enriching with payment status via enrich_cycles_with_payments.
     """
     if cadence == "weekly":
         cycles = []
@@ -101,7 +139,16 @@ async def enrich_cycles_with_payments(
     cycles_map: dict[int, list[CycleOut]],
     uow: IUnitOfWork,
 ) -> None:
-    """Batch-query RecurrentPayment and set is_paid + transaction_id on cycles."""
+    """Batch-query RecurrentPayment records and mark cycles as paid in-place.
+
+    1. Collects all recurrent IDs and finds the min/max date range across
+       all cycles to make a single batch query.
+    2. Builds an O(1) lookup index keyed by (recurrent_id, cycle_start).
+    3. Iterates cycles_map and sets is_paid=True + transaction_id on any
+       cycle that has a matching payment record.
+
+    Mutates CycleOut objects in cycles_map directly — no return value.
+    """
     if not recurrent_items:
         return
 
@@ -136,7 +183,16 @@ async def create_payment(
     cadence: str,
     uow: IUnitOfWork,
 ) -> None:
-    """Create a RecurrentPayment record for the cycle of the transaction date."""
+    """Create a RecurrentPayment linking a transaction to a recurrent cycle.
+
+    Uses get_cycle_range(cadence, transaction_date) to determine which cycle
+    the transaction falls in, then inserts a RecurrentPayment record.
+    Protected by a unique constraint on (recurrent_id, cycle_start) — only
+    one payment per cycle is allowed.
+
+    Called by the transaction router when a transaction is created or
+    updated with a recurrent_id.
+    """
     cycle_start, cycle_end = get_cycle_range(cadence, transaction_date)
     await uow.recurrent_payments.create(
         recurrent_id=recurrent_id,
@@ -150,5 +206,9 @@ async def delete_payment_by_transaction(
     transaction_id: int,
     uow: IUnitOfWork,
 ) -> None:
-    """Delete the RecurrentPayment record linked to a transaction."""
+    """Soft-delete the RecurrentPayment linked to a transaction.
+
+    Called by the transaction router when a linked transaction is deleted
+    or its recurrent_id is changed/removed. No-op if no payment exists.
+    """
     await uow.recurrent_payments.delete_by_transaction_id(transaction_id)
