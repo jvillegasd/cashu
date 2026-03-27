@@ -12,6 +12,11 @@ def _last_day_of_month(year: int, month: int) -> int:
     return (date(year, month + 1, 1) - timedelta(days=1)).day
 
 
+def _quarter_start_month(month: int) -> int:
+    """Return the first month of the quarter containing the given month."""
+    return ((month - 1) // 3) * 3 + 1
+
+
 def _month_end(ref: date) -> date:
     """Return the last day of the month containing ref."""
     return date(ref.year, ref.month, _last_day_of_month(ref.year, ref.month))
@@ -37,7 +42,7 @@ def get_cycle_range(cadence: str, ref_date: date) -> tuple[date, date]:
         return start, start + timedelta(days=6)
 
     if cadence == "quarterly":
-        q_month = ((ref_date.month - 1) // 3) * 3 + 1
+        q_month = _quarter_start_month(ref_date.month)
         start = ref_date.replace(month=q_month, day=1)
         end_month = q_month + 2
         return start, date(
@@ -80,7 +85,7 @@ def compute_billing_date(anchor_date: date, cadence: str, ref_date: date) -> dat
 
     if cadence == "quarterly":
         anchor_q_offset = (anchor_date.month - 1) % 3
-        current_q_start = ((ref_date.month - 1) // 3) * 3 + 1
+        current_q_start = _quarter_start_month(ref_date.month)
         target_month = current_q_start + anchor_q_offset
         if target_month > 12:
             target_month -= 12
