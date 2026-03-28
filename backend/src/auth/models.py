@@ -2,6 +2,7 @@ from datetime import datetime
 from typing import TYPE_CHECKING, List, Optional
 
 from sqlalchemy import BigInteger, DateTime, ForeignKey, LargeBinary, String
+from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from src.auth.security import check_password
@@ -74,7 +75,7 @@ class AuthRefreshToken(Base):
 
 
 class UserSetting(Base):
-    """Per-user settings (timezone, language)."""
+    """Per-user settings (timezone, language, budget preferences)."""
 
     __tablename__ = "user_setting"
 
@@ -90,6 +91,18 @@ class UserSetting(Base):
     )
     language: Mapped[str] = mapped_column(
         String(5), nullable=False, default="en"
+    )
+    budget_name: Mapped[str] = mapped_column(
+        String(100), nullable=False, default="Cashu"
+    )
+    primary_currency: Mapped[str] = mapped_column(
+        String(3), nullable=False, default="USD"
+    )
+    supported_currencies: Mapped[list[str]] = mapped_column(
+        ARRAY(String(3)), nullable=False, default=list
+    )
+    currency_locale: Mapped[str] = mapped_column(
+        String(10), nullable=False, default="en-US"
     )
 
     # Relationships

@@ -227,6 +227,14 @@ class UserSettingOut(Schema):
 
     timezone: str = Field(description="User's timezone (IANA format)")
     language: str = Field(description="User's language (en, es)")
+    budget_name: str = Field(description="Budget display name")
+    primary_currency: str = Field(description="Primary currency code (e.g. USD)")
+    supported_currencies: list[str] = Field(
+        description="List of supported currency codes"
+    )
+    currency_locale: str = Field(
+        description="Locale for currency formatting (e.g. en-US)"
+    )
 
 
 class UserSettingUpdateIn(Schema):
@@ -237,6 +245,18 @@ class UserSettingUpdateIn(Schema):
     )
     language: str | None = Field(
         default=None, description="Language code (en, es)"
+    )
+    budget_name: str | None = Field(
+        default=None, max_length=100, description="Budget display name"
+    )
+    primary_currency: str | None = Field(
+        default=None, max_length=3, description="Primary currency code"
+    )
+    supported_currencies: list[str] | None = Field(
+        default=None, description="List of supported currency codes"
+    )
+    currency_locale: str | None = Field(
+        default=None, max_length=10, description="Locale for currency formatting"
     )
 
     @field_validator("language", mode="after")

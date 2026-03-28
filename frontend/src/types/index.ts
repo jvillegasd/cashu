@@ -117,6 +117,15 @@ export interface UpcomingPayment {
   label: string;
 }
 
+export interface UserSettings {
+  timezone: string;
+  language: string;
+  budgetName: string;
+  primaryCurrency: string;
+  supportedCurrencies: string[];
+  currencyLocale: string;
+}
+
 export interface SpendingBreakdown {
   category: string;
   actual: number;

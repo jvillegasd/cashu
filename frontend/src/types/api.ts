@@ -87,6 +87,15 @@ export interface ApiRecurrentTransaction {
   updated_at: string | null;
 }
 
+export interface ApiUserSettings {
+  timezone: string;
+  language: string;
+  budget_name: string;
+  primary_currency: string;
+  supported_currencies: string[];
+  currency_locale: string;
+}
+
 export interface ApiBudget {
   id: number;
   month: string;

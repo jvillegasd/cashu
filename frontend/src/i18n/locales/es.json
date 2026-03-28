@@ -1,0 +1,78 @@
+{
+  "nav": {
+    "dashboard": "Panel",
+    "transactions": "Transacciones",
+    "recurrent": "Recurrentes",
+    "budgets": "Presupuestos",
+    "accounts": "Cuentas",
+    "categories": "Categorias"
+  },
+  "userMenu": {
+    "profile": "Perfil",
+    "budgetSettings": "Config. Presupuesto",
+    "language": "Idioma",
+    "security": "Seguridad",
+    "logOut": "Cerrar Sesion"
+  },
+  "notifications": {
+    "title": "Notificaciones",
+    "new_one": "{{count}} nuevas",
+    "viewAll": "Ver todas las notificaciones"
+  },
+  "settings": {
+    "title": "Configuracion",
+    "subtitle": "Configura tu espacio de trabajo y preferencias.",
+    "tabs": {
+      "profile": "Perfil",
+      "security": "Seguridad",
+      "language": "Idioma",
+      "budget": "Presupuesto"
+    },
+    "save": "Guardar Cambios",
+    "cancel": "Cancelar",
+    "saved": {
+      "profile": "Perfil actualizado exitosamente",
+      "security": "Contrasena cambiada exitosamente",
+      "language": "Preferencias de idioma actualizadas",
+      "budget": "Configuracion de presupuesto actualizada"
+    },
+    "profile": {
+      "firstName": "Nombre",
+      "lastName": "Apellido",
+      "email": "Correo Electronico"
+    },
+    "security": {
+      "currentPassword": "Contrasena Actual",
+      "newPassword": "Nueva Contrasena",
+      "confirmPassword": "Confirmar Nueva Contrasena",
+      "currentPasswordPlaceholder": "Ingresa la contrasena actual",
+      "newPasswordPlaceholder": "Ingresa la nueva contrasena",
+      "confirmPasswordPlaceholder": "Confirma la nueva contrasena",
+      "passwordHint": "Min 8 caracteres, una mayuscula, un numero, un caracter especial."
+    },
+    "language": {
+      "appLanguage": "Idioma de la App",
+      "timezone": "Zona Horaria"
+    },
+    "budget": {
+      "budgetName": "Nombre del Presupuesto",
+      "primaryCurrency": "Moneda Principal",
+      "supportedCurrencies": "Monedas Soportadas",
+      "currencyLocale": "Formato de Moneda",
+      "addMore": "Agregar mas..."
+    }
+  },
+  "emailVerification": {
+    "message": "Por favor verifica tu correo electronico.",
+    "sentTo": "Enviamos un enlace de verificacion a",
+    "resend": "Reenviar correo",
+    "sending": "Enviando...",
+    "sent": "Correo de verificacion enviado. Revisa tu bandeja de entrada.",
+    "failed": "Error al enviar el correo de verificacion. Intenta mas tarde."
+  },
+  "common": {
+    "loading": "Cargando...",
+    "error": "Algo salio mal",
+    "noData": "Sin datos disponibles"
+  }
+}

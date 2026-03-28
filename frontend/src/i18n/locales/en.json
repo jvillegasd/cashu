@@ -1,0 +1,78 @@
+{
+  "nav": {
+    "dashboard": "Dashboard",
+    "transactions": "Transactions",
+    "recurrent": "Recurrent",
+    "budgets": "Budgets",
+    "accounts": "Accounts",
+    "categories": "Categories"
+  },
+  "userMenu": {
+    "profile": "Profile",
+    "budgetSettings": "Budget Settings",
+    "language": "Language",
+    "security": "Security",
+    "logOut": "Log Out"
+  },
+  "notifications": {
+    "title": "Notifications",
+    "new_one": "{{count}} new",
+    "viewAll": "View all notifications"
+  },
+  "settings": {
+    "title": "Settings",
+    "subtitle": "Configure your workspace and ledger preferences.",
+    "tabs": {
+      "profile": "Profile",
+      "security": "Security",
+      "language": "Language",
+      "budget": "Budget"
+    },
+    "save": "Save Changes",
+    "cancel": "Cancel",
+    "saved": {
+      "profile": "Profile updated successfully",
+      "security": "Password changed successfully",
+      "language": "Language preferences updated",
+      "budget": "Budget settings updated"
+    },
+    "profile": {
+      "firstName": "First Name",
+      "lastName": "Last Name",
+      "email": "Email"
+    },
+    "security": {
+      "currentPassword": "Current Password",
+      "newPassword": "New Password",
+      "confirmPassword": "Confirm New Password",
+      "currentPasswordPlaceholder": "Enter current password",
+      "newPasswordPlaceholder": "Enter new password",
+      "confirmPasswordPlaceholder": "Confirm new password",
+      "passwordHint": "Min 8 characters, one uppercase, one number, one special character."
+    },
+    "language": {
+      "appLanguage": "App Language",
+      "timezone": "Timezone"
+    },
+    "budget": {
+      "budgetName": "Budget's Name",
+      "primaryCurrency": "Primary Currency",
+      "supportedCurrencies": "Supported Currencies",
+      "currencyLocale": "Currency Locale",
+      "addMore": "Add more..."
+    }
+  },
+  "emailVerification": {
+    "message": "Please verify your email address.",
+    "sentTo": "We sent a verification link to",
+    "resend": "Resend email",
+    "sending": "Sending...",
+    "sent": "Verification email sent. Check your inbox.",
+    "failed": "Failed to send verification email. Try again later."
+  },
+  "common": {
+    "loading": "Loading...",
+    "error": "Something went wrong",
+    "noData": "No data available"
+  }
+}
