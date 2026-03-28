@@ -148,7 +148,7 @@ function LanguageSection() {
             className={cn(inputClass, "appearance-none cursor-pointer")}
           >
             <option value="en">English</option>
-            <option value="es">Espanol</option>
+            <option value="es">Español</option>
           </select>
           <span className="material-symbols-outlined absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-on-surface-variant">expand_more</span>
         </div>

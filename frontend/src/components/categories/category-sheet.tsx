@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -27,14 +28,14 @@ function showSuccessToast(title: string, subtitle: string) {
   ), { position: "bottom-left", duration: 4000 });
 }
 
-function showErrorToast(message: string) {
+function showErrorToast(message: string, title?: string) {
   toast.custom(() => (
     <div className="flex items-center gap-4 bg-surface-container-lowest shadow-ambient p-4 pr-6 rounded-xl border-l-4 border-error">
       <div className="w-10 h-10 bg-error-container rounded-lg flex items-center justify-center shrink-0">
         <span className="material-symbols-outlined text-on-error-container font-bold">error</span>
       </div>
       <div className="flex flex-col">
-        <p className="text-on-surface font-bold text-sm tracking-tight">Validation Error</p>
+        <p className="text-on-surface font-bold text-sm tracking-tight">{title ?? "Validation Error"}</p>
         <p className="text-on-surface-variant text-xs font-medium">{message}</p>
       </div>
     </div>
@@ -42,6 +43,7 @@ function showErrorToast(message: string) {
 }
 
 export function CategorySheet({ open, onOpenChange, category }: CategorySheetProps) {
+  const { t } = useTranslation();
   const isEditing = !!category;
   const { data: categoryGroups = [] } = useAllCategoryGroups();
   const createCategory = useCreateCategory();
@@ -65,8 +67,8 @@ export function CategorySheet({ open, onOpenChange, category }: CategorySheetPro
 
   function handleSave() {
     if (!name.trim()) {
-      setError("Category name is required");
-      showErrorToast("Category name is required");
+      setError(t("categories.sheet.nameRequired"));
+      showErrorToast(t("categories.sheet.nameRequired"), t("common.validationError"));
       return;
     }
     const payload = {
@@ -79,9 +81,9 @@ export function CategorySheet({ open, onOpenChange, category }: CategorySheetPro
     const callbacks = {
       onSuccess: () => {
         onOpenChange(false);
-        showSuccessToast(isEditing ? "Category Updated" : "Category Created", name);
+        showSuccessToast(isEditing ? t("categories.sheet.updated") : t("categories.sheet.created"), name);
       },
-      onError: () => showErrorToast("Failed to save category"),
+      onError: () => showErrorToast(t("categories.sheet.saveFailed"), t("common.validationError")),
     };
     if (isEditing) {
       updateCategory.mutate({ id: category!.id, ...payload }, callbacks);
@@ -97,7 +99,7 @@ export function CategorySheet({ open, onOpenChange, category }: CategorySheetPro
       <SheetContent side="right" showCloseButton={false} className="w-full max-w-md bg-surface-container-lowest p-0 flex flex-col border-l border-outline-variant/15">
         <SheetHeader className="px-8 pt-10 pb-6 flex flex-row justify-between items-center space-y-0">
           <SheetTitle className="text-2xl font-extrabold tracking-tight text-on-surface">
-            {isEditing ? "Edit Category" : "Create Category"}
+            {isEditing ? t("categories.sheet.editTitle") : t("categories.sheet.createTitle")}
           </SheetTitle>
           <button onClick={() => onOpenChange(false)} className="p-2 hover:bg-surface-container-low rounded-lg transition-colors">
             <span className="material-symbols-outlined text-on-surface-variant">close</span>
@@ -107,12 +109,12 @@ export function CategorySheet({ open, onOpenChange, category }: CategorySheetPro
         <div className="flex-1 px-8 overflow-y-auto space-y-6 py-4">
           {/* Name */}
           <div className="space-y-2">
-            <label className="text-xs font-bold text-on-surface-variant uppercase tracking-widest">Category Name</label>
+            <label className="text-xs font-bold text-on-surface-variant uppercase tracking-widest">{t("categories.sheet.categoryName")}</label>
             <input
               value={name}
               onChange={(e) => { setName(e.target.value); setError(""); }}
               className={cn(inputClass, error && "ring-2 ring-error/30")}
-              placeholder="e.g. Groceries, Rent"
+              placeholder={t("categories.sheet.categoryNamePlaceholder")}
               type="text"
             />
             {error && <p className="text-xs font-medium text-error">{error}</p>}
@@ -120,26 +122,26 @@ export function CategorySheet({ open, onOpenChange, category }: CategorySheetPro
 
           {/* Description */}
           <div className="space-y-2">
-            <label className="text-xs font-bold text-on-surface-variant uppercase tracking-widest">Description</label>
+            <label className="text-xs font-bold text-on-surface-variant uppercase tracking-widest">{t("categories.sheet.description")}</label>
             <textarea
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               className={cn(inputClass, "resize-none")}
-              placeholder="Briefly describe this category..."
+              placeholder={t("categories.sheet.descriptionPlaceholder")}
               rows={4}
             />
           </div>
 
           {/* Category Group */}
           <div className="space-y-2">
-            <label className="text-xs font-bold text-on-surface-variant uppercase tracking-widest">Category Group</label>
+            <label className="text-xs font-bold text-on-surface-variant uppercase tracking-widest">{t("categories.sheet.categoryGroup")}</label>
             <div className="relative">
               <select
                 value={groupId}
                 onChange={(e) => setGroupId(e.target.value)}
                 className={cn(inputClass, "appearance-none cursor-pointer")}
               >
-                <option value="">None (Ungrouped)</option>
+                <option value="">{t("categories.sheet.noneUngrouped")}</option>
                 {categoryGroups.map((g: CategoryGroup) => (
                   <option key={g.id} value={String(g.id)}>{g.name}</option>
                 ))}
@@ -152,22 +154,22 @@ export function CategorySheet({ open, onOpenChange, category }: CategorySheetPro
             /* Inherited Settings (read-only) */
             <div className="border-t border-outline-variant/15 pt-4 space-y-3">
               <p className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant">
-                Inherited from {selectedGroup.name}
+                {`${t("categories.sheet.inheritedFrom")} ${selectedGroup.name}`}
               </p>
               <div className="flex items-center justify-between py-2">
-                <span className="text-sm text-on-surface">Treat as Income</span>
+                <span className="text-sm text-on-surface">{t("categories.sheet.treatAsIncome")}</span>
                 <span className={cn("text-xs font-bold uppercase", treatAsIncome ? "text-on-tertiary-fixed-variant" : "text-on-surface-variant")}>
-                  {treatAsIncome ? "Yes" : "No"}
+                  {treatAsIncome ? t("categories.sheet.yes") : t("categories.sheet.no")}
                 </span>
               </div>
               <div className="flex items-center justify-between py-2">
-                <span className="text-sm text-on-surface">Hidden from Tracking</span>
+                <span className="text-sm text-on-surface">{t("categories.sheet.hiddenFromTracking")}</span>
                 <span className={cn("text-xs font-bold uppercase", hidden ? "text-error" : "text-on-surface-variant")}>
-                  {hidden ? "Yes" : "No"}
+                  {hidden ? t("categories.sheet.yes") : t("categories.sheet.no")}
                 </span>
               </div>
               <p className="text-[10px] text-on-surface-variant">
-                These settings are managed at the category group level.
+                {t("categories.sheet.managedAtGroupLevel")}
               </p>
             </div>
           ) : (
@@ -175,8 +177,8 @@ export function CategorySheet({ open, onOpenChange, category }: CategorySheetPro
             <>
               <div className="flex items-center justify-between gap-4 py-4 border-t border-outline-variant/15">
                 <div>
-                  <p className="text-sm font-semibold text-on-surface">Treat as Income</p>
-                  <p className="text-xs text-on-surface-variant">Record credits instead of debits.</p>
+                  <p className="text-sm font-semibold text-on-surface">{t("categories.sheet.treatAsIncome")}</p>
+                  <p className="text-xs text-on-surface-variant">{t("categories.sheet.recordCredits")}</p>
                 </div>
                 <button
                   onClick={() => setOwnTreatAsIncome(!ownTreatAsIncome)}
@@ -187,8 +189,8 @@ export function CategorySheet({ open, onOpenChange, category }: CategorySheetPro
               </div>
               <div className="flex items-center justify-between gap-4 py-4 border-t border-outline-variant/15">
                 <div>
-                  <p className="text-sm font-semibold text-on-surface">Hide from Tracking</p>
-                  <p className="text-xs text-on-surface-variant">Exclude from reports and budgets.</p>
+                  <p className="text-sm font-semibold text-on-surface">{t("categories.sheet.hideFromTracking")}</p>
+                  <p className="text-xs text-on-surface-variant">{t("categories.sheet.excludeFromReports")}</p>
                 </div>
                 <button
                   onClick={() => setOwnHidden(!ownHidden)}
@@ -203,10 +205,10 @@ export function CategorySheet({ open, onOpenChange, category }: CategorySheetPro
 
         <div className="px-8 py-8 border-t border-outline-variant/10 flex flex-col gap-3">
           <button onClick={handleSave} disabled={isSaving} className="w-full py-4 bg-primary-container text-on-primary font-bold text-sm rounded-lg hover:shadow-lg transition-all active:scale-[0.98] uppercase tracking-widest disabled:opacity-60">
-            {isSaving ? "Saving..." : isEditing ? "Update Category" : "Create Category"}
+            {isSaving ? t("common.saving") : isEditing ? t("categories.sheet.updateCategory") : t("categories.sheet.createCategory")}
           </button>
           <button onClick={() => onOpenChange(false)} className="w-full py-3 text-on-surface-variant font-bold text-sm rounded-lg hover:bg-surface-container-low transition-all uppercase tracking-widest">
-            Cancel
+            {t("common.cancel")}
           </button>
         </div>
       </SheetContent>

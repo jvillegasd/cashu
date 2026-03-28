@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslation } from "react-i18next";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import { formatCurrency } from "@/lib/currency";
@@ -13,6 +14,7 @@ interface DeleteAccountDialogProps {
 }
 
 export function DeleteAccountDialog({ open, onOpenChange, account }: DeleteAccountDialogProps) {
+  const { t } = useTranslation();
   const deleteAccount = useDeleteAccount();
 
   function handleDelete() {
@@ -26,7 +28,7 @@ export function DeleteAccountDialog({ open, onOpenChange, account }: DeleteAccou
               <span className="material-symbols-outlined text-on-tertiary-fixed font-bold">check</span>
             </div>
             <div className="flex flex-col">
-              <p className="text-on-surface font-bold text-sm tracking-tight">Account Deleted</p>
+              <p className="text-on-surface font-bold text-sm tracking-tight">{t("accounts.deleteDialog.deleted")}</p>
               <p className="text-on-surface-variant text-xs font-medium">{account?.name}</p>
             </div>
           </div>
@@ -44,16 +46,16 @@ export function DeleteAccountDialog({ open, onOpenChange, account }: DeleteAccou
           <div className="w-14 h-14 bg-error-container flex items-center justify-center mb-6 rounded-lg">
             <span className="material-symbols-outlined text-error text-[28px]">delete</span>
           </div>
-          <h2 className="text-2xl font-bold text-on-surface mb-3">Delete Account?</h2>
+          <h2 className="text-2xl font-bold text-on-surface mb-3">{t("accounts.deleteDialog.title")}</h2>
           <p className="text-on-surface-variant leading-relaxed mb-8">
-            Are you sure you want to delete this account? This action cannot be undone and will affect your reports.
+            {t("accounts.deleteDialog.message")}
           </p>
           <div className="w-full grid grid-cols-2 gap-3">
             <button
               onClick={() => onOpenChange(false)}
               className="w-full py-3 rounded-lg text-on-surface font-semibold hover:bg-surface-container-low transition-colors bg-surface-container-low"
             >
-              Cancel
+              {t("common.cancel")}
             </button>
             <button
               onClick={handleDelete}

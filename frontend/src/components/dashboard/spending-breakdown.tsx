@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { usePeriodSummary, useSpendingBreakdown } from "@/hooks/use-dashboard";
 import { formatCurrency } from "@/lib/currency";
 import type { SpendingBreakdown as BreakdownItem } from "@/types";
@@ -31,6 +32,7 @@ function BarSegment({ item, color, total }: { item: BreakdownItem; color: string
 
 
 export function SpendingBreakdown() {
+  const { t } = useTranslation();
   const { data: summary } = usePeriodSummary();
   const { data: breakdown, isLoading } = useSpendingBreakdown();
 
@@ -60,7 +62,7 @@ export function SpendingBreakdown() {
     return (
       <section className="bg-surface-container-lowest shadow-ambient rounded-xl p-8 h-full flex flex-col" data-testid="spending-breakdown-empty">
         <h2 className="text-xs font-bold uppercase tracking-widest text-on-surface-variant mb-10">
-          Spending Breakdown
+          {t("dashboard.spendingBreakdown.title")}
         </h2>
         <div className="flex-1 flex flex-col items-center justify-center text-center">
           <div className="w-16 h-16 bg-surface-container-low rounded-xl flex items-center justify-center mb-6">
@@ -68,9 +70,9 @@ export function SpendingBreakdown() {
               bar_chart
             </span>
           </div>
-          <h3 className="text-lg font-bold text-on-surface mb-2">No spending data yet</h3>
+          <h3 className="text-lg font-bold text-on-surface mb-2">{t("dashboard.spendingBreakdown.emptyTitle")}</h3>
           <p className="text-sm text-on-surface-variant max-w-sm">
-            Once you add transactions and categories, your income and expense breakdown will appear here.
+            {t("dashboard.spendingBreakdown.emptyDescription")}
           </p>
         </div>
       </section>
@@ -81,7 +83,7 @@ export function SpendingBreakdown() {
     <section className="bg-surface-container-lowest shadow-ambient rounded-xl p-8 h-full">
       <div className="mb-10">
         <h2 className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">
-          Spending Breakdown
+          {t("dashboard.spendingBreakdown.title")}
         </h2>
       </div>
 
@@ -91,7 +93,7 @@ export function SpendingBreakdown() {
         <div>
           <div className="flex justify-between items-end mb-3">
             <span className="text-xs font-black uppercase text-on-tertiary-fixed-variant">
-              Income
+              {t("common.income")}
             </span>
             <div className="text-right">
               <span className="text-xl font-black">
@@ -121,7 +123,7 @@ export function SpendingBreakdown() {
         <div>
           <div className="flex justify-between items-end mb-3">
             <span className="text-xs font-black uppercase text-error">
-              Expenses
+              {t("common.expenses")}
             </span>
             <div className="text-right">
               <span className="text-xl font-black">
@@ -149,10 +151,10 @@ export function SpendingBreakdown() {
         {/* Income categories */}
         <div>
           <div className="grid grid-cols-12 gap-4 text-[10px] font-black uppercase tracking-widest text-on-surface-variant mb-4 pb-2 border-b border-outline-variant/15">
-            <div className="col-span-6">Income Category</div>
-            <div className="col-span-2 text-right">Actual</div>
-            <div className="col-span-2 text-right">Projected</div>
-            <div className="col-span-2 text-right">% Total</div>
+            <div className="col-span-6">{t("dashboard.spendingBreakdown.incomeCategory")}</div>
+            <div className="col-span-2 text-right">{t("dashboard.spendingBreakdown.actual")}</div>
+            <div className="col-span-2 text-right">{t("dashboard.spendingBreakdown.projected")}</div>
+            <div className="col-span-2 text-right">{t("dashboard.spendingBreakdown.percentTotal")}</div>
           </div>
           <div className="space-y-6">
             {incomeBreakdown.map((item, idx) => {
@@ -183,10 +185,10 @@ export function SpendingBreakdown() {
         {/* Expense categories */}
         <div>
           <div className="grid grid-cols-12 gap-4 text-[10px] font-black uppercase tracking-widest text-on-surface-variant mb-4 pb-2 border-b border-outline-variant/15">
-            <div className="col-span-6">Expense Category</div>
-            <div className="col-span-2 text-right">Actual</div>
-            <div className="col-span-2 text-right">Budget</div>
-            <div className="col-span-2 text-right">% Total</div>
+            <div className="col-span-6">{t("dashboard.spendingBreakdown.expenseCategory")}</div>
+            <div className="col-span-2 text-right">{t("dashboard.spendingBreakdown.actual")}</div>
+            <div className="col-span-2 text-right">{t("dashboard.spendingBreakdown.budget")}</div>
+            <div className="col-span-2 text-right">{t("dashboard.spendingBreakdown.percentTotal")}</div>
           </div>
           <div className="space-y-6">
             {expenseBreakdown.map((item, idx) => {

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -40,14 +41,14 @@ function showSuccessToast(title: string, subtitle: string) {
   ), { position: "bottom-left", duration: 4000 });
 }
 
-function showErrorToast(message: string) {
+function showErrorToast(title: string, message: string) {
   toast.custom(() => (
     <div className="flex items-center gap-4 bg-surface-container-lowest shadow-ambient p-4 pr-6 rounded-xl border-l-4 border-error">
       <div className="w-10 h-10 bg-error-container rounded-lg flex items-center justify-center shrink-0">
         <span className="material-symbols-outlined text-on-error-container font-bold">error</span>
       </div>
       <div className="flex flex-col">
-        <p className="text-on-surface font-bold text-sm tracking-tight">Validation Error</p>
+        <p className="text-on-surface font-bold text-sm tracking-tight">{title}</p>
         <p className="text-on-surface-variant text-xs font-medium">{message}</p>
       </div>
     </div>
@@ -70,6 +71,7 @@ function RecurrenceOptionsView({
   recurrentItems: RecurrentTransaction[];
   takenIds: Set<number>;
 }) {
+  const { t } = useTranslation();
   const [search, setSearch] = useState("");
 
   const filtered = recurrentItems.filter((rt) =>
@@ -78,7 +80,7 @@ function RecurrenceOptionsView({
 
   function handleLink(rt: RecurrentTransaction) {
     onLink(rt.id);
-    showSuccessToast("Transaction Linked", `Linked to "${rt.merchant}" recurring plan`);
+    showSuccessToast(t("transactions.editSheet.linked"), `${rt.merchant}`);
   }
 
   return (
@@ -91,7 +93,7 @@ function RecurrenceOptionsView({
             className="flex items-center gap-2 text-on-surface-variant hover:text-on-surface transition-colors"
           >
             <span className="material-symbols-outlined text-lg">arrow_back</span>
-            <span className="text-xs font-semibold uppercase tracking-widest">Back to Transaction Details</span>
+            <span className="text-xs font-semibold uppercase tracking-widest">{t("transactions.editSheet.backToDetails")}</span>
           </button>
           <button
             onClick={onClose}
@@ -100,7 +102,7 @@ function RecurrenceOptionsView({
             <span className="material-symbols-outlined text-on-surface-variant">close</span>
           </button>
         </div>
-        <h2 className="text-2xl font-light tracking-tight text-on-surface">Recurrence Options</h2>
+        <h2 className="text-2xl font-light tracking-tight text-on-surface">{t("transactions.editSheet.recurrenceOptions")}</h2>
       </div>
 
       {/* Content */}
@@ -108,7 +110,7 @@ function RecurrenceOptionsView({
         {/* Info Card */}
         <div className="bg-surface-container-low p-5 rounded-lg border border-outline-variant/15">
           <p className="text-sm text-on-surface-variant leading-relaxed">
-            Set up this transaction to repeat automatically or link it to an existing recurring plan to keep your ledger organized.
+            {t("transactions.editSheet.recurrenceDescription")}
           </p>
         </div>
 
@@ -116,7 +118,7 @@ function RecurrenceOptionsView({
           {/* Create New */}
           <div className="space-y-3">
             <label className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant">
-              New Plan
+              {t("transactions.editSheet.newPlan")}
             </label>
             <button
               onClick={onCreateNew}
@@ -125,14 +127,14 @@ function RecurrenceOptionsView({
               <span className="material-symbols-outlined text-primary-container transition-transform group-hover:scale-110">
                 add_circle
               </span>
-              Create New Recurring Item
+              {t("transactions.editSheet.createNewRecurring")}
             </button>
           </div>
 
           {/* Link Existing */}
           <div className="space-y-3">
             <label className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant">
-              Link to Existing Recurring Item
+              {t("transactions.editSheet.linkToExisting")}
             </label>
             <div className="relative mb-3">
               <span className="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant text-lg">
@@ -142,14 +144,14 @@ function RecurrenceOptionsView({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 className="w-full bg-surface-container-low border-none rounded-lg py-3 pl-12 pr-10 text-on-surface focus:ring-2 focus:ring-primary-container/10 transition-shadow placeholder:text-surface-dim text-sm outline-none"
-                placeholder="Search recurring plans..."
+                placeholder={t("transactions.editSheet.searchPlans")}
                 type="text"
               />
             </div>
             <div className="bg-surface-container-low rounded-xl overflow-hidden border border-outline-variant/15">
               {filtered.length === 0 ? (
                 <div className="p-6 text-center text-sm text-on-surface-variant">
-                  No recurring plans found
+                  {t("transactions.editSheet.noPlansFound")}
                 </div>
               ) : (
                 filtered.map((rt, i) => {
@@ -167,10 +169,10 @@ function RecurrenceOptionsView({
                       <div className="flex flex-col">
                         <span className="text-on-surface font-medium text-sm">{rt.merchant}</span>
                         <span className="text-[10px] text-on-surface-variant uppercase tracking-tight">
-                          Every {rt.cadence} &bull; Due: {rt.cycles[0]?.billingDate ?? rt.anchorDate}
+                          {t("transactions.editSheet.every")} {rt.cadence} &bull; {t("transactions.editSheet.due")}: {rt.cycles[0]?.billingDate ?? rt.anchorDate}
                         </span>
                         {taken && (
-                          <span className="text-[10px] text-error font-medium mt-0.5">Already linked this cycle</span>
+                          <span className="text-[10px] text-error font-medium mt-0.5">{t("transactions.editSheet.alreadyLinked")}</span>
                         )}
                       </div>
                       <span className="text-on-surface font-semibold text-sm">
@@ -191,7 +193,7 @@ function RecurrenceOptionsView({
           onClick={onBack}
           className="w-full py-4 bg-secondary-container text-on-secondary-container font-medium rounded-lg hover:bg-surface-container-high transition-all"
         >
-          Cancel
+          {t("common.cancel")}
         </button>
       </div>
     </>
@@ -221,6 +223,7 @@ function CreateRecurrentView({
   allCategories: { id: number; name: string }[];
   allAccounts: { id: number; name: string }[];
 }) {
+  const { t } = useTranslation();
   const createRecurrent = useCreateRecurrent();
   const [merchant, setMerchant] = useState(transaction.payee);
   const [cadence, setCadence] = useState("Monthly");
@@ -240,22 +243,22 @@ function CreateRecurrentView({
     const newErrors: RecurrentErrors = {};
 
     if (!merchant.trim()) {
-      newErrors.merchant = "Merchant name is required";
+      newErrors.merchant = t("transactions.addSheet.payeeRequired");
     }
     if (!anchorDate) {
-      newErrors.anchorDate = "Anchor date is required";
+      newErrors.anchorDate = t("transactions.addSheet.dateRequired");
     }
     if (!startDate) {
-      newErrors.startDate = "Start date is required";
+      newErrors.startDate = t("transactions.addSheet.dateRequired");
     }
     if (endDate && startDate && endDate < startDate) {
-      newErrors.endDate = "End date must be after start date";
+      newErrors.endDate = t("transactions.addSheet.dateRequired");
     }
 
     setErrors(newErrors);
 
     if (Object.keys(newErrors).length > 0) {
-      showErrorToast(Object.values(newErrors)[0]!);
+      showErrorToast(t("common.validationError"), Object.values(newErrors)[0]!);
       return false;
     }
     return true;
@@ -277,9 +280,9 @@ function CreateRecurrentView({
     createRecurrent.mutate(payload, {
       onSuccess: (data) => {
         onLink(data.id);
-        showSuccessToast("Recurrent item created", `${merchant} — ${cadence}`);
+        showSuccessToast(t("transactions.editSheet.recurrentCreated"), `${merchant} — ${cadence}`);
       },
-      onError: () => showErrorToast("Failed to create recurrent item"),
+      onError: () => showErrorToast(t("transactions.editSheet.recurrentCreateFailed"), t("transactions.editSheet.recurrentCreateFailed")),
     });
   }
 
@@ -296,7 +299,7 @@ function CreateRecurrentView({
             className="flex items-center gap-2 text-on-surface-variant hover:text-on-surface transition-colors"
           >
             <span className="material-symbols-outlined text-lg">arrow_back</span>
-            <span className="text-xs font-semibold uppercase tracking-widest">Back to Options</span>
+            <span className="text-xs font-semibold uppercase tracking-widest">{t("transactions.editSheet.backToOptions")}</span>
           </button>
           <button
             onClick={onClose}
@@ -306,8 +309,8 @@ function CreateRecurrentView({
           </button>
         </div>
         <div>
-          <h2 className="text-2xl font-bold tracking-tight text-on-surface">New Recurrent Transaction</h2>
-          <p className="text-sm text-on-surface-variant mt-1">Configure your automated ledger entry.</p>
+          <h2 className="text-2xl font-bold tracking-tight text-on-surface">{t("transactions.editSheet.newRecurrentTransaction")}</h2>
+          <p className="text-sm text-on-surface-variant mt-1">{t("transactions.editSheet.configureEntry")}</p>
         </div>
       </div>
 
@@ -315,12 +318,12 @@ function CreateRecurrentView({
       <div className="flex-1 overflow-y-auto p-8 pt-4 space-y-8">
         {/* Merchant */}
         <div className="space-y-2">
-          <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Merchant Name</label>
+          <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">{t("recurrent.sheet.merchantName")}</label>
           <input
             value={merchant}
             onChange={(e) => { setMerchant(e.target.value); clearError("merchant"); }}
             className={cn(inputBase, errors.merchant && inputError)}
-            placeholder="e.g. Netflix, Amazon Prime"
+            placeholder={t("recurrent.sheet.merchantPlaceholder")}
             type="text"
           />
           {errors.merchant && <p className="text-xs font-medium text-error">{errors.merchant}</p>}
@@ -329,20 +332,20 @@ function CreateRecurrentView({
         {/* Cadence & Initial Date */}
         <div className="grid grid-cols-2 gap-4">
           <div className="space-y-2">
-            <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Repeating Cadence</label>
+            <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">{t("recurrent.sheet.repeatingCadence")}</label>
             <select
               value={cadence}
               onChange={(e) => setCadence(e.target.value)}
               className={cn(inputBase, "appearance-none")}
             >
-              <option>Weekly</option>
-              <option>Monthly</option>
-              <option>Quarterly</option>
-              <option>Yearly</option>
+              <option value="Weekly">{t("common.weekly")}</option>
+              <option value="Monthly">{t("common.monthly")}</option>
+              <option value="Quarterly">{t("common.quarterly")}</option>
+              <option value="Yearly">{t("common.yearly")}</option>
             </select>
           </div>
           <div className="space-y-2">
-            <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Anchor Date</label>
+            <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">{t("recurrent.sheet.anchorDate")}</label>
             <input
               value={anchorDate}
               onChange={(e) => { setAnchorDate(e.target.value); clearError("anchorDate"); }}
@@ -356,7 +359,7 @@ function CreateRecurrentView({
         {/* Category & Account */}
         <div className="grid grid-cols-2 gap-4">
           <div className="space-y-2">
-            <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Category</label>
+            <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">{t("common.category")}</label>
             <select
               value={category}
               onChange={(e) => setCategory(e.target.value)}
@@ -368,7 +371,7 @@ function CreateRecurrentView({
             </select>
           </div>
           <div className="space-y-2">
-            <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Paid From</label>
+            <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">{t("recurrent.sheet.paidFrom")}</label>
             <select
               value={account}
               onChange={(e) => setAccount(e.target.value)}
@@ -383,14 +386,14 @@ function CreateRecurrentView({
 
         {/* Duration */}
         <div className="space-y-2">
-          <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Duration</label>
+          <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">{t("recurrent.sheet.duration")}</label>
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1">
               <input
                 value={startDate}
                 onChange={(e) => { setStartDate(e.target.value); clearError("startDate"); }}
                 className={cn(inputBase, errors.startDate && inputError)}
-                placeholder="Start Date"
+                placeholder={t("recurrent.sheet.startDate")}
                 type="date"
               />
               {errors.startDate && <p className="text-xs font-medium text-error">{errors.startDate}</p>}
@@ -400,7 +403,7 @@ function CreateRecurrentView({
                 value={endDate}
                 onChange={(e) => { setEndDate(e.target.value); clearError("endDate"); }}
                 className={cn(inputBase, errors.endDate && inputError)}
-                placeholder="End Date (Optional)"
+                placeholder={t("recurrent.sheet.endDateOptional")}
                 type="date"
               />
               {errors.endDate && <p className="text-xs font-medium text-error">{errors.endDate}</p>}
@@ -410,12 +413,12 @@ function CreateRecurrentView({
 
         {/* Notes */}
         <div className="space-y-2">
-          <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Notes</label>
+          <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">{t("common.notes")}</label>
           <textarea
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             className={cn(inputBase, "resize-none")}
-            placeholder="Add any specific details or billing notes..."
+            placeholder={t("recurrent.sheet.notesPlaceholder")}
             rows={3}
           />
         </div>
@@ -428,13 +431,13 @@ function CreateRecurrentView({
           className="flex-1 py-4 bg-primary-container text-on-primary font-medium rounded-lg hover:shadow-lg transition-all flex items-center justify-center gap-2"
         >
           <span className="material-symbols-outlined text-sm">save</span>
-          Save Transaction
+          {t("transactions.addSheet.saveTransaction")}
         </button>
         <button
           onClick={onBack}
           className="px-6 py-4 bg-secondary-container text-on-secondary-container font-medium rounded-lg hover:bg-surface-container-high transition-all"
         >
-          Cancel
+          {t("common.cancel")}
         </button>
       </div>
     </>
@@ -443,6 +446,7 @@ function CreateRecurrentView({
 
 /* ─── Main Update Transaction Sheet ─── */
 export function UpdateTransactionSheet({ open, onOpenChange, transaction }: UpdateTransactionSheetProps) {
+  const { t } = useTranslation();
   const { data: categoryGroups = [] } = useAllCategoryGroups();
   const { data: accountsList = [] } = useAllAccounts();
   const { data: recurrentData } = useRecurrentTransactions({
@@ -512,19 +516,19 @@ export function UpdateTransactionSheet({ open, onOpenChange, transaction }: Upda
 
   function handleUnlink() {
     setLinkedRecurrentId(null);
-    showSuccessToast("Unlinked", "Transaction is no longer recurring");
+    showSuccessToast(t("transactions.editSheet.unlinked"), t("transactions.editSheet.unlinkMessage"));
   }
 
   function validate(): boolean {
     const newErrors: FormErrors = {};
     const parsed = parseFloat(amount);
-    if (!amount || isNaN(parsed) || parsed <= 0) newErrors.amount = "Enter a valid amount";
-    if (!payee.trim()) newErrors.payee = "Payee is required";
-    if (!date) newErrors.date = "Date is required";
-    if (!account) newErrors.account = "Account is required";
+    if (!amount || isNaN(parsed) || parsed <= 0) newErrors.amount = t("transactions.addSheet.amountRequired");
+    if (!payee.trim()) newErrors.payee = t("transactions.addSheet.payeeRequired");
+    if (!date) newErrors.date = t("transactions.addSheet.dateRequired");
+    if (!account) newErrors.account = t("transactions.addSheet.accountRequired");
     setErrors(newErrors);
     if (Object.keys(newErrors).length > 0) {
-      showErrorToast(Object.values(newErrors)[0]!);
+      showErrorToast(t("common.validationError"), Object.values(newErrors)[0]!);
       return false;
     }
     return true;
@@ -549,9 +553,9 @@ export function UpdateTransactionSheet({ open, onOpenChange, transaction }: Upda
       {
         onSuccess: () => {
           onOpenChange(false);
-          showSuccessToast("Transaction Updated", `${formatCurrency(parsed)} — ${payee}`);
+          showSuccessToast(t("transactions.editSheet.updated"), `${formatCurrency(parsed)} — ${payee}`);
         },
-        onError: () => showErrorToast("Failed to update transaction"),
+        onError: () => showErrorToast(t("transactions.editSheet.updateFailed"), t("transactions.editSheet.updateFailed")),
       },
     );
   }
@@ -594,7 +598,7 @@ export function UpdateTransactionSheet({ open, onOpenChange, transaction }: Upda
           <>
             <SheetHeader className="p-8 pb-4 flex flex-row justify-between items-center space-y-0">
               <SheetTitle className="text-2xl font-light tracking-tight text-on-surface">
-                Edit Transaction
+                {t("transactions.editSheet.title")}
               </SheetTitle>
               <button
                 onClick={handleClose}
@@ -608,7 +612,7 @@ export function UpdateTransactionSheet({ open, onOpenChange, transaction }: Upda
               {/* Amount */}
               <div className="space-y-4">
                 <div className="flex justify-between items-center">
-                  <label className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant">Amount</label>
+                  <label className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant">{t("common.amount")}</label>
                   <div className="flex items-center gap-2">
                     <div className="flex bg-surface-container-low rounded-lg p-1">
                       <button
@@ -617,14 +621,14 @@ export function UpdateTransactionSheet({ open, onOpenChange, transaction }: Upda
                           "px-3 py-1 rounded text-xs font-medium transition-all",
                           type === "expense" ? "bg-surface-container-lowest shadow-sm text-on-surface" : "text-on-surface-variant hover:text-on-surface"
                         )}
-                      >Money Out</button>
+                      >{t("common.moneyOut")}</button>
                       <button
                         onClick={() => setType("income")}
                         className={cn(
                           "px-3 py-1 rounded text-xs font-medium transition-all",
                           type === "income" ? "bg-surface-container-lowest shadow-sm text-on-surface" : "text-on-surface-variant hover:text-on-surface"
                         )}
-                      >Money In</button>
+                      >{t("common.moneyIn")}</button>
                     </div>
                     <select className="bg-surface-container-low border-none rounded-lg py-1 px-3 text-xs font-medium text-on-surface outline-none">
                       <option>USD</option><option>EUR</option><option>COP</option>
@@ -649,7 +653,7 @@ export function UpdateTransactionSheet({ open, onOpenChange, transaction }: Upda
               {/* Date & Payee */}
               <div className="space-y-6">
                 <div className="space-y-2">
-                  <label className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant">Date</label>
+                  <label className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant">{t("common.date")}</label>
                   <div className="relative">
                     <input value={date} onChange={(e) => { setDate(e.target.value); setErrors((p) => ({ ...p, date: undefined })); }}
                       className={cn("w-full bg-surface-container-low border-none rounded-lg p-4 pr-12 text-on-surface focus:ring-2 focus:ring-primary-container/10 transition-shadow outline-none [&::-webkit-calendar-picker-indicator]:opacity-0 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:right-0 [&::-webkit-calendar-picker-indicator]:w-12 [&::-webkit-calendar-picker-indicator]:h-full [&::-webkit-calendar-picker-indicator]:cursor-pointer", errors.date && "ring-2 ring-error/30")}
@@ -659,14 +663,14 @@ export function UpdateTransactionSheet({ open, onOpenChange, transaction }: Upda
                   {errors.date && <p className="text-xs font-medium text-error">{errors.date}</p>}
                 </div>
                 <div className="space-y-2">
-                  <label className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant">Payee</label>
+                  <label className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant">{t("common.payee")}</label>
                   <div className="relative">
                     <input value={payee} onChange={(e) => { setPayee(e.target.value); setErrors((p) => ({ ...p, payee: undefined })); }}
                       className={cn(
                         "w-full bg-surface-container-low border-none rounded-lg p-4 text-on-surface focus:ring-2 focus:ring-primary-container/10 transition-shadow placeholder:text-surface-dim outline-none",
                         errors.payee && "ring-2 ring-error/30"
                       )}
-                      placeholder="Where did it go?" type="text" />
+                      placeholder={t("transactions.addSheet.payeePlaceholder")} type="text" />
                     <span className="material-symbols-outlined absolute right-4 top-1/2 -translate-y-1/2 text-on-surface-variant pointer-events-none">store</span>
                   </div>
                   {errors.payee && <p className="text-xs font-medium text-error">{errors.payee}</p>}
@@ -676,18 +680,18 @@ export function UpdateTransactionSheet({ open, onOpenChange, transaction }: Upda
               {/* Category & Account */}
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <label className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant">Category</label>
+                  <label className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant">{t("common.category")}</label>
                   <select value={category} onChange={(e) => setCategory(e.target.value)}
                     className="w-full bg-surface-container-low border-none rounded-lg p-4 text-on-surface focus:ring-2 focus:ring-primary-container/10 appearance-none outline-none">
-                    <option value="">Select...</option>
+                    <option value="">{t("common.select")}</option>
                     {allCategories.map((c) => (<option key={c.id} value={c.id}>{c.name}</option>))}
                   </select>
                 </div>
                 <div className="space-y-2">
-                  <label className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant">Account</label>
+                  <label className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant">{t("common.account")}</label>
                   <select value={account} onChange={(e) => { setAccount(e.target.value); setErrors((p) => ({ ...p, account: undefined })); }}
                     className={cn("w-full bg-surface-container-low border-none rounded-lg p-4 text-on-surface focus:ring-2 focus:ring-primary-container/10 appearance-none outline-none", errors.account && "ring-2 ring-error/30")}>
-                    <option value="">Select...</option>
+                    <option value="">{t("common.select")}</option>
                     {allAccounts.map((a) => (<option key={a.id} value={a.id}>{a.name}</option>))}
                   </select>
                   {errors.account && <p className="text-xs font-medium text-error">{errors.account}</p>}
@@ -714,11 +718,11 @@ export function UpdateTransactionSheet({ open, onOpenChange, transaction }: Upda
                         onClick={handleUnlink}
                         className="text-xs font-bold text-error hover:underline transition-all"
                       >
-                        Unlink
+                        {t("transactions.editSheet.unlinked")}
                       </button>
                     </div>
                     <p className="text-[10px] text-on-surface-variant">
-                      Linked to a recurring plan. Payee and category remain editable.
+                      {t("transactions.editSheet.linkedInfo")}
                     </p>
                   </>
                 ) : (
@@ -727,17 +731,17 @@ export function UpdateTransactionSheet({ open, onOpenChange, transaction }: Upda
                     className="w-full py-4 bg-primary-container text-on-primary font-medium rounded-lg hover:shadow-lg transition-all flex items-center justify-center gap-2"
                   >
                     <span className="material-symbols-outlined text-sm">autorenew</span>
-                    Convert to recurrent item
+                    {t("transactions.editSheet.convertToRecurrent")}
                   </button>
                 )}
               </div>
 
               {/* Notes */}
               <div className="space-y-2">
-                <label className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant">Notes</label>
+                <label className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant">{t("common.notes")}</label>
                 <textarea value={notes} onChange={(e) => setNotes(e.target.value)}
                   className="w-full bg-surface-container-low border-none rounded-lg p-4 text-on-surface focus:ring-2 focus:ring-primary-container/10 transition-shadow resize-none placeholder:text-surface-dim outline-none"
-                  placeholder="Add some context to this transaction..." rows={3} />
+                  placeholder={t("transactions.addSheet.notesPlaceholder")} rows={3} />
               </div>
             </div>
 
@@ -746,11 +750,11 @@ export function UpdateTransactionSheet({ open, onOpenChange, transaction }: Upda
               <button onClick={handleSave}
                 className="w-full py-4 bg-primary-container text-on-primary font-medium rounded-lg hover:shadow-lg transition-all flex items-center justify-center gap-2">
                 <span className="material-symbols-outlined text-sm">save</span>
-                Save Changes
+                {t("transactions.editSheet.saveChanges")}
               </button>
               <button onClick={handleClose}
                 className="w-full py-4 bg-secondary-container text-on-secondary-container font-medium rounded-lg hover:bg-surface-container-high transition-all">
-                Cancel
+                {t("common.cancel")}
               </button>
             </div>
           </>

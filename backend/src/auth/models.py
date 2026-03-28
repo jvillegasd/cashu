@@ -2,8 +2,7 @@ from datetime import datetime
 from typing import TYPE_CHECKING, List, Optional
 
 from sqlalchemy import BigInteger, DateTime, ForeignKey, LargeBinary, String
-from sqlalchemy.dialects.postgresql import ARRAY
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import ARRAY, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from src.auth.security import check_password
 from src.models import Base
@@ -86,12 +85,8 @@ class UserSetting(Base):
         unique=True,
         index=True,
     )
-    timezone: Mapped[str] = mapped_column(
-        String(50), nullable=False, default="UTC"
-    )
-    language: Mapped[str] = mapped_column(
-        String(5), nullable=False, default="en"
-    )
+    timezone: Mapped[str] = mapped_column(String(50), nullable=False, default="UTC")
+    language: Mapped[str] = mapped_column(String(5), nullable=False, default="en")
     budget_name: Mapped[str] = mapped_column(
         String(100), nullable=False, default="Cashu"
     )

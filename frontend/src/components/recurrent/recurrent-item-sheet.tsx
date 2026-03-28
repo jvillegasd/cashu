@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -40,14 +41,14 @@ function showSuccessToast(title: string, subtitle: string) {
   ), { position: "bottom-left", duration: 4000 });
 }
 
-function showErrorToast(message: string) {
+function showErrorToast(title: string, message: string) {
   toast.custom(() => (
     <div className="flex items-center gap-4 bg-surface-container-lowest shadow-ambient p-4 pr-6 rounded-xl border-l-4 border-error">
       <div className="w-10 h-10 bg-error-container rounded-lg flex items-center justify-center shrink-0">
         <span className="material-symbols-outlined text-on-error-container font-bold">error</span>
       </div>
       <div className="flex flex-col">
-        <p className="text-on-surface font-bold text-sm tracking-tight">Validation Error</p>
+        <p className="text-on-surface font-bold text-sm tracking-tight">{title}</p>
         <p className="text-on-surface-variant text-xs font-medium">{message}</p>
       </div>
     </div>
@@ -55,6 +56,7 @@ function showErrorToast(message: string) {
 }
 
 export function RecurrentItemSheet({ open, onOpenChange, item }: RecurrentItemSheetProps) {
+  const { t } = useTranslation();
   const isEditing = !!item;
   const { data: categoryGroups = [] } = useAllCategoryGroups();
   const { data: accounts = [] } = useAllAccounts();
@@ -83,18 +85,18 @@ export function RecurrentItemSheet({ open, onOpenChange, item }: RecurrentItemSh
 
   function validate(): boolean {
     const newErrors: FormErrors = {};
-    if (!merchant.trim()) newErrors.merchant = "Merchant name is required";
+    if (!merchant.trim()) newErrors.merchant = t("recurrent.sheet.merchantRequired");
     const parsedAmount = parseFloat(expectedAmount);
-    if (!expectedAmount || isNaN(parsedAmount) || parsedAmount <= 0) newErrors.merchant = newErrors.merchant || "Enter a valid expected amount";
-    if (!anchorDate) newErrors.anchorDate = "Anchor date is required";
-    if (!category) newErrors.category = "Category is required";
-    if (!account) newErrors.account = "Account is required";
-    if (!startDate) newErrors.startDate = "Start date is required";
-    if (endDate && startDate && endDate < startDate) newErrors.endDate = "End date must be after start date";
+    if (!expectedAmount || isNaN(parsedAmount) || parsedAmount <= 0) newErrors.merchant = newErrors.merchant || t("recurrent.sheet.validAmount");
+    if (!anchorDate) newErrors.anchorDate = t("recurrent.sheet.anchorRequired");
+    if (!category) newErrors.category = t("common.category");
+    if (!account) newErrors.account = t("common.account");
+    if (!startDate) newErrors.startDate = t("recurrent.sheet.startRequired");
+    if (endDate && startDate && endDate < startDate) newErrors.endDate = t("recurrent.sheet.endAfterStart");
 
     setErrors(newErrors);
     if (Object.keys(newErrors).length > 0) {
-      showErrorToast(Object.values(newErrors)[0]!);
+      showErrorToast(t("common.validationError"), Object.values(newErrors)[0]!);
       return false;
     }
     return true;
@@ -120,11 +122,11 @@ export function RecurrentItemSheet({ open, onOpenChange, item }: RecurrentItemSh
       onSuccess: () => {
         onOpenChange(false);
         showSuccessToast(
-          isEditing ? "Recurrent item updated" : "Recurrent item created",
+          isEditing ? t("recurrent.sheet.updated") : t("recurrent.sheet.created"),
           `${merchant} — ${cadence}`
         );
       },
-      onError: () => showErrorToast("Failed to save recurrent item"),
+      onError: () => showErrorToast(t("common.validationError"), t("recurrent.sheet.saveFailed")),
     };
     if (isEditing) {
       updateRecurrent.mutate({ id: item!.id, ...payload }, callbacks);
@@ -143,10 +145,10 @@ export function RecurrentItemSheet({ open, onOpenChange, item }: RecurrentItemSh
         <SheetHeader className="p-8 border-b border-outline-variant/15 flex flex-row justify-between items-start space-y-0">
           <div>
             <SheetTitle className="text-2xl font-bold tracking-tight text-on-surface">
-              {isEditing ? "Edit Recurrent Item" : "New Recurrent Transaction"}
+              {isEditing ? t("recurrent.sheet.editTitle") : t("recurrent.sheet.createTitle")}
             </SheetTitle>
             <p className="text-sm text-on-surface-variant mt-1">
-              Configure your automated ledger entry.
+              {t("recurrent.sheet.configureEntry")}
             </p>
           </div>
           <button
@@ -168,7 +170,7 @@ export function RecurrentItemSheet({ open, onOpenChange, item }: RecurrentItemSh
                 <div className="flex items-center gap-2">
                   <span className="material-symbols-outlined text-on-tertiary-fixed-variant text-lg">link</span>
                   <span className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">
-                    Linked Transactions ({linked.length})
+                    {t("recurrent.sheet.linkedTransactions")} ({linked.length})
                   </span>
                 </div>
                 {linked.map((tx) => (
@@ -183,7 +185,7 @@ export function RecurrentItemSheet({ open, onOpenChange, item }: RecurrentItemSh
                       </p>
                       {Math.abs(tx.amount) !== (parseFloat(expectedAmount) || 0) && (
                         <p className="text-[10px] text-on-surface-variant">
-                          Expected: {formatCurrency(parseFloat(expectedAmount) || 0)}
+                          {t("recurrent.sheet.expected")} {formatCurrency(parseFloat(expectedAmount) || 0)}
                         </p>
                       )}
                     </div>
@@ -195,7 +197,7 @@ export function RecurrentItemSheet({ open, onOpenChange, item }: RecurrentItemSh
                   const diff = totalLinked - totalExpected;
                   return diff !== 0 ? (
                     <div className="pt-3 border-t border-outline-variant/15 flex justify-between items-center">
-                      <span className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant">Variance</span>
+                      <span className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant">{t("recurrent.sheet.variance")}</span>
                       <span className={cn("text-xs font-bold", diff > 0 ? "text-error" : "text-on-tertiary-fixed-variant")}>
                         {diff > 0 ? "+" : ""}{formatCurrency(diff)}
                       </span>
@@ -208,12 +210,12 @@ export function RecurrentItemSheet({ open, onOpenChange, item }: RecurrentItemSh
 
           {/* Merchant */}
           <div className="space-y-2">
-            <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Merchant Name</label>
+            <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">{t("recurrent.sheet.merchantName")}</label>
             <input
               value={merchant}
               onChange={(e) => { setMerchant(e.target.value); clearError("merchant"); }}
               className={cn(inputBase, errors.merchant && inputError)}
-              placeholder="e.g. Netflix, Amazon Prime"
+              placeholder={t("recurrent.sheet.merchantPlaceholder")}
               type="text"
             />
             {errors.merchant && <p className="text-xs font-medium text-error">{errors.merchant}</p>}
@@ -221,7 +223,7 @@ export function RecurrentItemSheet({ open, onOpenChange, item }: RecurrentItemSh
 
           {/* Expected Amount */}
           <div className="space-y-2">
-            <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Expected Amount</label>
+            <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">{t("recurrent.sheet.expectedAmount")}</label>
             <div className="relative">
               <div className="absolute left-4 top-1/2 -translate-y-1/2 text-lg font-light text-on-surface-variant">$</div>
               <input
@@ -238,16 +240,16 @@ export function RecurrentItemSheet({ open, onOpenChange, item }: RecurrentItemSh
           {/* Cadence & Initial Date */}
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
-              <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Repeating Cadence</label>
+              <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">{t("recurrent.sheet.repeatingCadence")}</label>
               <select value={cadence} onChange={(e) => setCadence(e.target.value)} className={cn(inputBase, "appearance-none")}>
-                <option>Weekly</option>
-                <option>Monthly</option>
-                <option>Quarterly</option>
-                <option>Yearly</option>
+                <option value="Weekly">{t("common.weekly")}</option>
+                <option value="Monthly">{t("common.monthly")}</option>
+                <option value="Quarterly">{t("common.quarterly")}</option>
+                <option value="Yearly">{t("common.yearly")}</option>
               </select>
             </div>
             <div className="space-y-2">
-              <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Anchor Date</label>
+              <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">{t("recurrent.sheet.anchorDate")}</label>
               <input
                 value={anchorDate}
                 onChange={(e) => { setAnchorDate(e.target.value); setLastDayToggle(false); clearError("anchorDate"); }}
@@ -262,8 +264,8 @@ export function RecurrentItemSheet({ open, onOpenChange, item }: RecurrentItemSh
           {/* Last day of month shortcut */}
           <div className="flex items-center justify-between p-4 bg-surface-container-low rounded-xl">
             <div className="flex flex-col">
-              <span className="text-sm font-semibold text-on-surface">Last day of the month</span>
-              <span className="text-xs text-on-surface-variant">Set anchor to end of current month</span>
+              <span className="text-sm font-semibold text-on-surface">{t("recurrent.sheet.lastDayOfMonth")}</span>
+              <span className="text-xs text-on-surface-variant">{t("recurrent.sheet.lastDayHelp")}</span>
             </div>
             <button
               onClick={() => {
@@ -283,17 +285,17 @@ export function RecurrentItemSheet({ open, onOpenChange, item }: RecurrentItemSh
           {/* Category & Account */}
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
-              <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Category</label>
+              <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">{t("common.category")}</label>
               <select value={category} onChange={(e) => { setCategory(e.target.value); clearError("category"); }} className={cn(inputBase, "appearance-none", errors.category && inputError)}>
-                <option value="">Select...</option>
+                <option value="">{t("common.select")}</option>
                 {allCategories.map((c: { id: number; name: string }) => (<option key={c.id} value={c.id}>{c.name}</option>))}
               </select>
               {errors.category && <p className="text-xs font-medium text-error">{errors.category}</p>}
             </div>
             <div className="space-y-2">
-              <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Paid From</label>
+              <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">{t("recurrent.sheet.paidFrom")}</label>
               <select value={account} onChange={(e) => { setAccount(e.target.value); clearError("account"); }} className={cn(inputBase, "appearance-none", errors.account && inputError)}>
-                <option value="">Select...</option>
+                <option value="">{t("common.select")}</option>
                 {accounts.map((a: { id: number; name: string }) => (<option key={a.id} value={a.id}>{a.name}</option>))}
               </select>
               {errors.account && <p className="text-xs font-medium text-error">{errors.account}</p>}
@@ -302,14 +304,14 @@ export function RecurrentItemSheet({ open, onOpenChange, item }: RecurrentItemSh
 
           {/* Duration */}
           <div className="space-y-2">
-            <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Duration</label>
+            <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">{t("recurrent.sheet.duration")}</label>
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-1">
                 <input
                   value={startDate}
                   onChange={(e) => { setStartDate(e.target.value); clearError("startDate"); }}
                   className={cn(inputBase, errors.startDate && inputError)}
-                  placeholder="Start Date"
+                  placeholder={t("recurrent.sheet.startDate")}
                   type="date"
                 />
                 {errors.startDate && <p className="text-xs font-medium text-error">{errors.startDate}</p>}
@@ -319,7 +321,7 @@ export function RecurrentItemSheet({ open, onOpenChange, item }: RecurrentItemSh
                   value={endDate}
                   onChange={(e) => { setEndDate(e.target.value); clearError("endDate"); }}
                   className={cn(inputBase, errors.endDate && inputError)}
-                  placeholder="End Date (Optional)"
+                  placeholder={t("recurrent.sheet.endDateOptional")}
                   type="date"
                 />
                 {errors.endDate && <p className="text-xs font-medium text-error">{errors.endDate}</p>}
@@ -330,12 +332,12 @@ export function RecurrentItemSheet({ open, onOpenChange, item }: RecurrentItemSh
           {/* Description & Notes */}
           <div className="space-y-4">
             <div className="space-y-2">
-              <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Description</label>
-              <input value={description} onChange={(e) => setDescription(e.target.value)} className={inputBase} placeholder="Internal reference name" type="text" />
+              <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">{t("recurrent.sheet.descriptionLabel")}</label>
+              <input value={description} onChange={(e) => setDescription(e.target.value)} className={inputBase} placeholder={t("recurrent.sheet.descriptionPlaceholder")} type="text" />
             </div>
             <div className="space-y-2">
-              <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Notes</label>
-              <textarea value={notes} onChange={(e) => setNotes(e.target.value)} className={cn(inputBase, "resize-none")} placeholder="Add any specific details or billing notes..." rows={3} />
+              <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">{t("common.notes")}</label>
+              <textarea value={notes} onChange={(e) => setNotes(e.target.value)} className={cn(inputBase, "resize-none")} placeholder={t("recurrent.sheet.notesPlaceholder")} rows={3} />
             </div>
           </div>
         </div>
@@ -348,13 +350,13 @@ export function RecurrentItemSheet({ open, onOpenChange, item }: RecurrentItemSh
             className="flex-1 py-4 bg-primary-container text-on-primary font-bold rounded-lg shadow-ambient hover:opacity-90 transition-all flex items-center justify-center gap-2 disabled:opacity-60"
           >
             <span className="material-symbols-outlined text-sm">save</span>
-            {isSaving ? "Saving..." : isEditing ? "Save Changes" : "Save Transaction"}
+            {isSaving ? t("common.saving") : isEditing ? t("recurrent.sheet.saveChanges") : t("recurrent.sheet.saveTransaction")}
           </button>
           <button
             onClick={() => onOpenChange(false)}
             className="px-6 py-4 bg-secondary-container text-on-secondary-container font-medium rounded-lg hover:bg-surface-container-high transition-all"
           >
-            Cancel
+            {t("common.cancel")}
           </button>
         </div>
       </SheetContent>

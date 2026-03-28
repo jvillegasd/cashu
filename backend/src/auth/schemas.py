@@ -243,9 +243,7 @@ class UserSettingUpdateIn(Schema):
     timezone: str | None = Field(
         default=None, max_length=50, description="IANA timezone (e.g. America/New_York)"
     )
-    language: str | None = Field(
-        default=None, description="Language code (en, es)"
-    )
+    language: str | None = Field(default=None, description="Language code (en, es)")
     budget_name: str | None = Field(
         default=None, max_length=100, description="Budget display name"
     )

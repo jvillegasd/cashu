@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   Dialog,
   DialogContent,
@@ -15,24 +16,25 @@ interface ExportDialogProps {
   onOpenChange: (open: boolean) => void;
 }
 
-const formats = [
-  { id: "csv", label: "CSV", description: "Comma-separated values, compatible with Excel and Google Sheets" },
-  { id: "ofx", label: "OFX", description: "Open Financial Exchange, compatible with most accounting software" },
-  { id: "pdf", label: "PDF", description: "Formatted report with summary and transaction details" },
-];
-
 export function ExportDialog({ open, onOpenChange }: ExportDialogProps) {
+  const { t } = useTranslation();
   const [selected, setSelected] = useState("csv");
+
+  const formats = [
+    { id: "csv", label: t("transactions.exportDialog.csvLabel"), description: t("transactions.exportDialog.csvDescription") },
+    { id: "ofx", label: t("transactions.exportDialog.ofxLabel"), description: t("transactions.exportDialog.ofxDescription") },
+    { id: "pdf", label: t("transactions.exportDialog.pdfLabel"), description: t("transactions.exportDialog.pdfDescription") },
+  ];
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="bg-surface-container-lowest rounded-lg max-w-md p-0 border-none shadow-ambient">
         <DialogHeader className="p-8 pb-4">
           <DialogTitle className="text-2xl font-light tracking-tight text-on-surface">
-            Export Transactions
+            {t("transactions.exportDialog.title")}
           </DialogTitle>
           <DialogDescription className="text-on-surface-variant text-sm">
-            Download your transaction records for October 2023.
+            {t("transactions.exportDialog.description")}
           </DialogDescription>
         </DialogHeader>
 
@@ -40,7 +42,7 @@ export function ExportDialog({ open, onOpenChange }: ExportDialogProps) {
           {/* Format Selection */}
           <div className="space-y-2">
             <label className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant">
-              Format
+              {t("transactions.exportDialog.format")}
             </label>
             <div className="space-y-2">
               {formats.map((fmt) => (
@@ -71,7 +73,7 @@ export function ExportDialog({ open, onOpenChange }: ExportDialogProps) {
             <span className="material-symbols-outlined text-on-surface-variant">date_range</span>
             <div>
               <p className="text-xs font-semibold text-on-surface">October 1 — October 31, 2023</p>
-              <p className="text-xs text-on-surface-variant">8 transactions</p>
+              <p className="text-xs text-on-surface-variant">{t("transactions.exportDialog.transactionCount", { count: 8 })}</p>
             </div>
           </div>
         </div>
@@ -82,14 +84,14 @@ export function ExportDialog({ open, onOpenChange }: ExportDialogProps) {
             onClick={() => onOpenChange(false)}
             className="flex-1 py-3 bg-secondary-container text-on-secondary-container font-medium rounded-lg hover:bg-surface-container-high transition-all"
           >
-            Cancel
+            {t("common.cancel")}
           </button>
           <button
             onClick={() => onOpenChange(false)}
             className="flex-1 py-3 bg-primary-container text-on-primary font-medium rounded-lg hover:shadow-lg transition-all flex items-center justify-center gap-2"
           >
             <span className="material-symbols-outlined text-sm">download</span>
-            Download
+            {t("common.download")}
           </button>
         </div>
       </DialogContent>

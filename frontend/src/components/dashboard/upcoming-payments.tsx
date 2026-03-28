@@ -1,11 +1,13 @@
 "use client";
 
+import { useTranslation } from "react-i18next";
 import Link from "next/link";
 import { useUpcomingPayments } from "@/hooks/use-dashboard";
 import { formatCurrency } from "@/lib/currency";
 import { format } from "date-fns";
 
 export function UpcomingPayments() {
+  const { t } = useTranslation();
   const { data: upcomingPayments, isLoading } = useUpcomingPayments();
 
   if (isLoading || !upcomingPayments) {
@@ -31,7 +33,7 @@ export function UpcomingPayments() {
       <section className="bg-surface-container-lowest shadow-ambient rounded-xl p-6" data-testid="upcoming-payments-empty">
         <div className="flex items-center justify-between mb-8">
           <h2 className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">
-            Upcoming
+            {t("dashboard.upcoming.title")}
           </h2>
           <span className="material-symbols-outlined text-on-surface-variant">
             calendar_month
@@ -41,16 +43,16 @@ export function UpcomingPayments() {
           <span className="material-symbols-outlined text-3xl text-on-surface-variant/40 mb-3">
             event_available
           </span>
-          <p className="text-sm font-medium text-on-surface-variant mb-1">No upcoming payments</p>
+          <p className="text-sm font-medium text-on-surface-variant mb-1">{t("dashboard.upcoming.emptyTitle")}</p>
           <p className="text-xs text-on-surface-variant/60 max-w-[200px]">
-            Set up recurrent transactions to see upcoming payments here.
+            {t("dashboard.upcoming.emptyDescription")}
           </p>
         </div>
         <Link
           href="/recurrent"
           className="block w-full mt-6 py-3 text-[10px] font-black uppercase tracking-widest border border-primary text-primary hover:bg-primary hover:text-on-primary transition-all rounded text-center"
         >
-          Manage Recurrent
+          {t("dashboard.upcoming.manageRecurrent")}
         </Link>
       </section>
     );
@@ -60,7 +62,7 @@ export function UpcomingPayments() {
     <section className="bg-surface-container-lowest shadow-ambient rounded-xl p-6">
       <div className="flex items-center justify-between mb-8">
         <h2 className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">
-          Upcoming
+          {t("dashboard.upcoming.title")}
         </h2>
         <span className="material-symbols-outlined text-on-surface-variant">
           calendar_month
@@ -115,7 +117,7 @@ export function UpcomingPayments() {
         href="/transactions"
         className="block w-full mt-10 py-3 text-[10px] font-black uppercase tracking-widest border border-primary text-primary hover:bg-primary hover:text-on-primary transition-all rounded text-center"
       >
-        Full Schedule
+        {t("dashboard.upcoming.fullSchedule")}
       </Link>
     </section>
   );

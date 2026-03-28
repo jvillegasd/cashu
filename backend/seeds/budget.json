@@ -1,28 +1,248 @@
 {
-    "table_name": "budget",
-    "rows": [
-        {"id": 1, "month": "2026-03-01", "budgeted": 1500.00, "activity": 1500.00, "available": 0.00, "category_id": 3, "tenant_id": 1, "created_at": "2026-03-01T00:00:00", "updated_at": null},
-        {"id": 2, "month": "2026-03-01", "budgeted": 500.00, "activity": 215.30, "available": 284.70, "category_id": 5, "tenant_id": 1, "created_at": "2026-03-01T00:00:00", "updated_at": null},
-        {"id": 3, "month": "2026-03-01", "budgeted": 150.00, "activity": 35.60, "available": 114.40, "category_id": 6, "tenant_id": 1, "created_at": "2026-03-01T00:00:00", "updated_at": null},
-        {"id": 4, "month": "2026-03-01", "budgeted": 100.00, "activity": 55.10, "available": 44.90, "category_id": 8, "tenant_id": 1, "created_at": "2026-03-01T00:00:00", "updated_at": null},
-        {"id": 5, "month": "2026-03-01", "budgeted": 50.00, "activity": 18.50, "available": 31.50, "category_id": 9, "tenant_id": 1, "created_at": "2026-03-01T00:00:00", "updated_at": null},
-        {"id": 6, "month": "2026-03-01", "budgeted": 20.00, "activity": 15.99, "available": 4.01, "category_id": 10, "tenant_id": 1, "created_at": "2026-03-01T00:00:00", "updated_at": null},
-        {"id": 7, "month": "2026-03-01", "budgeted": 15.00, "activity": 10.99, "available": 4.01, "category_id": 11, "tenant_id": 1, "created_at": "2026-03-01T00:00:00", "updated_at": null},
-        {"id": 8, "month": "2026-03-01", "budgeted": 30.00, "activity": 24.99, "available": 5.01, "category_id": 12, "tenant_id": 1, "created_at": "2026-03-01T00:00:00", "updated_at": null},
-        {"id": 9, "month": "2026-03-01", "budgeted": 120.00, "activity": 88.25, "available": 31.75, "category_id": 13, "tenant_id": 1, "created_at": "2026-03-01T00:00:00", "updated_at": null},
-        {"id": 10, "month": "2026-03-01", "budgeted": 85.00, "activity": 79.99, "available": 5.01, "category_id": 14, "tenant_id": 1, "created_at": "2026-03-01T00:00:00", "updated_at": null},
-        {"id": 11, "month": "2026-03-01", "budgeted": 70.00, "activity": 65.00, "available": 5.00, "category_id": 15, "tenant_id": 1, "created_at": "2026-03-01T00:00:00", "updated_at": null},
-        {"id": 12, "month": "2026-03-01", "budgeted": 100.00, "activity": 40.00, "available": 60.00, "category_id": 16, "tenant_id": 1, "created_at": "2026-03-01T00:00:00", "updated_at": null},
-        {"id": 13, "month": "2026-03-01", "budgeted": 125.00, "activity": 125.00, "available": 0.00, "category_id": 4, "tenant_id": 1, "created_at": "2026-03-01T00:00:00", "updated_at": null},
-        {"id": 14, "month": "2026-03-01", "budgeted": 25.00, "activity": 7.25, "available": 17.75, "category_id": 7, "tenant_id": 1, "created_at": "2026-03-01T00:00:00", "updated_at": null},
+  "table_name": "budget",
+  "rows": [
+    {
+      "id": 1,
+      "month": "2026-03-01",
+      "budgeted": 1500.0,
+      "activity": 1500.0,
+      "available": 0.0,
+      "category_id": 3,
+      "tenant_id": 1,
+      "created_at": "2026-03-01T00:00:00",
+      "updated_at": null
+    },
+    {
+      "id": 2,
+      "month": "2026-03-01",
+      "budgeted": 500.0,
+      "activity": 215.3,
+      "available": 284.7,
+      "category_id": 5,
+      "tenant_id": 1,
+      "created_at": "2026-03-01T00:00:00",
+      "updated_at": null
+    },
+    {
+      "id": 3,
+      "month": "2026-03-01",
+      "budgeted": 150.0,
+      "activity": 35.6,
+      "available": 114.4,
+      "category_id": 6,
+      "tenant_id": 1,
+      "created_at": "2026-03-01T00:00:00",
+      "updated_at": null
+    },
+    {
+      "id": 4,
+      "month": "2026-03-01",
+      "budgeted": 100.0,
+      "activity": 55.1,
+      "available": 44.9,
+      "category_id": 8,
+      "tenant_id": 1,
+      "created_at": "2026-03-01T00:00:00",
+      "updated_at": null
+    },
+    {
+      "id": 5,
+      "month": "2026-03-01",
+      "budgeted": 50.0,
+      "activity": 18.5,
+      "available": 31.5,
+      "category_id": 9,
+      "tenant_id": 1,
+      "created_at": "2026-03-01T00:00:00",
+      "updated_at": null
+    },
+    {
+      "id": 6,
+      "month": "2026-03-01",
+      "budgeted": 20.0,
+      "activity": 15.99,
+      "available": 4.01,
+      "category_id": 10,
+      "tenant_id": 1,
+      "created_at": "2026-03-01T00:00:00",
+      "updated_at": null
+    },
+    {
+      "id": 7,
+      "month": "2026-03-01",
+      "budgeted": 15.0,
+      "activity": 10.99,
+      "available": 4.01,
+      "category_id": 11,
+      "tenant_id": 1,
+      "created_at": "2026-03-01T00:00:00",
+      "updated_at": null
+    },
+    {
+      "id": 8,
+      "month": "2026-03-01",
+      "budgeted": 30.0,
+      "activity": 24.99,
+      "available": 5.01,
+      "category_id": 12,
+      "tenant_id": 1,
+      "created_at": "2026-03-01T00:00:00",
+      "updated_at": null
+    },
+    {
+      "id": 9,
+      "month": "2026-03-01",
+      "budgeted": 120.0,
+      "activity": 88.25,
+      "available": 31.75,
+      "category_id": 13,
+      "tenant_id": 1,
+      "created_at": "2026-03-01T00:00:00",
+      "updated_at": null
+    },
+    {
+      "id": 10,
+      "month": "2026-03-01",
+      "budgeted": 85.0,
+      "activity": 79.99,
+      "available": 5.01,
+      "category_id": 14,
+      "tenant_id": 1,
+      "created_at": "2026-03-01T00:00:00",
+      "updated_at": null
+    },
+    {
+      "id": 11,
+      "month": "2026-03-01",
+      "budgeted": 70.0,
+      "activity": 65.0,
+      "available": 5.0,
+      "category_id": 15,
+      "tenant_id": 1,
+      "created_at": "2026-03-01T00:00:00",
+      "updated_at": null
+    },
+    {
+      "id": 12,
+      "month": "2026-03-01",
+      "budgeted": 100.0,
+      "activity": 40.0,
+      "available": 60.0,
+      "category_id": 16,
+      "tenant_id": 1,
+      "created_at": "2026-03-01T00:00:00",
+      "updated_at": null
+    },
+    {
+      "id": 13,
+      "month": "2026-03-01",
+      "budgeted": 125.0,
+      "activity": 125.0,
+      "available": 0.0,
+      "category_id": 4,
+      "tenant_id": 1,
+      "created_at": "2026-03-01T00:00:00",
+      "updated_at": null
+    },
+    {
+      "id": 14,
+      "month": "2026-03-01",
+      "budgeted": 25.0,
+      "activity": 7.25,
+      "available": 17.75,
+      "category_id": 7,
+      "tenant_id": 1,
+      "created_at": "2026-03-01T00:00:00",
+      "updated_at": null
+    },
 
-        {"id": 15, "month": "2026-02-01", "budgeted": 1500.00, "activity": 1500.00, "available": 0.00, "category_id": 3, "tenant_id": 1, "created_at": "2026-02-01T00:00:00", "updated_at": null},
-        {"id": 16, "month": "2026-02-01", "budgeted": 500.00, "activity": 249.30, "available": 250.70, "category_id": 5, "tenant_id": 1, "created_at": "2026-02-01T00:00:00", "updated_at": null},
-        {"id": 17, "month": "2026-02-01", "budgeted": 150.00, "activity": 48.75, "available": 101.25, "category_id": 6, "tenant_id": 1, "created_at": "2026-02-01T00:00:00", "updated_at": null},
-        {"id": 18, "month": "2026-02-01", "budgeted": 100.00, "activity": 48.60, "available": 51.40, "category_id": 8, "tenant_id": 1, "created_at": "2026-02-01T00:00:00", "updated_at": null},
-        {"id": 19, "month": "2026-02-01", "budgeted": 120.00, "activity": 110.50, "available": 9.50, "category_id": 13, "tenant_id": 1, "created_at": "2026-02-01T00:00:00", "updated_at": null},
-        {"id": 20, "month": "2026-02-01", "budgeted": 85.00, "activity": 79.99, "available": 5.01, "category_id": 14, "tenant_id": 1, "created_at": "2026-02-01T00:00:00", "updated_at": null},
-        {"id": 21, "month": "2026-02-01", "budgeted": 70.00, "activity": 65.00, "available": 5.00, "category_id": 15, "tenant_id": 1, "created_at": "2026-02-01T00:00:00", "updated_at": null},
-        {"id": 22, "month": "2026-02-01", "budgeted": 50.00, "activity": 32.50, "available": 17.50, "category_id": 17, "tenant_id": 1, "created_at": "2026-02-01T00:00:00", "updated_at": null}
-    ]
+    {
+      "id": 15,
+      "month": "2026-02-01",
+      "budgeted": 1500.0,
+      "activity": 1500.0,
+      "available": 0.0,
+      "category_id": 3,
+      "tenant_id": 1,
+      "created_at": "2026-02-01T00:00:00",
+      "updated_at": null
+    },
+    {
+      "id": 16,
+      "month": "2026-02-01",
+      "budgeted": 500.0,
+      "activity": 249.3,
+      "available": 250.7,
+      "category_id": 5,
+      "tenant_id": 1,
+      "created_at": "2026-02-01T00:00:00",
+      "updated_at": null
+    },
+    {
+      "id": 17,
+      "month": "2026-02-01",
+      "budgeted": 150.0,
+      "activity": 48.75,
+      "available": 101.25,
+      "category_id": 6,
+      "tenant_id": 1,
+      "created_at": "2026-02-01T00:00:00",
+      "updated_at": null
+    },
+    {
+      "id": 18,
+      "month": "2026-02-01",
+      "budgeted": 100.0,
+      "activity": 48.6,
+      "available": 51.4,
+      "category_id": 8,
+      "tenant_id": 1,
+      "created_at": "2026-02-01T00:00:00",
+      "updated_at": null
+    },
+    {
+      "id": 19,
+      "month": "2026-02-01",
+      "budgeted": 120.0,
+      "activity": 110.5,
+      "available": 9.5,
+      "category_id": 13,
+      "tenant_id": 1,
+      "created_at": "2026-02-01T00:00:00",
+      "updated_at": null
+    },
+    {
+      "id": 20,
+      "month": "2026-02-01",
+      "budgeted": 85.0,
+      "activity": 79.99,
+      "available": 5.01,
+      "category_id": 14,
+      "tenant_id": 1,
+      "created_at": "2026-02-01T00:00:00",
+      "updated_at": null
+    },
+    {
+      "id": 21,
+      "month": "2026-02-01",
+      "budgeted": 70.0,
+      "activity": 65.0,
+      "available": 5.0,
+      "category_id": 15,
+      "tenant_id": 1,
+      "created_at": "2026-02-01T00:00:00",
+      "updated_at": null
+    },
+    {
+      "id": 22,
+      "month": "2026-02-01",
+      "budgeted": 50.0,
+      "activity": 32.5,
+      "available": 17.5,
+      "category_id": 17,
+      "tenant_id": 1,
+      "created_at": "2026-02-01T00:00:00",
+      "updated_at": null
+    }
+  ]
 }

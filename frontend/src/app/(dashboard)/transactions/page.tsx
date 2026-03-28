@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useCallback } from "react";
+import { useTranslation } from "react-i18next";
 import { addMonths, subMonths, startOfMonth, endOfMonth } from "date-fns";
 import { PageHeader } from "@/components/layout/page-header";
 import { MonthNavigator } from "@/components/shared/month-navigator";
@@ -24,6 +25,7 @@ import { cn } from "@/lib/utils";
 type View = "table" | "calendar";
 
 function ViewToggle({ view, onChange }: { view: View; onChange: (v: View) => void }) {
+  const { t } = useTranslation();
   return (
     <div className="relative grid grid-cols-2 bg-surface-container-low rounded-lg p-1 shadow-ambient">
       {/* Sliding indicator */}
@@ -43,7 +45,7 @@ function ViewToggle({ view, onChange }: { view: View; onChange: (v: View) => voi
         )}
       >
         <span className="material-symbols-outlined text-[16px]">table_rows</span>
-        Table
+        {t("common.table")}
       </button>
       <button
         onClick={() => onChange("calendar")}
@@ -55,7 +57,7 @@ function ViewToggle({ view, onChange }: { view: View; onChange: (v: View) => voi
         )}
       >
         <span className="material-symbols-outlined text-[16px]">calendar_month</span>
-        Calendar
+        {t("common.calendar")}
       </button>
     </div>
   );
@@ -75,6 +77,7 @@ function TableControls({
   onExport: () => void;
   hasActiveFilters?: boolean;
 }) {
+  const { t } = useTranslation();
   return (
     <div className="flex items-center justify-between mb-4">
       <div className="flex items-center gap-3">
@@ -83,14 +86,14 @@ function TableControls({
           className="px-5 py-2.5 bg-primary-container text-on-primary-container rounded-lg text-xs font-bold uppercase tracking-wider hover:opacity-95 active:scale-[0.98] transition-all flex items-center gap-2 shadow-ambient"
         >
           <span className="material-symbols-outlined text-sm">add</span>
-          Add Transaction
+          {t("transactions.addTransaction")}
         </button>
         <button
           onClick={onImport}
           className="px-5 py-2.5 bg-secondary-container text-on-secondary-container rounded-lg text-xs font-bold uppercase tracking-wider hover:opacity-90 transition-all flex items-center gap-2"
         >
           <span className="material-symbols-outlined text-sm">upload</span>
-          Import
+          {t("common.import")}
         </button>
       </div>
       <div className="flex items-center gap-3">
@@ -104,13 +107,13 @@ function TableControls({
           )}
         >
           <span className="material-symbols-outlined text-lg">filter_list</span>
-          Filter
+          {t("common.filter")}
           {hasActiveFilters && <span className="w-1.5 h-1.5 rounded-full bg-tertiary-fixed" />}
         </button>
         <button
           onClick={onExport}
           className="p-2.5 bg-surface-container-lowest rounded-lg text-on-surface-variant hover:bg-surface-container-high transition-all flex items-center justify-center shadow-ambient"
-          title="Export"
+          title={t("common.export")}
         >
           <span className="material-symbols-outlined text-lg">download</span>
         </button>
@@ -164,7 +167,9 @@ function TransactionTable({
   const hasNext = pagination?.hasNext ?? false;
 
   if (isLoading) return <div><TableControls onAdd={onAdd} onImport={onImport} onFilter={onFilter} onExport={onExport} hasActiveFilters={hasActiveFilters} /><TableSkeleton rows={pageSize} /></div>;
-  if (isError) return <div><TableControls onAdd={onAdd} onImport={onImport} onFilter={onFilter} onExport={onExport} hasActiveFilters={hasActiveFilters} /><QueryError message="Failed to load transactions." onRetry={onRetry} /></div>;
+  const { t } = useTranslation();
+
+  if (isError) return <div><TableControls onAdd={onAdd} onImport={onImport} onFilter={onFilter} onExport={onExport} hasActiveFilters={hasActiveFilters} /><QueryError message={t("transactions.failedToLoad")} onRetry={onRetry} /></div>;
 
   if (total === 0) {
     return (
@@ -172,9 +177,9 @@ function TransactionTable({
         <TableControls onAdd={onAdd} onImport={onImport} onFilter={onFilter} onExport={onExport} hasActiveFilters={hasActiveFilters} />
         <EmptyState
           icon="receipt_long"
-          title="No transactions yet"
-          description="Record your first transaction to start tracking your income and expenses."
-          action={{ label: "Add Transaction", onClick: onAdd }}
+          title={t("transactions.emptyTitle")}
+          description={t("transactions.emptyDescription")}
+          action={{ label: t("transactions.addTransaction"), onClick: onAdd }}
         />
       </div>
     );
@@ -187,12 +192,12 @@ function TransactionTable({
         <table className="w-full text-left border-collapse table-fixed">
           <thead className="text-on-surface-variant text-xs font-semibold uppercase tracking-widest bg-surface-container-low/30">
             <tr>
-              <th className="py-4 pl-6 w-[14%]">Date</th>
-              <th className="py-4 w-[14%]">Category</th>
-              <th className="py-4 w-[22%]">Payee</th>
-              <th className="py-4 w-[14%] text-right">Amount</th>
-              <th className="py-4 w-[16%] pl-4">Account</th>
-              <th className="py-4 pr-6 w-[20%]">Notes</th>
+              <th className="py-4 pl-6 w-[14%]">{t("transactions.tableHeaders.date")}</th>
+              <th className="py-4 w-[14%]">{t("transactions.tableHeaders.category")}</th>
+              <th className="py-4 w-[22%]">{t("transactions.tableHeaders.payee")}</th>
+              <th className="py-4 w-[14%] text-right">{t("transactions.tableHeaders.amount")}</th>
+              <th className="py-4 w-[16%] pl-4">{t("transactions.tableHeaders.account")}</th>
+              <th className="py-4 pr-6 w-[20%]">{t("transactions.tableHeaders.notes")}</th>
             </tr>
           </thead>
           <tbody className="text-sm">
@@ -252,10 +257,10 @@ function TransactionTable({
       <div className="mt-6 flex items-center justify-between text-on-surface-variant">
         <div className="flex items-center gap-4">
           <span className="text-xs font-medium">
-            Showing {start + 1}-{end} of {total}
+            {t("common.showing")} {start + 1}-{end} {t("common.of")} {total}
           </span>
           <div className="flex items-center gap-2">
-            <span className="text-xs text-on-surface-variant">Rows</span>
+            <span className="text-xs text-on-surface-variant">{t("common.rows")}</span>
             <div className="flex items-center bg-surface-container-lowest rounded-lg shadow-ambient">
               {PAGE_SIZE_OPTIONS.map((size) => (
                 <button
@@ -276,7 +281,7 @@ function TransactionTable({
         </div>
         <div className="flex items-center gap-3">
           <span className="text-xs font-medium">
-            Page {page} of {totalPages}
+            {t("common.page")} {page} {t("common.of")} {totalPages}
           </span>
           <div className="flex gap-2">
             <button
@@ -328,6 +333,7 @@ function TableSidebarSkeleton({ month, onPrev, onNext, onSelect }: { month: Date
 }
 
 function TableSidebar({ month, monthStr, onPrev, onNext, onSelect }: { month: Date; monthStr: string; onPrev: () => void; onNext: () => void; onSelect: (m: Date) => void }) {
+  const { t } = useTranslation();
   const prevMonthStr = format(subMonths(month, 1), "yyyy-MM");
   const { data: summary, isLoading } = usePeriodSummary(monthStr);
   const { data: prevSummary } = usePeriodSummary(prevMonthStr);
@@ -345,7 +351,7 @@ function TableSidebar({ month, monthStr, onPrev, onNext, onSelect }: { month: Da
         {/* Monthly Income (dark section) */}
         <div className="bg-primary p-6 text-on-primary">
           <span className="text-[10px] font-bold text-on-primary/50 uppercase tracking-widest">
-            Monthly Income
+            {t("transactions.monthlyIncome")}
           </span>
           <h2 className="text-2xl font-bold tracking-tighter mt-1">
             {formatCurrency(summary.incomeEarned)}
@@ -354,7 +360,7 @@ function TableSidebar({ month, monthStr, onPrev, onNext, onSelect }: { month: Da
           <div className="mt-6 pt-6 border-t border-on-primary/10 flex justify-between items-center">
             <div>
               <span className="text-[10px] font-bold text-on-primary/40 uppercase tracking-widest">
-                Net
+                {t("transactions.net")}
               </span>
               <p className={`text-lg font-semibold ${summary.currentNet >= 0 ? "text-[#34d399]" : "text-error"}`}>
                 {summary.currentNet >= 0 ? "+" : "-"}{formatCurrency(Math.abs(summary.currentNet))}
@@ -371,7 +377,7 @@ function TableSidebar({ month, monthStr, onPrev, onNext, onSelect }: { month: Da
         {/* Expenses List (white section) */}
         <div className="p-6">
           <h3 className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant mb-6">
-            Expenses
+            {t("common.expenses")}
           </h3>
           <div className="space-y-5">
             {summary.expensesByGroup.map((item) => (
@@ -381,7 +387,7 @@ function TableSidebar({ month, monthStr, onPrev, onNext, onSelect }: { month: Da
                     {item.group}
                   </span>
                   <span className="text-[10px] text-on-surface-variant font-medium mt-0.5">
-                    {item.percentTotal}% of total
+                    {item.percentTotal}% {t("transactions.percentOfTotal")}
                   </span>
                 </div>
                 <span className="text-sm font-bold text-on-surface">
@@ -392,7 +398,7 @@ function TableSidebar({ month, monthStr, onPrev, onNext, onSelect }: { month: Da
           </div>
           <div className="mt-8 pt-6 border-t border-outline-variant/15 flex justify-between items-baseline">
             <span className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant">
-              Total
+              {t("transactions.total")}
             </span>
             <span className="text-xl font-bold tracking-tight text-on-surface">
               {formatCurrency(totalExpenses)}
@@ -406,6 +412,7 @@ function TableSidebar({ month, monthStr, onPrev, onNext, onSelect }: { month: Da
 
 
 export default function TransactionsPage() {
+  const { t } = useTranslation();
   const [view, setView] = useState<View>("table");
   const [month, setMonth] = useState(() => startOfMonth(new Date()));
   const [page, setPage] = useState(1);
@@ -452,11 +459,11 @@ export default function TransactionsPage() {
   return (
     <div className="max-w-[1600px] mx-auto">
       <PageHeader
-        title={view === "table" ? "Transactions" : "Financial Calendar"}
+        title={view === "table" ? t("transactions.title") : t("transactions.calendarTitle")}
         subtitle={
           view === "table"
-            ? "Manage and audit your financial movement records."
-            : `Reviewing activity for ${monthLabel}`
+            ? t("transactions.subtitle")
+            : `${t("transactions.calendarSubtitle")} ${monthLabel}`
         }
         actions={
           <ViewToggle view={view} onChange={setView} />
