@@ -11,6 +11,8 @@ if TYPE_CHECKING:
     from src.security.models import SecurityRole
     from src.tenant.models import Tenant
 
+VALID_LANGUAGES = ("en", "es")
+
 
 class AuthUser(Base):
     """Auth user model representing system users."""
@@ -69,3 +71,29 @@ class AuthRefreshToken(Base):
 
     def __repr__(self) -> str:
         return f"AuthRefreshToken(uuid={self.uuid!r}, user_id={self.user_id!r})"
+
+
+class UserSetting(Base):
+    """Per-user settings (timezone, language)."""
+
+    __tablename__ = "user_setting"
+
+    user_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("auth_user.id", ondelete="CASCADE"),
+        nullable=False,
+        unique=True,
+        index=True,
+    )
+    timezone: Mapped[str] = mapped_column(
+        String(50), nullable=False, default="UTC"
+    )
+    language: Mapped[str] = mapped_column(
+        String(5), nullable=False, default="en"
+    )
+
+    # Relationships
+    user: Mapped["AuthUser"] = relationship("AuthUser")
+
+    def __repr__(self) -> str:
+        return f"UserSetting(user_id={self.user_id!r}, timezone={self.timezone!r}, language={self.language!r})"

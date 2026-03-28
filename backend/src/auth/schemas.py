@@ -218,3 +218,30 @@ class JWTDataWithPassword(JWTData):
     """Schema for JWT data with password (for password reset)"""
 
     password: str = Field(description="New password")
+
+
+class UserSettingOut(Schema):
+    """Schema for user settings output"""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    timezone: str = Field(description="User's timezone (IANA format)")
+    language: str = Field(description="User's language (en, es)")
+
+
+class UserSettingUpdateIn(Schema):
+    """Schema for updating user settings"""
+
+    timezone: str | None = Field(
+        default=None, max_length=50, description="IANA timezone (e.g. America/New_York)"
+    )
+    language: str | None = Field(
+        default=None, description="Language code (en, es)"
+    )
+
+    @field_validator("language", mode="after")
+    @classmethod
+    def valid_language(cls, v: str | None) -> str | None:
+        if v is not None and v not in ("en", "es"):
+            raise ValueError("Language must be 'en' or 'es'")
+        return v

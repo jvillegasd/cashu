@@ -15,6 +15,8 @@ from src.auth.schemas import (
     UserCreateInvitationIn,
     UserLoginIn,
     UserOut,
+    UserSettingOut,
+    UserSettingUpdateIn,
     UserUpdateIn,
 )
 from src.auth.security import hash_password
@@ -388,6 +390,28 @@ async def send_verification_email(user: UserOut, verification_token: str):
     }
 
     return await send_email(params)
+
+
+async def get_user_settings(user_id: int, uow: IUnitOfWork) -> UserSettingOut:
+    settings_row = await uow.user_settings.get_by_user_id(user_id)
+    if not settings_row:
+        settings_row = await uow.user_settings.create(user_id=user_id)
+    return UserSettingOut.model_validate(settings_row)
+
+
+async def update_user_settings(
+    user_id: int, data: UserSettingUpdateIn, uow: IUnitOfWork
+) -> UserSettingOut:
+    settings_row = await uow.user_settings.get_by_user_id(user_id)
+    if not settings_row:
+        settings_row = await uow.user_settings.create(user_id=user_id)
+
+    update_data = data.model_dump(exclude_none=True, exclude_unset=True)
+    if update_data:
+        settings_row = await uow.user_settings.update_by_id(
+            settings_row.id, **update_data
+        )
+    return UserSettingOut.model_validate(settings_row)
 
 
 async def send_request_password_reset_email(user: UserOut, reset_token: str):

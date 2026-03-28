@@ -11,7 +11,11 @@ from typing import Annotated, Optional, TypeVar
 from fastapi import Depends
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from src.account.repositories import AccountRepository
-from src.auth.repositories import AuthRefreshTokenRepository, AuthUserRepository
+from src.auth.repositories import (
+    AuthRefreshTokenRepository,
+    AuthUserRepository,
+    UserSettingRepository,
+)
 from src.budget_allocation.repositories import BudgetRepository
 from src.category.repositories import CategoryGroupRepository, CategoryRepository
 from src.interfaces import IUnitOfWork
@@ -244,6 +248,7 @@ class UnitOfWork(IUnitOfWork):
         """Initialize repositories that don't require tenant context."""
         self.auth_users = AuthUserRepository(self.session)
         self.auth_refresh_tokens = AuthRefreshTokenRepository(self.session)
+        self.user_settings = UserSettingRepository(self.session)
         self.security_roles = SecurityRoleRepository(self.session)
         self.security_permissions = SecurityPermissionRepository(self.session)
         self.security_role_permissions = SecurityRolePermissionRepository(self.session)

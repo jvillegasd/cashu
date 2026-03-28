@@ -2,7 +2,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 from sqlalchemy.ext.asyncio import AsyncSession
-from src.auth.models import AuthRefreshToken, AuthUser
+from src.auth.models import AuthRefreshToken, AuthUser, UserSetting
 from src.constants import BRACKET_OPERATORS
 from src.pagination import PaginationParams, PaginationResult
 from src.repository import BaseRepository
@@ -133,6 +133,21 @@ class AuthUserRepository(BaseRepository[AuthUser]):
         ]
 
         return await self.find_all(filters=filters, pagination=params)
+
+
+class UserSettingRepository(BaseRepository[UserSetting]):
+    def __init__(self, session: AsyncSession):
+        super().__init__(UserSetting, session)
+
+    async def get_by_user_id(self, user_id: int) -> Optional[UserSetting]:
+        filters = [
+            QueryFilter(
+                field_name="user_id",
+                operation=BRACKET_OPERATORS["[eq]"],
+                value=user_id,
+            )
+        ]
+        return await self.find_one(filters=filters)
 
 
 class AuthRefreshTokenRepository(BaseRepository[AuthRefreshToken]):
