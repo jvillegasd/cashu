@@ -171,13 +171,13 @@ export function ExportDialog({ open, onOpenChange, filters = {} }: ExportDialogP
             </div>
           </div>
 
-          {/* Active filters indicator */}
-          {hasActiveFilters && (
-            <div className="bg-surface-container-low rounded-xl p-4 flex items-center gap-3">
-              <span className="material-symbols-outlined text-on-surface-variant">filter_list</span>
-              <p className="text-xs font-semibold text-on-surface">{t("transactions.exportDialog.activeFilters")}</p>
-            </div>
-          )}
+          {/* Filters note */}
+          <div className="bg-surface-container-low rounded-xl p-4 flex items-center gap-3">
+            <span className="material-symbols-outlined text-on-surface-variant">{hasActiveFilters ? "filter_list" : "info"}</span>
+            <p className="text-xs text-on-surface-variant">
+              {hasActiveFilters ? t("transactions.exportDialog.filtersAppliedNote") : t("transactions.exportDialog.filtersNote")}
+            </p>
+          </div>
         </div>
 
         {/* Footer */}

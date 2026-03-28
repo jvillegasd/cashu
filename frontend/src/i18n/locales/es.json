@@ -370,7 +370,9 @@
       "exported": "Transacciones Exportadas",
       "exportedMessage": "{{count}} transacciones descargadas como {{format}}",
       "noTransactions": "No hay transacciones para exportar",
-      "activeFilters": "Filtros activos aplicados"
+      "activeFilters": "Filtros activos aplicados",
+      "filtersNote": "Los filtros activos en la pagina de transacciones afectaran los datos exportados.",
+      "filtersAppliedNote": "Tienes filtros activos — solo se exportaran las transacciones que coincidan."
     }
   },
   "recurrent": {

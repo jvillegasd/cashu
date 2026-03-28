@@ -370,7 +370,9 @@
       "exported": "Transactions Exported",
       "exportedMessage": "{{count}} transactions downloaded as {{format}}",
       "noTransactions": "No transactions to export",
-      "activeFilters": "Active filters applied"
+      "activeFilters": "Active filters applied",
+      "filtersNote": "Active filters on the transactions page will affect the exported data.",
+      "filtersAppliedNote": "You have active filters — only matching transactions will be exported."
     }
   },
   "recurrent": {
