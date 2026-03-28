@@ -513,7 +513,7 @@ export default function TransactionsPage() {
       <UpdateTransactionSheet key={editTx?.id ?? "edit"} open={!!editTx} onOpenChange={(v) => { if (!v) setEditTx(null); }} transaction={editTx} />
       <ImportDialog open={importOpen} onOpenChange={setImportOpen} />
       <FilterSheet open={filterOpen} onOpenChange={setFilterOpen} current={filters} onApply={(f) => { setFilters(f); setPage(1); }} />
-      <ExportDialog open={exportOpen} onOpenChange={setExportOpen} />
+      <ExportDialog open={exportOpen} onOpenChange={setExportOpen} filters={filterParams} />
       <DeleteTransactionDialog open={!!deleteTx} onOpenChange={(v) => { if (!v) setDeleteTx(null); }} transaction={deleteTx} />
     </div>
   );

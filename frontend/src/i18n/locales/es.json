@@ -362,7 +362,15 @@
       "ofxDescription": "Open Financial Exchange, compatible con la mayoria de software contable",
       "pdfLabel": "PDF",
       "pdfDescription": "Reporte formateado con resumen y detalles de transacciones",
-      "transactionCount": "{{count}} transacciones"
+      "transactionCount": "{{count}} transacciones",
+      "dateRange": "Rango de Fechas",
+      "last90Days": "Ultimos 90 dias",
+      "allData": "Todos los datos",
+      "downloading": "Descargando...",
+      "exported": "Transacciones Exportadas",
+      "exportedMessage": "{{count}} transacciones descargadas como {{format}}",
+      "noTransactions": "No hay transacciones para exportar",
+      "activeFilters": "Filtros activos aplicados"
     }
   },
   "recurrent": {
