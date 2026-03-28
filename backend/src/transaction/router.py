@@ -54,17 +54,21 @@ async def export_transactions(
 
     buf = io.StringIO()
     writer = csv.writer(buf)
-    writer.writerow(["date", "payee", "amount", "currency", "category", "account", "notes"])
+    writer.writerow(
+        ["date", "payee", "amount", "currency", "category", "account", "notes"]
+    )
     for tx in result.items:
-        writer.writerow([
-            tx.date.isoformat() if isinstance(tx.date, date) else tx.date,
-            tx.payee,
-            tx.amount,
-            tx.currency,
-            tx.category.name if tx.category else "",
-            tx.account.name if tx.account else "",
-            tx.notes,
-        ])
+        writer.writerow(
+            [
+                tx.date.isoformat() if isinstance(tx.date, date) else tx.date,
+                tx.payee,
+                tx.amount,
+                tx.currency,
+                tx.category.name if tx.category else "",
+                tx.account.name if tx.account else "",
+                tx.notes,
+            ]
+        )
 
     buf.seek(0)
     filename = f"transactions-{date.today().isoformat()}.csv"
