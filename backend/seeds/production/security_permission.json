@@ -1,0 +1,61 @@
+{
+    "table_name": "security_permission",
+    "rows": [
+        {
+            "id": 1,
+            "name": "create_user",
+            "description": "Permiso para crear usuarios",
+            "created_at": "2024-05-17T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 2,
+            "name": "read_user",
+            "description": "Permiso para leer información de usuarios",
+            "created_at": "2024-05-17T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 3,
+            "name": "update_user",
+            "description": "Permiso para actualizar información de usuarios",
+            "created_at": "2024-05-17T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 4,
+            "name": "delete_user",
+            "description": "Permiso para eliminar usuarios",
+            "created_at": "2024-05-17T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 5,
+            "name": "manage_roles",
+            "description": "Permiso para gestionar roles y permisos",
+            "created_at": "2024-05-17T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 6,
+            "name": "view_sensitive_data",
+            "description": "Permiso para ver datos sensibles",
+            "created_at": "2024-05-17T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 7,
+            "name": "read_own_profile",
+            "description": "Permiso para leer el propio perfil",
+            "created_at": "2024-05-17T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 8,
+            "name": "update_own_profile",
+            "description": "Permiso para actualizar el propio perfil",
+            "created_at": "2024-05-17T00:00:00",
+            "updated_at": null
+        }
+    ]
+}
