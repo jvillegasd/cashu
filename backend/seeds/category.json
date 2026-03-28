@@ -1,0 +1,203 @@
+{
+    "table_name": "category",
+    "rows": [
+        {
+            "id": 1,
+            "name": "Salary",
+            "description": "Monthly salary",
+            "treat_as_income": true,
+            "hidden": false,
+            "category_group_id": 1,
+            "tenant_id": 1,
+            "created_at": "2024-01-01T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 2,
+            "name": "Freelance",
+            "description": "Freelance and side income",
+            "treat_as_income": true,
+            "hidden": false,
+            "category_group_id": 1,
+            "tenant_id": 1,
+            "created_at": "2024-01-01T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 3,
+            "name": "Rent",
+            "description": "Monthly rent payment",
+            "treat_as_income": false,
+            "hidden": false,
+            "category_group_id": 2,
+            "tenant_id": 1,
+            "created_at": "2024-01-01T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 4,
+            "name": "Home Insurance",
+            "description": "Home insurance premium",
+            "treat_as_income": false,
+            "hidden": false,
+            "category_group_id": 2,
+            "tenant_id": 1,
+            "created_at": "2024-01-01T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 5,
+            "name": "Groceries",
+            "description": "Supermarket and grocery shopping",
+            "treat_as_income": false,
+            "hidden": false,
+            "category_group_id": 3,
+            "tenant_id": 1,
+            "created_at": "2024-01-01T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 6,
+            "name": "Restaurants",
+            "description": "Dining out",
+            "treat_as_income": false,
+            "hidden": false,
+            "category_group_id": 3,
+            "tenant_id": 1,
+            "created_at": "2024-01-01T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 7,
+            "name": "Coffee Shops",
+            "description": "Coffee and snacks",
+            "treat_as_income": false,
+            "hidden": false,
+            "category_group_id": 3,
+            "tenant_id": 1,
+            "created_at": "2024-01-01T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 8,
+            "name": "Gas",
+            "description": "Fuel for car",
+            "treat_as_income": false,
+            "hidden": false,
+            "category_group_id": 4,
+            "tenant_id": 1,
+            "created_at": "2024-01-01T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 9,
+            "name": "Public Transit",
+            "description": "Bus, subway, ride-share",
+            "treat_as_income": false,
+            "hidden": false,
+            "category_group_id": 4,
+            "tenant_id": 1,
+            "created_at": "2024-01-01T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 10,
+            "name": "Netflix",
+            "description": "Netflix subscription",
+            "treat_as_income": false,
+            "hidden": false,
+            "category_group_id": 5,
+            "tenant_id": 1,
+            "created_at": "2024-01-01T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 11,
+            "name": "Spotify",
+            "description": "Spotify subscription",
+            "treat_as_income": false,
+            "hidden": false,
+            "category_group_id": 5,
+            "tenant_id": 1,
+            "created_at": "2024-01-01T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 12,
+            "name": "Gym",
+            "description": "Gym membership",
+            "treat_as_income": false,
+            "hidden": false,
+            "category_group_id": 5,
+            "tenant_id": 1,
+            "created_at": "2024-01-01T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 13,
+            "name": "Electric",
+            "description": "Electric bill",
+            "treat_as_income": false,
+            "hidden": false,
+            "category_group_id": 6,
+            "tenant_id": 1,
+            "created_at": "2024-01-01T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 14,
+            "name": "Internet",
+            "description": "Internet service",
+            "treat_as_income": false,
+            "hidden": false,
+            "category_group_id": 6,
+            "tenant_id": 1,
+            "created_at": "2024-01-01T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 15,
+            "name": "Phone",
+            "description": "Mobile phone plan",
+            "treat_as_income": false,
+            "hidden": false,
+            "category_group_id": 6,
+            "tenant_id": 1,
+            "created_at": "2024-01-01T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 16,
+            "name": "Doctor",
+            "description": "Doctor visits and copays",
+            "treat_as_income": false,
+            "hidden": false,
+            "category_group_id": 7,
+            "tenant_id": 1,
+            "created_at": "2024-01-01T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 17,
+            "name": "Pharmacy",
+            "description": "Prescriptions and medication",
+            "treat_as_income": false,
+            "hidden": false,
+            "category_group_id": 7,
+            "tenant_id": 1,
+            "created_at": "2024-01-01T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 18,
+            "name": "Transfer",
+            "description": "Internal account transfers",
+            "treat_as_income": false,
+            "hidden": true,
+            "category_group_id": 8,
+            "tenant_id": 1,
+            "created_at": "2024-01-01T00:00:00",
+            "updated_at": null
+        }
+    ]
+}
