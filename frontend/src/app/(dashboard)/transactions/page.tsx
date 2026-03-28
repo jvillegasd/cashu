@@ -387,7 +387,7 @@ function TableSidebar({ month, monthStr, onPrev, onNext, onSelect }: { month: Da
                     {item.group}
                   </span>
                   <span className="text-[10px] text-on-surface-variant font-medium mt-0.5">
-                    {item.percentTotal}% {t("transactions.percentOfTotal")}
+                    {item.percentTotal}{t("transactions.percentOfTotal")}
                   </span>
                 </div>
                 <span className="text-sm font-bold text-on-surface">
