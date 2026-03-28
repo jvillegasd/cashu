@@ -2,6 +2,8 @@
 
 import { useState, useMemo, Fragment } from "react";
 import { useTranslation } from "react-i18next";
+import { formatDistanceToNow } from "date-fns";
+import { es } from "date-fns/locale";
 import { PageHeader } from "@/components/layout/page-header";
 import { AccountSheet } from "@/components/accounts/account-sheet";
 import { DeleteAccountDialog } from "@/components/accounts/delete-account-dialog";
@@ -12,7 +14,7 @@ import { formatCurrency } from "@/lib/currency";
 import type { Account } from "@/types";
 
 export default function AccountsPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { data: accountGroups = [], isLoading, isError, refetch } = useAccountGroups();
 
   const [addOpen, setAddOpen] = useState(false);
@@ -122,7 +124,10 @@ export default function AccountsPage() {
                             {formatCurrency(account.balance)}
                           </td>
                           <td className="py-5 text-on-surface-variant pl-4">
-                            {account.lastUpdated}
+                            {formatDistanceToNow(new Date(account.lastUpdated), {
+                              addSuffix: true,
+                              locale: i18n.language === "es" ? es : undefined,
+                            })}
                           </td>
                           <td className="py-5 pr-6">
                             <div className="flex items-center">
