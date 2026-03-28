@@ -1,11 +1,16 @@
 """Transaction domain API endpoints."""
 
+import csv
+import io
+from datetime import date
+
 from fastapi import APIRouter, status
+from fastapi.responses import StreamingResponse
 from src.dependencies import (
     PaginationDependency,
     TenantableUnitOfWorkDependency,
 )
-from src.pagination import PaginationResponse
+from src.pagination import PaginationParams, PaginationResponse
 from src.recurrent.service import create_payment, delete_payment_by_transaction
 from src.transaction.dependencies import TransactionFiltersDep
 from src.transaction.schemas import (
@@ -32,6 +37,41 @@ async def list_transactions(
     return PaginationResponse.from_pagination_result(
         result,
         [TransactionOut.model_validate(i, from_attributes=True) for i in result.items],
+    )
+
+
+@router.get("/export")
+async def export_transactions(
+    uow: TenantableUnitOfWorkDependency,
+    filters: TransactionFiltersDep,
+):
+    result = await uow.transactions.find_all(
+        filters=filters,
+        pagination=PaginationParams(page=-1),
+        sort_by="date",
+        sort_order="desc",
+    )
+
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(["date", "payee", "amount", "currency", "category", "account", "notes"])
+    for tx in result.items:
+        writer.writerow([
+            tx.date.isoformat() if isinstance(tx.date, date) else tx.date,
+            tx.payee,
+            tx.amount,
+            tx.currency,
+            tx.category.name if tx.category else "",
+            tx.account.name if tx.account else "",
+            tx.notes,
+        ])
+
+    buf.seek(0)
+    filename = f"transactions-{date.today().isoformat()}.csv"
+    return StreamingResponse(
+        buf,
+        media_type="text/csv",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
 
 

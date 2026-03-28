@@ -11,9 +11,7 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
-import { clientApi } from "@/lib/api-client";
 import { toast } from "sonner";
-import type { PaginatedResponse, ApiTransaction } from "@/types/api";
 
 type DateRange = "last90" | "all";
 
@@ -23,81 +21,57 @@ interface ExportDialogProps {
   filters?: Record<string, string | number | boolean | undefined>;
 }
 
-function transactionsToCsv(items: ApiTransaction[]): string {
-  const headers = ["date", "payee", "amount", "currency", "category", "account", "notes"];
-  const rows = items.map((tx) => [
-    tx.date,
-    `"${(tx.payee ?? "").replace(/"/g, '""')}"`,
-    tx.amount,
-    tx.currency,
-    `"${(tx.category?.name ?? "").replace(/"/g, '""')}"`,
-    `"${(tx.account?.name ?? "").replace(/"/g, '""')}"`,
-    `"${(tx.notes ?? "").replace(/"/g, '""')}"`,
-  ]);
-  return [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
-}
-
-function downloadFile(content: string, filename: string, mime: string) {
-  const blob = new Blob([content], { type: mime });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(url);
-}
-
 export function ExportDialog({ open, onOpenChange, filters = {} }: ExportDialogProps) {
   const { t } = useTranslation();
-  const [selectedFormat, setSelectedFormat] = useState("csv");
   const [dateRange, setDateRange] = useState<DateRange>("last90");
   const [downloading, setDownloading] = useState(false);
 
-  const formats = [
-    { id: "csv", label: t("transactions.exportDialog.csvLabel"), description: t("transactions.exportDialog.csvDescription") },
-    { id: "ofx", label: t("transactions.exportDialog.ofxLabel"), description: t("transactions.exportDialog.ofxDescription") },
-    { id: "pdf", label: t("transactions.exportDialog.pdfLabel"), description: t("transactions.exportDialog.pdfDescription") },
-  ];
+  const hasActiveFilters = Object.keys(filters).length > 0;
 
   const dateRangeOptions = [
     { id: "last90" as DateRange, label: t("transactions.exportDialog.last90Days") },
     { id: "all" as DateRange, label: t("transactions.exportDialog.allData") },
   ];
 
-  const hasActiveFilters = Object.keys(filters).length > 0;
-
   async function handleDownload() {
     setDownloading(true);
     try {
-      const params: Record<string, string | number | boolean | undefined> = {
-        ...filters,
-        sort_by: "date",
-        sort_order: "desc",
-        page: -1,
-      };
+      const params = new URLSearchParams();
 
-      if (dateRange === "last90") {
-        const since = format(subDays(new Date(), 90), "yyyy-MM-dd");
-        params["date[ge]"] = since;
+      for (const [key, value] of Object.entries(filters)) {
+        if (value != null) params.append(key, String(value));
       }
 
-      const data = await clientApi.get<PaginatedResponse<ApiTransaction>>("/transactions", { params });
+      if (dateRange === "last90") {
+        params.append("date[ge]", format(subDays(new Date(), 90), "yyyy-MM-dd"));
+      }
 
-      if (!data.items.length) {
+      const response = await fetch(`/api/transactions/export?${params.toString()}`);
+
+      if (!response.ok) {
+        toast.error(t("common.error"));
+        return;
+      }
+
+      const blob = await response.blob();
+
+      if (blob.size === 0) {
         toast.error(t("transactions.exportDialog.noTransactions"));
         return;
       }
 
-      const csv = transactionsToCsv(data.items);
-      const dateSuffix = format(new Date(), "yyyy-MM-dd");
-      downloadFile(csv, `transactions-${dateSuffix}.csv`, "text/csv");
+      const disposition = response.headers.get("Content-Disposition") ?? "";
+      const filenameMatch = disposition.match(/filename="(.+)"/);
+      const filename = filenameMatch?.[1] ?? `transactions-${format(new Date(), "yyyy-MM-dd")}.csv`;
 
-      toast.success(t("transactions.exportDialog.exported"), {
-        description: t("transactions.exportDialog.exportedMessage", {
-          count: data.items.length,
-          format: selectedFormat.toUpperCase(),
-        }),
-      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+
+      toast.success(t("transactions.exportDialog.exported"));
       onOpenChange(false);
     } catch {
       toast.error(t("common.error"));
@@ -137,35 +111,6 @@ export function ExportDialog({ open, onOpenChange, filters = {} }: ExportDialogP
                   )}
                 >
                   {opt.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Format Selection */}
-          <div className="space-y-2">
-            <label className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant">
-              {t("transactions.exportDialog.format")}
-            </label>
-            <div className="space-y-2">
-              {formats.map((fmt) => (
-                <button
-                  key={fmt.id}
-                  onClick={() => setSelectedFormat(fmt.id)}
-                  className={cn(
-                    "w-full text-left p-4 rounded-xl transition-all",
-                    selectedFormat === fmt.id
-                      ? "bg-primary-container text-on-primary"
-                      : "bg-surface-container-low text-on-surface hover:bg-surface-container-high"
-                  )}
-                >
-                  <p className="text-sm font-semibold">{fmt.label}</p>
-                  <p className={cn(
-                    "text-xs mt-0.5",
-                    selectedFormat === fmt.id ? "text-on-primary/70" : "text-on-surface-variant"
-                  )}>
-                    {fmt.description}
-                  </p>
                 </button>
               ))}
             </div>

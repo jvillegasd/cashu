@@ -355,13 +355,6 @@
     "exportDialog": {
       "title": "Export Transactions",
       "description": "Download your transaction records.",
-      "format": "Format",
-      "csvLabel": "CSV",
-      "csvDescription": "Comma-separated values, compatible with Excel and Google Sheets",
-      "ofxLabel": "OFX",
-      "ofxDescription": "Open Financial Exchange, compatible with most accounting software",
-      "pdfLabel": "PDF",
-      "pdfDescription": "Formatted report with summary and transaction details",
       "transactionCount": "{{count}} transactions",
       "dateRange": "Date Range",
       "last90Days": "Last 90 days",
