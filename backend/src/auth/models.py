@@ -74,7 +74,7 @@ class AuthRefreshToken(Base):
 
 
 class UserSetting(Base):
-    """Per-user settings (timezone, language, budget preferences)."""
+    """Per-user settings (language, budget preferences)."""
 
     __tablename__ = "user_setting"
 
@@ -85,7 +85,6 @@ class UserSetting(Base):
         unique=True,
         index=True,
     )
-    timezone: Mapped[str] = mapped_column(String(50), nullable=False, default="UTC")
     language: Mapped[str] = mapped_column(String(5), nullable=False, default="en")
     budget_name: Mapped[str] = mapped_column(
         String(100), nullable=False, default="Cashu"

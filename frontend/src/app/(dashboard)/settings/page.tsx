@@ -33,22 +33,6 @@ const CURRENCY_LOCALES = [
   { code: "en-GB", label: "English (UK): \u00A31,234.56" },
 ];
 
-const TIMEZONES = [
-  "UTC",
-  "America/New_York",
-  "America/Chicago",
-  "America/Denver",
-  "America/Los_Angeles",
-  "America/Bogota",
-  "America/Sao_Paulo",
-  "America/Mexico_City",
-  "Europe/London",
-  "Europe/Madrid",
-  "Europe/Berlin",
-  "Asia/Tokyo",
-  "Asia/Shanghai",
-  "Australia/Sydney",
-];
 
 function showSaveToast(message: string) {
   toast.custom(() => (
@@ -131,12 +115,6 @@ function LanguageSection() {
     });
   }
 
-  function handleTimezoneChange(timezone: string) {
-    updateSettings.mutate({ timezone }, {
-      onSuccess: () => showSaveToast(t("settings.saved.language")),
-    });
-  }
-
   return (
     <div className="space-y-8">
       <div className="space-y-3">
@@ -149,21 +127,6 @@ function LanguageSection() {
           >
             <option value="en">English</option>
             <option value="es">Español</option>
-          </select>
-          <span className="material-symbols-outlined absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-on-surface-variant">expand_more</span>
-        </div>
-      </div>
-      <div className="space-y-3">
-        <label className="block text-[10px] font-bold text-on-surface-variant uppercase tracking-widest">{t("settings.language.timezone")}</label>
-        <div className="relative">
-          <select
-            value={settings.timezone}
-            onChange={(e) => handleTimezoneChange(e.target.value)}
-            className={cn(inputClass, "appearance-none cursor-pointer")}
-          >
-            {TIMEZONES.map((tz) => (
-              <option key={tz} value={tz}>{tz}</option>
-            ))}
           </select>
           <span className="material-symbols-outlined absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-on-surface-variant">expand_more</span>
         </div>

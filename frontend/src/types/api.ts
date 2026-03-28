@@ -88,7 +88,6 @@ export interface ApiRecurrentTransaction {
 }
 
 export interface ApiUserSettings {
-  timezone: string;
   language: string;
   budget_name: string;
   primary_currency: string;

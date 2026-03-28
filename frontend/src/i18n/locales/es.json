@@ -51,8 +51,7 @@
       "passwordHint": "Min 8 caracteres, una mayuscula, un numero, un caracter especial."
     },
     "language": {
-      "appLanguage": "Idioma de la App",
-      "timezone": "Zona Horaria"
+      "appLanguage": "Idioma de la App"
     },
     "budget": {
       "budgetName": "Nombre del Presupuesto",

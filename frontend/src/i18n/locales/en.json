@@ -51,8 +51,7 @@
       "passwordHint": "Min 8 characters, one uppercase, one number, one special character."
     },
     "language": {
-      "appLanguage": "App Language",
-      "timezone": "Timezone"
+      "appLanguage": "App Language"
     },
     "budget": {
       "budgetName": "Budget's Name",

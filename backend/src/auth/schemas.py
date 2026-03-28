@@ -225,7 +225,6 @@ class UserSettingOut(Schema):
 
     model_config = ConfigDict(from_attributes=True)
 
-    timezone: str = Field(description="User's timezone (IANA format)")
     language: str = Field(description="User's language (en, es)")
     budget_name: str = Field(description="Budget display name")
     primary_currency: str = Field(description="Primary currency code (e.g. USD)")
@@ -240,9 +239,6 @@ class UserSettingOut(Schema):
 class UserSettingUpdateIn(Schema):
     """Schema for updating user settings"""
 
-    timezone: str | None = Field(
-        default=None, max_length=50, description="IANA timezone (e.g. America/New_York)"
-    )
     language: str | None = Field(default=None, description="Language code (en, es)")
     budget_name: str | None = Field(
         default=None, max_length=100, description="Budget display name"

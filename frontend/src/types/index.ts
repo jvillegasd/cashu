@@ -118,7 +118,6 @@ export interface UpcomingPayment {
 }
 
 export interface UserSettings {
-  timezone: string;
   language: string;
   budgetName: string;
   primaryCurrency: string;

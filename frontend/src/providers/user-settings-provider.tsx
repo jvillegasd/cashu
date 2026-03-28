@@ -11,7 +11,6 @@ interface UserSettingsContextType {
 }
 
 const DEFAULTS: UserSettings = {
-  timezone: "UTC",
   language: "en",
   budgetName: "Cashu",
   primaryCurrency: "USD",

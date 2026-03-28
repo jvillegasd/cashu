@@ -5,7 +5,6 @@ import type { UserSettings } from "@/types";
 
 function toUserSettings(data: ApiUserSettings): UserSettings {
   return {
-    timezone: data.timezone,
     language: data.language,
     budgetName: data.budget_name,
     primaryCurrency: data.primary_currency,
@@ -18,7 +17,6 @@ function toApiPayload(
   data: Partial<UserSettings>
 ): Partial<ApiUserSettings> {
   const payload: Record<string, unknown> = {};
-  if (data.timezone !== undefined) payload.timezone = data.timezone;
   if (data.language !== undefined) payload.language = data.language;
   if (data.budgetName !== undefined) payload.budget_name = data.budgetName;
   if (data.primaryCurrency !== undefined) payload.primary_currency = data.primaryCurrency;
