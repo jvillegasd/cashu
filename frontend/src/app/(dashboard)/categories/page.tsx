@@ -81,14 +81,14 @@ export default function CategoriesPage() {
   return (
     <div className="max-w-[1000px] mx-auto">
       <PageHeader
-        title={t("categories.page.title")}
-        subtitle={t("categories.page.subtitle")}
+        title={t("categories.title")}
+        subtitle={t("categories.subtitle")}
         actions={
           <DropdownMenu>
             <DropdownMenuTrigger>
               <div className="bg-primary-container text-on-primary px-5 py-2.5 rounded-lg text-xs font-bold uppercase tracking-wider hover:opacity-95 transition-all flex items-center gap-2 shadow-ambient cursor-pointer">
                 <span className="material-symbols-outlined text-sm">add</span>
-                {t("categories.page.addCategory")}
+                {t("categories.addCategory")}
                 <span className="material-symbols-outlined text-sm">expand_more</span>
               </div>
             </DropdownMenuTrigger>
@@ -98,14 +98,14 @@ export default function CategoriesPage() {
                 className="flex items-center gap-2 px-4 py-3 rounded-lg text-sm font-medium cursor-pointer hover:bg-surface-container-high"
               >
                 <span className="material-symbols-outlined text-base text-on-surface-variant">add</span>
-                {t("categories.page.addCategory")}
+                {t("categories.addCategory")}
               </DropdownMenuItem>
               <DropdownMenuItem
                 onClick={() => setAddGroupOpen(true)}
                 className="flex items-center gap-2 px-4 py-3 rounded-lg text-sm font-medium cursor-pointer hover:bg-surface-container-high"
               >
                 <span className="material-symbols-outlined text-base text-on-surface-variant">create_new_folder</span>
-                {t("categories.page.addCategoryGroup")}
+                {t("categories.addCategoryGroup")}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -119,19 +119,19 @@ export default function CategoriesPage() {
       ) : total === 0 ? (
         <EmptyState
           icon="category"
-          title={t("categories.page.emptyTitle")}
-          description={t("categories.page.emptyDescription")}
-          action={{ label: t("categories.page.addCategory"), onClick: () => setAddCategoryOpen(true) }}
+          title={t("categories.emptyTitle")}
+          description={t("categories.emptyDescription")}
+          action={{ label: t("categories.addCategory"), onClick: () => setAddCategoryOpen(true) }}
         />
       ) : (
       <>
       <div className="bg-surface-container-lowest shadow-ambient rounded-xl overflow-hidden">
         {/* Table header */}
         <div className="grid grid-cols-12 gap-4 px-6 py-4 text-[10px] font-bold uppercase tracking-widest text-on-surface-variant border-b border-outline-variant/10 bg-surface-container-low/30">
-          <div className="col-span-3">{t("categories.page.tableHeaders.name")}</div>
-          <div className="col-span-4">{t("categories.page.tableHeaders.description")}</div>
-          <div className="col-span-2 text-center">{t("categories.page.tableHeaders.income")}</div>
-          <div className="col-span-3 text-center">{t("categories.page.tableHeaders.tracking")}</div>
+          <div className="col-span-3">{t("categories.tableHeaders.name")}</div>
+          <div className="col-span-4">{t("categories.tableHeaders.description")}</div>
+          <div className="col-span-2 text-center">{t("categories.tableHeaders.income")}</div>
+          <div className="col-span-3 text-center">{t("categories.tableHeaders.tracking")}</div>
         </div>
         {/* Groups (paginated) */}
         {visibleGroups.map(({ group, cats }) => (
@@ -201,7 +201,7 @@ export default function CategoriesPage() {
             <div className="grid grid-cols-12 gap-4 px-6 py-3 items-center bg-surface-container-low/50">
               <div className="col-span-3 flex items-center gap-3">
                 <span className="material-symbols-outlined text-on-surface-variant text-sm">label_off</span>
-                <span className="text-sm font-bold uppercase tracking-wider text-on-surface-variant">{t("categories.page.ungrouped")}</span>
+                <span className="text-sm font-bold uppercase tracking-wider text-on-surface-variant">{t("categories.ungrouped")}</span>
                 <span className="px-2 py-0.5 bg-surface-container-high rounded-full text-[10px] text-on-surface-variant font-bold">{visibleStandalone.length}</span>
               </div>
               <div className="col-span-9" />
