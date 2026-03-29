@@ -1,6 +1,5 @@
 """Budget allocation domain API endpoints."""
 
-from datetime import date
 from typing import Annotated, List
 
 from fastapi import APIRouter, Depends, status
@@ -10,12 +9,12 @@ from src.budget_allocation.schemas import (
     BudgetOut,
     BudgetUpdateIn,
 )
+from src.budget_allocation.service import compute_activity
 from src.dependencies import (
     PaginationDependency,
     TenantableUnitOfWorkDependency,
     get_filters_with_filter_set,
 )
-from src.budget_allocation.service import compute_activity
 from src.pagination import PaginationResponse
 from src.schemas import QueryFilter
 

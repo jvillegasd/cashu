@@ -27,7 +27,9 @@ class BudgetOut(Schema):
     id: int
     month: date
     budgeted: float
-    activity: float = Field(default=0, description="Computed sum of transactions for this category/month")
+    activity: float = Field(
+        default=0, description="Computed sum of transactions for this category/month"
+    )
     category_id: int
     created_at: UTCDatetime
     updated_at: Optional[UTCDatetime] = None
