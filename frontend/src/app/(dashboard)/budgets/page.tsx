@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { addMonths, subMonths, startOfMonth, format } from "date-fns";
 import type { BudgetGroup } from "@/types";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { useBudgetsForDisplay, useCopyBudget } from "@/hooks/use-budgets";
+import { useBudgetsForDisplay, useCopyBudget, useCreateBudget, useUpdateBudget } from "@/hooks/use-budgets";
 import { useAllCategories } from "@/hooks/use-categories";
 import { TableSkeleton, QueryError } from "@/components/shared/page-skeleton";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -158,15 +158,21 @@ function ClearPeriodDialog({ open, onOpenChange, currentMonth }: { open: boolean
 function BudgetGroupRow({
   group,
   editable,
+  month,
 }: {
   group: BudgetGroup;
   editable?: boolean;
+  month: string;
 }) {
   const { t } = useTranslation();
-  const initialChildBudgets = Object.fromEntries(group.rows.map((r) => [r.id, r.budgeted]));
+  const createBudget = useCreateBudget();
+  const updateBudget = useUpdateBudget();
+
+  // Key by categoryId since id can be null for new rows
+  const initialChildBudgets = Object.fromEntries(group.rows.map((r) => [r.categoryId, r.budgeted]));
   const [childBudgets, setChildBudgets] = useState<Record<number, number>>(initialChildBudgets);
   const [childStrs, setChildStrs] = useState<Record<number, string>>(
-    Object.fromEntries(group.rows.map((r) => [r.id, formatCurrency(r.budgeted)]))
+    Object.fromEntries(group.rows.map((r) => [r.categoryId, formatCurrency(r.budgeted)]))
   );
   const [childFocused, setChildFocused] = useState<number | null>(null);
   const childSum = Object.values(childBudgets).reduce((s, v) => s + v, 0);
@@ -209,22 +215,23 @@ function BudgetGroupRow({
     }
   }
 
-  function handleChildFocus(rowId: number) {
-    setChildFocused(rowId);
-    setChildStrs((prev) => ({ ...prev, [rowId]: String(childBudgets[rowId]) }));
+  function handleChildFocus(catId: number) {
+    setChildFocused(catId);
+    setChildStrs((prev) => ({ ...prev, [catId]: String(childBudgets[catId]) }));
   }
 
-  function handleChildChange(rowId: number, val: string) {
+  function handleChildChange(catId: number, val: string) {
     const clean = val.replace(/[^0-9.]/g, "");
-    setChildStrs((prev) => ({ ...prev, [rowId]: clean }));
+    setChildStrs((prev) => ({ ...prev, [catId]: clean }));
   }
 
-  function handleChildBlur(rowId: number) {
+  function handleChildBlur(catId: number) {
     setChildFocused(null);
-    const parsed = parseFloat(childStrs[rowId]) || 0;
-    const newChildBudgets = { ...childBudgets, [rowId]: parsed };
+    const parsed = parseFloat(childStrs[catId]) || 0;
+    const oldValue = childBudgets[catId] ?? 0;
+    const newChildBudgets = { ...childBudgets, [catId]: parsed };
     setChildBudgets(newChildBudgets);
-    setChildStrs((prev) => ({ ...prev, [rowId]: formatCurrency(parsed) }));
+    setChildStrs((prev) => ({ ...prev, [catId]: formatCurrency(parsed) }));
 
     const newChildSum = Object.values(newChildBudgets).reduce((s, v) => s + v, 0);
     const currentGroup = parseFloat(groupBudgetStr) || 0;
@@ -232,6 +239,16 @@ function BudgetGroupRow({
     if (newChildSum > currentGroup) {
       setGroupBudgetStr(String(newChildSum));
       setError(null);
+    }
+
+    // Save to API if value changed
+    if (parsed !== oldValue) {
+      const row = group.rows.find((r) => r.categoryId === catId);
+      if (row?.id) {
+        updateBudget.mutate({ id: row.id, budgeted: parsed, available: parsed - row.activity });
+      } else {
+        createBudget.mutate({ month, budgeted: parsed, activity: 0, available: parsed, category_id: catId });
+      }
     }
   }
 
@@ -292,7 +309,7 @@ function BudgetGroupRow({
         </tr>
       )}
       {group.rows.map((row) => (
-        <tr key={row.id} className="hover:bg-surface-container-high transition-all cursor-default">
+        <tr key={row.categoryId} className="hover:bg-surface-container-high transition-all cursor-default">
           <td className="py-4 pl-12">
             <span className="font-semibold truncate">{row.category}</span>
           </td>
@@ -300,10 +317,10 @@ function BudgetGroupRow({
             {editable ? (
               <input
                 type="text"
-                value={childFocused === row.id ? childStrs[row.id] : formatCurrency(childBudgets[row.id])}
-                onFocus={() => handleChildFocus(row.id)}
-                onChange={(e) => handleChildChange(row.id, e.target.value)}
-                onBlur={() => handleChildBlur(row.id)}
+                value={childFocused === row.categoryId ? childStrs[row.categoryId] : formatCurrency(childBudgets[row.categoryId])}
+                onFocus={() => handleChildFocus(row.categoryId)}
+                onChange={(e) => handleChildChange(row.categoryId, e.target.value)}
+                onBlur={() => handleChildBlur(row.categoryId)}
                 className={inputClass}
               />
             ) : (
@@ -329,11 +346,13 @@ function BudgetSection({
   groups,
   columnLabels,
   editable,
+  month,
 }: {
   title: string;
   groups: BudgetGroup[];
   columnLabels: { budgeted: string; activity: string; available: string };
   editable?: boolean;
+  month: string;
 }) {
   const { t } = useTranslation();
   return (
@@ -357,7 +376,7 @@ function BudgetSection({
         </thead>
         <tbody className="text-sm">
           {groups.map((group) => (
-            <BudgetGroupRow key={group.label} group={group} editable={editable} />
+            <BudgetGroupRow key={group.label} group={group} editable={editable} month={month} />
           ))}
         </tbody>
       </table>
@@ -398,7 +417,7 @@ export default function BudgetsPage() {
   if (isLoading) return <div className="max-w-[1440px] mx-auto"><div className="flex flex-col gap-4 mb-10"><h1 className="text-[3.5rem] font-bold tracking-tight leading-none text-on-surface">{t("budgets.title")}</h1></div><TableSkeleton rows={8} /></div>;
   if (isError) return <div className="max-w-[1440px] mx-auto"><div className="flex flex-col gap-4 mb-10"><h1 className="text-[3.5rem] font-bold tracking-tight leading-none text-on-surface">{t("budgets.title")}</h1></div><QueryError message="Failed to load budgets." onRetry={() => refetch()} /></div>;
 
-  if (budgetInflow.length === 0 && budgetOutflow.length === 0) {
+  if (!hasCategories) {
     return (
       <div className="max-w-[1440px] mx-auto">
         <div className="flex flex-col gap-4 mb-10">
@@ -411,9 +430,9 @@ export default function BudgetsPage() {
         </div>
         <EmptyState
           icon="savings"
-          title={hasCategories ? t("budgets.emptyTitle") : t("budgets.noCategoriesTitle")}
-          description={hasCategories ? t("budgets.emptyDescription") : t("budgets.noCategoriesDescription")}
-          action={hasCategories ? undefined : { label: t("budgets.setupCategories"), href: "/categories" }}
+          title={t("budgets.noCategoriesTitle")}
+          description={t("budgets.noCategoriesDescription")}
+          action={{ label: t("budgets.setupCategories"), href: "/categories" }}
         />
       </div>
     );
@@ -438,12 +457,14 @@ export default function BudgetsPage() {
             title={t("budgets.inflow")}
             groups={budgetInflow}
             columnLabels={{ budgeted: t("budgets.expected"), activity: t("budgets.activity"), available: t("budgets.budgetable") }}
+            month={monthStr}
           />
           <BudgetSection
             title={t("budgets.outflow")}
             groups={budgetOutflow}
             columnLabels={{ budgeted: t("budgets.budgeted"), activity: t("budgets.activity"), available: t("budgets.available") }}
             editable
+            month={monthStr}
           />
         </div>
 

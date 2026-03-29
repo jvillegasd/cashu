@@ -33,7 +33,8 @@ export interface AccountGroup {
 }
 
 export interface BudgetRow {
-  id: number;
+  id: number | null;
+  categoryId: number;
   category: string;
   budgeted: number;
   activity: number;

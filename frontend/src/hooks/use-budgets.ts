@@ -22,7 +22,8 @@ export function useBudgets(filters: BudgetFilters = {}) {
   });
 }
 
-/** Budgets split into inflow/outflow groups with category names resolved. */
+/** Budgets split into inflow/outflow groups with category names resolved.
+ *  When no budgets exist for the month, generates placeholder rows from categories. */
 export function useBudgetsForDisplay(month: string) {
   const { data: rawPage, isLoading: budgetLoading, isError, refetch } = useBudgets({
     "month[eq]": month,
@@ -31,41 +32,39 @@ export function useBudgetsForDisplay(month: string) {
   const { data: groups = [] } = useAllCategoryGroups();
 
   const result = useMemo(() => {
-    if (!rawPage?.items || !groups.length) {
+    if (!groups.length) {
       return { budgetInflow: [] as BudgetGroup[], budgetOutflow: [] as BudgetGroup[] };
     }
 
-    // Build lookups
-    const catName: Record<number, string> = {};
-    const catGroupName: Record<number, string> = {};
-    const catIsIncome: Record<number, boolean> = {};
-
-    for (const g of groups) {
-      for (const c of g.categories) {
-        catName[c.id] = c.name;
-        catGroupName[c.id] = g.name;
-        catIsIncome[c.id] = g.treatAsIncome;
+    // Index existing budgets by category_id
+    const budgetByCat: Record<number, ApiBudget> = {};
+    if (rawPage?.items) {
+      for (const b of rawPage.items) {
+        budgetByCat[b.category_id] = b;
       }
     }
 
-    // Group budgets by category group, split by income
-    const inflowMap: Record<string, { id: number; category: string; budgeted: number; activity: number; available: number }[]> = {};
-    const outflowMap: Record<string, { id: number; category: string; budgeted: number; activity: number; available: number }[]> = {};
+    // Build rows from ALL categories, filling in budget data or zeros
+    const inflowMap: Record<string, BudgetGroup["rows"]> = {};
+    const outflowMap: Record<string, BudgetGroup["rows"]> = {};
 
-    for (const b of rawPage.items) {
-      const name = catName[b.category_id] ?? "Unknown";
-      const groupLabel = catGroupName[b.category_id] ?? "Other";
-      const isIncome = catIsIncome[b.category_id] ?? false;
-      const row = {
-        id: b.id,
-        category: name,
-        budgeted: b.budgeted,
-        activity: b.activity,
-        available: b.available,
-      };
+    for (const g of groups) {
+      if (g.hidden) continue;
+      for (const c of g.categories) {
+        if (c.hidden) continue;
+        const existing = budgetByCat[c.id];
+        const row = {
+          id: existing?.id ?? null,
+          categoryId: c.id,
+          category: c.name,
+          budgeted: existing?.budgeted ?? 0,
+          activity: existing?.activity ?? 0,
+          available: existing?.available ?? 0,
+        };
 
-      const target = isIncome ? inflowMap : outflowMap;
-      (target[groupLabel] ??= []).push(row);
+        const target = g.treatAsIncome ? inflowMap : outflowMap;
+        (target[g.name] ??= []).push(row);
+      }
     }
 
     const toGroups = (map: typeof inflowMap): BudgetGroup[] =>
