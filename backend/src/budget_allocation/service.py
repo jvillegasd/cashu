@@ -30,7 +30,11 @@ async def get_budget_summary(month: date, uow: IUnitOfWork) -> BudgetSummaryOut:
 
     all_categories: list[dict] = []
     for g in groups.items:
+        if g.hidden:
+            continue
         for c in g.categories:
+            if c.hidden:
+                continue
             all_categories.append(
                 {
                     "category_id": c.id,
@@ -38,7 +42,6 @@ async def get_budget_summary(month: date, uow: IUnitOfWork) -> BudgetSummaryOut:
                     "group_id": g.id,
                     "group_name": g.name,
                     "is_income": g.treat_as_income or c.treat_as_income,
-                    "hidden": g.hidden or c.hidden,
                 }
             )
 
@@ -78,7 +81,6 @@ async def get_budget_summary(month: date, uow: IUnitOfWork) -> BudgetSummaryOut:
                 group_id=cat["group_id"],
                 group_name=cat["group_name"],
                 is_income=cat["is_income"],
-                hidden=cat["hidden"],
             ),
             totals=BudgetSummaryCategoryTotals(
                 budget_id=budget_id,

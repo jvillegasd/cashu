@@ -119,7 +119,6 @@ export interface ApiBudgetSummaryCategoryInfo {
   group_id: number | null;
   group_name: string | null;
   is_income: boolean;
-  hidden: boolean;
 }
 
 export interface ApiBudgetSummaryCategoryTotals {

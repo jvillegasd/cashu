@@ -26,8 +26,6 @@ export function useBudgetsForDisplay(month: string) {
     const outflowMap: Record<string, BudgetGroup["rows"]> = {};
 
     for (const entry of summary.categories) {
-      if (entry.category.hidden) continue;
-
       const row = {
         id: entry.totals.budget_id,
         categoryId: entry.category.id,

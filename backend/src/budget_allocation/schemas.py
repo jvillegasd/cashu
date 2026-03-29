@@ -41,7 +41,6 @@ class BudgetSummaryCategoryInfo(Schema):
     group_id: int | None = None
     group_name: str | None = None
     is_income: bool = False
-    hidden: bool = False
 
 
 class BudgetSummaryCategoryTotals(Schema):
