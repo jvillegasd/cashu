@@ -100,7 +100,6 @@ export interface ApiBudget {
   month: string;
   budgeted: number;
   activity: number;
-  available: number;
   category_id: number;
   created_at: string;
   updated_at: string | null;

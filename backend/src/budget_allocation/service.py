@@ -15,8 +15,6 @@ async def copy_budget(data: BudgetCopyIn, uow: IUnitOfWork) -> List:
         new_budget = await uow.budgets.create(
             month=data.target_month,
             budgeted=budget.budgeted,
-            activity=0,
-            available=budget.budgeted,
             category_id=budget.category_id,
         )
         copied.append(new_budget)

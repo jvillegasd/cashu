@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useState, useCallback } from "react";
+import { Fragment, useState, useCallback, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { addMonths, subMonths, startOfMonth, format } from "date-fns";
 import type { BudgetGroup } from "@/types";
@@ -168,87 +168,47 @@ function BudgetGroupRow({
   const createBudget = useCreateBudget();
   const updateBudget = useUpdateBudget();
 
-  // Key by categoryId since id can be null for new rows
-  const initialChildBudgets = Object.fromEntries(group.rows.map((r) => [r.categoryId, r.budgeted]));
-  const [childBudgets, setChildBudgets] = useState<Record<number, number>>(initialChildBudgets);
-  const [childStrs, setChildStrs] = useState<Record<number, string>>(
-    Object.fromEntries(group.rows.map((r) => [r.categoryId, formatCurrency(r.budgeted)]))
-  );
-  const [childFocused, setChildFocused] = useState<number | null>(null);
-  const childSum = Object.values(childBudgets).reduce((s, v) => s + v, 0);
+  // Only track the field being actively edited — everything else derived from props
+  const [editingCatId, setEditingCatId] = useState<number | null>(null);
+  const [editingValue, setEditingValue] = useState("");
+  const pendingCreates = useRef(new Set<number>());
 
-  const [groupBudgetStr, setGroupBudgetStr] = useState(String(childSum));
-  const [groupFocused, setGroupFocused] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const groupBudgeted = parseFloat(groupBudgetStr) || 0;
+  // Derived from props (always fresh after query refetch)
+  const childSum = group.rows.reduce((s, r) => s + r.budgeted, 0);
   const groupActivity = group.rows.reduce((s, r) => s + r.activity, 0);
-  const groupAvailable = groupBudgeted - groupActivity;
-
-  function handleGroupFocus() {
-    setGroupFocused(true);
-    const parsed = parseFloat(groupBudgetStr);
-    if (!isNaN(parsed)) setGroupBudgetStr(String(parsed));
-  }
-
-  function handleGroupBudgetChange(val: string) {
-    const clean = val.replace(/[^0-9.]/g, "");
-    setGroupBudgetStr(clean);
-    const parsed = parseFloat(clean);
-    if (!clean || isNaN(parsed)) {
-      setError(null);
-    } else if (parsed < childSum) {
-      setError(`${t("budgets.mustBeGte")} ${formatCurrency(childSum)} ${t("budgets.sumOfCategories")}`);
-    } else {
-      setError(null);
-    }
-  }
-
-  function handleGroupBudgetBlur() {
-    setGroupFocused(false);
-    const parsed = parseFloat(groupBudgetStr);
-    if (isNaN(parsed) || parsed < childSum) {
-      setGroupBudgetStr(String(childSum));
-      setError(null);
-    } else {
-      setGroupBudgetStr(String(parsed));
-    }
-  }
+  const groupBudgeted = childSum;
+  const groupAvailable = groupBudgeted + groupActivity;
 
   function handleChildFocus(catId: number) {
-    setChildFocused(catId);
-    setChildStrs((prev) => ({ ...prev, [catId]: String(childBudgets[catId]) }));
+    const row = group.rows.find((r) => r.categoryId === catId);
+    setEditingCatId(catId);
+    setEditingValue(String(row?.budgeted ?? 0));
   }
 
-  function handleChildChange(catId: number, val: string) {
-    const clean = val.replace(/[^0-9.]/g, "");
-    setChildStrs((prev) => ({ ...prev, [catId]: clean }));
+  function handleChildChange(val: string) {
+    setEditingValue(val.replace(/[^0-9.]/g, ""));
   }
 
   function handleChildBlur(catId: number) {
-    setChildFocused(null);
-    const parsed = parseFloat(childStrs[catId]) || 0;
-    const oldValue = childBudgets[catId] ?? 0;
-    const newChildBudgets = { ...childBudgets, [catId]: parsed };
-    setChildBudgets(newChildBudgets);
-    setChildStrs((prev) => ({ ...prev, [catId]: formatCurrency(parsed) }));
+    const parsed = parseFloat(editingValue) || 0;
+    const row = group.rows.find((r) => r.categoryId === catId);
+    const oldValue = row?.budgeted ?? 0;
+    setEditingCatId(null);
+    setEditingValue("");
 
-    const newChildSum = Object.values(newChildBudgets).reduce((s, v) => s + v, 0);
-    const currentGroup = parseFloat(groupBudgetStr) || 0;
+    if (parsed === oldValue) return;
 
-    if (newChildSum > currentGroup) {
-      setGroupBudgetStr(String(newChildSum));
-      setError(null);
-    }
+    // In-flight guard: skip if a create is already pending for this category
+    if (!row?.id && pendingCreates.current.has(catId)) return;
 
-    // Save to API if value changed
-    if (parsed !== oldValue) {
-      const row = group.rows.find((r) => r.categoryId === catId);
-      if (row?.id) {
-        updateBudget.mutate({ id: row.id, budgeted: parsed, available: parsed - row.activity });
-      } else {
-        createBudget.mutate({ month, budgeted: parsed, activity: 0, available: parsed, category_id: catId });
-      }
+    if (row?.id) {
+      updateBudget.mutate({ id: row.id, budgeted: parsed });
+    } else {
+      pendingCreates.current.add(catId);
+      createBudget.mutate(
+        { month, budgeted: parsed, category_id: catId },
+        { onSettled: () => pendingCreates.current.delete(catId) },
+      );
     }
   }
 
@@ -269,45 +229,15 @@ function BudgetGroupRow({
           </div>
         </td>
         <td className="py-3 text-right font-bold text-on-surface">
-          {editable ? (
-            <div className="flex items-center justify-end gap-2">
-              <div className="relative group/tip">
-                <span className="material-symbols-outlined text-[16px] text-on-surface-variant/40 cursor-help">info</span>
-                <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-3 py-2 bg-primary-container text-on-primary text-[11px] rounded-lg leading-relaxed w-48 opacity-0 invisible group-hover/tip:opacity-100 group-hover/tip:visible transition-all duration-200 shadow-ambient pointer-events-none z-10">
-                  {t("budgets.groupBudgetTooltip")} ({formatCurrency(childSum)})
-                  <div className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-primary-container" />
-                </div>
-              </div>
-              <input
-                type="text"
-                value={groupFocused ? groupBudgetStr : formatCurrency(groupBudgeted)}
-                onFocus={handleGroupFocus}
-                onChange={(e) => handleGroupBudgetChange(e.target.value)}
-                onBlur={handleGroupBudgetBlur}
-                className={cn(inputClass, "font-bold", error && "!border-error text-error")}
-              />
-            </div>
-          ) : (
-            formatCurrency(groupBudgeted)
-          )}
+          {formatCurrency(groupBudgeted)}
         </td>
         <td className="py-3 text-right font-bold text-on-surface">
           {formatCurrency(groupActivity)}
         </td>
-        <td className={cn("py-3 pr-4 text-right font-bold", groupAvailable > 0 ? "text-on-tertiary-fixed-variant" : error ? "text-error" : "text-on-surface-variant")}>
+        <td className={cn("py-3 pr-4 text-right font-bold", groupAvailable > 0 ? "text-on-tertiary-fixed-variant" : "text-on-surface-variant")}>
           {formatCurrency(groupAvailable)}
         </td>
       </tr>
-      {error && (
-        <tr>
-          <td colSpan={4} className="px-4 pb-1">
-            <div className="flex items-center gap-1.5 justify-end">
-              <span className="material-symbols-outlined text-error text-[14px]">warning</span>
-              <span className="text-[11px] font-medium text-error">{error}</span>
-            </div>
-          </td>
-        </tr>
-      )}
       {group.rows.map((row) => (
         <tr key={row.categoryId} className="hover:bg-surface-container-high transition-all cursor-default">
           <td className="py-4 pl-12">
@@ -317,9 +247,9 @@ function BudgetGroupRow({
             {editable ? (
               <input
                 type="text"
-                value={childFocused === row.categoryId ? childStrs[row.categoryId] : formatCurrency(childBudgets[row.categoryId])}
+                value={editingCatId === row.categoryId ? editingValue : formatCurrency(row.budgeted)}
                 onFocus={() => handleChildFocus(row.categoryId)}
-                onChange={(e) => handleChildChange(row.categoryId, e.target.value)}
+                onChange={(e) => handleChildChange(e.target.value)}
                 onBlur={() => handleChildBlur(row.categoryId)}
                 className={inputClass}
               />

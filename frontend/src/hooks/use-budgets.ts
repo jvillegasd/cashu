@@ -53,13 +53,15 @@ export function useBudgetsForDisplay(month: string) {
       for (const c of g.categories) {
         if (c.hidden) continue;
         const existing = budgetByCat[c.id];
+        const budgeted = existing?.budgeted ?? 0;
+        const activity = existing?.activity ?? 0;
         const row = {
           id: existing?.id ?? null,
           categoryId: c.id,
           category: c.name,
-          budgeted: existing?.budgeted ?? 0,
-          activity: existing?.activity ?? 0,
-          available: existing?.available ?? 0,
+          budgeted,
+          activity,
+          available: budgeted + activity,
         };
 
         const target = g.treatAsIncome ? inflowMap : outflowMap;

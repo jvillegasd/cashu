@@ -26,13 +26,10 @@ class TestBudgetUpdateIn:
     def test_all_none_by_default(self):
         data = BudgetUpdateIn()
         assert data.budgeted is None
-        assert data.activity is None
-        assert data.available is None
 
     def test_partial_update(self):
         data = BudgetUpdateIn(budgeted=750.0)
         assert data.budgeted == 750.0
-        assert data.activity is None
 
 
 class TestBudgetCopyIn:
