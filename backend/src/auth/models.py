@@ -98,6 +98,9 @@ class UserSetting(Base):
     currency_locale: Mapped[str] = mapped_column(
         String(10), nullable=False, default="en-US"
     )
+    base_income: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="expected"
+    )
 
     # Relationships
     user: Mapped["AuthUser"] = relationship("AuthUser")

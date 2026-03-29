@@ -118,12 +118,15 @@ export interface UpcomingPayment {
   label: string;
 }
 
+export type BaseIncome = "expected" | "current" | "larger";
+
 export interface UserSettings {
   language: string;
   budgetName: string;
   primaryCurrency: string;
   supportedCurrencies: string[];
   currencyLocale: string;
+  baseIncome: BaseIncome;
 }
 
 export interface SpendingBreakdown {

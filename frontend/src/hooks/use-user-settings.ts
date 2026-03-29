@@ -10,6 +10,7 @@ function toUserSettings(data: ApiUserSettings): UserSettings {
     primaryCurrency: data.primary_currency,
     supportedCurrencies: data.supported_currencies,
     currencyLocale: data.currency_locale,
+    baseIncome: data.base_income,
   };
 }
 
@@ -22,6 +23,7 @@ function toApiPayload(
   if (data.primaryCurrency !== undefined) payload.primary_currency = data.primaryCurrency;
   if (data.supportedCurrencies !== undefined) payload.supported_currencies = data.supportedCurrencies;
   if (data.currencyLocale !== undefined) payload.currency_locale = data.currencyLocale;
+  if (data.baseIncome !== undefined) payload.base_income = data.baseIncome;
   return payload as Partial<ApiUserSettings>;
 }
 

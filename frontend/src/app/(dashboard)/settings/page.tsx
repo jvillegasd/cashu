@@ -161,6 +161,12 @@ function BudgetSection() {
     });
   }
 
+  function handleBaseIncomeChange(value: string) {
+    updateSettings.mutate({ baseIncome: value as "expected" | "current" | "larger" }, {
+      onSuccess: () => showSaveToast(t("settings.saved.budget")),
+    });
+  }
+
   function handleAddCurrency(code: string) {
     if (settings.supportedCurrencies.includes(code)) return;
     const updated = [...settings.supportedCurrencies, code];
@@ -240,6 +246,21 @@ function BudgetSection() {
             className={cn(inputClass, "appearance-none cursor-pointer")}
           >
             {CURRENCY_LOCALES.map((l) => (<option key={l.code} value={l.code}>{l.label}</option>))}
+          </select>
+          <span className="material-symbols-outlined absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-on-surface-variant">expand_more</span>
+        </div>
+      </div>
+      <div className="space-y-3">
+        <label className="block text-[10px] font-bold text-on-surface-variant uppercase tracking-widest">{t("settings.budget.baseIncome")}</label>
+        <div className="relative">
+          <select
+            value={settings.baseIncome}
+            onChange={(e) => handleBaseIncomeChange(e.target.value)}
+            className={cn(inputClass, "appearance-none cursor-pointer")}
+          >
+            <option value="expected">{t("settings.budget.baseIncomeExpected")}</option>
+            <option value="current">{t("settings.budget.baseIncomeCurrent")}</option>
+            <option value="larger">{t("settings.budget.baseIncomeLarger")}</option>
           </select>
           <span className="material-symbols-outlined absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-on-surface-variant">expand_more</span>
         </div>

@@ -58,7 +58,11 @@
       "primaryCurrency": "Moneda Principal",
       "supportedCurrencies": "Monedas Soportadas",
       "currencyLocale": "Formato de Moneda",
-      "addMore": "Agregar mas..."
+      "addMore": "Agregar mas...",
+      "baseIncome": "Ingreso Base",
+      "baseIncomeExpected": "Ingreso esperado",
+      "baseIncomeCurrent": "Actividad de ingreso actual",
+      "baseIncomeLarger": "Mayor entre esperado o actual"
     }
   },
   "emailVerification": {

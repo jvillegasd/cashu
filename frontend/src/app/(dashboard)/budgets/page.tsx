@@ -6,6 +6,7 @@ import { addMonths, subMonths, startOfMonth, format } from "date-fns";
 import type { BudgetGroup } from "@/types";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { useBudgetsForDisplay, useCopyBudget, useCreateBudget, useUpdateBudget } from "@/hooks/use-budgets";
+import { useSettings } from "@/providers/user-settings-provider";
 
 import { TableSkeleton, QueryError } from "@/components/shared/page-skeleton";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -327,14 +328,18 @@ export default function BudgetsPage() {
   const [clearOpen, setClearOpen] = useState(false);
 
   const monthStr = format(month, "yyyy-MM-dd");
-  const { budgetInflow, budgetOutflow, isLoading, isError, refetch } = useBudgetsForDisplay(monthStr);
+  const { settings } = useSettings();
+  const { budgetInflow, budgetOutflow, isLoading, isError, refetch } = useBudgetsForDisplay(monthStr, settings.baseIncome);
   const hasCategories = budgetInflow.length > 0 || budgetOutflow.length > 0;
 
   const prevMonth = useCallback(() => setMonth((m) => subMonths(m, 1)), []);
   const nextMonth = useCallback(() => setMonth((m) => addMonths(m, 1)), []);
 
-  const totalInflow = budgetInflow.reduce(
+  const totalInflowActivity = budgetInflow.reduce(
     (s, g) => s + g.rows.reduce((r, row) => r + row.activity, 0), 0
+  );
+  const totalInflowAvailable = budgetInflow.reduce(
+    (s, g) => s + g.rows.reduce((r, row) => r + row.available, 0), 0
   );
   const totalOutflow = budgetOutflow.reduce(
     (s, g) => s + g.rows.reduce((r, row) => r + row.activity, 0), 0
@@ -345,7 +350,7 @@ export default function BudgetsPage() {
   const totalBudgetedOutflow = budgetOutflow.reduce(
     (s, g) => s + g.rows.reduce((r, row) => r + row.budgeted, 0), 0
   );
-  const remaining = totalInflow - totalOutflow;
+  const remaining = totalInflowAvailable + totalOutflow;
   const utilization = totalBudgetedInflow > 0 ? Math.round((totalBudgetedOutflow / totalBudgetedInflow) * 100) : 0;
 
   if (isLoading) return <div className="max-w-[1440px] mx-auto"><div className="flex flex-col gap-4 mb-10"><h1 className="text-[3.5rem] font-bold tracking-tight leading-none text-on-surface">{t("budgets.title")}</h1></div><TableSkeleton rows={8} /></div>;
@@ -424,7 +429,7 @@ export default function BudgetsPage() {
                   <span className="text-[10px] uppercase tracking-wider text-on-primary/60">
                     {t("budgets.totalInflow")}
                   </span>
-                  <span className="text-lg font-bold">{formatCurrency(totalInflow)}</span>
+                  <span className="text-lg font-bold">{formatCurrency(totalInflowActivity)}</span>
                   <span className="text-[10px] text-on-primary/50">{t("budgets.budgeted")}: {formatCurrency(totalBudgetedInflow)}</span>
                 </div>
                 <div className="flex flex-col border-l border-on-primary/10 pl-4">

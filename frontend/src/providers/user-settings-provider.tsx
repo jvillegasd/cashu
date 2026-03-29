@@ -16,6 +16,7 @@ const DEFAULTS: UserSettings = {
   primaryCurrency: "USD",
   supportedCurrencies: [],
   currencyLocale: "en-US",
+  baseIncome: "expected",
 };
 
 const UserSettingsContext = createContext<UserSettingsContextType>({

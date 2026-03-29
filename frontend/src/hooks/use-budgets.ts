@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import apiClient from "@/lib/api-client";
 import type { ApiBudget, ApiBudgetSummary } from "@/types/api";
-import type { BudgetGroup } from "@/types";
+import type { BaseIncome, BudgetGroup } from "@/types";
 
 /** Fetch the full budget summary for a month (single API call). */
 function useBudgetSummary(month: string) {
@@ -13,8 +13,17 @@ function useBudgetSummary(month: string) {
   });
 }
 
+/** Compute the budgetable/available value for an inflow row based on the base income setting. */
+function computeInflowAvailable(budgeted: number, activity: number, baseIncome: BaseIncome): number {
+  switch (baseIncome) {
+    case "expected": return budgeted;
+    case "current": return activity;
+    case "larger": return Math.max(budgeted, activity);
+  }
+}
+
 /** Budgets split into inflow/outflow groups, powered by the summary endpoint. */
-export function useBudgetsForDisplay(month: string) {
+export function useBudgetsForDisplay(month: string, baseIncome: BaseIncome = "expected") {
   const { data: summary, isLoading, isError, refetch } = useBudgetSummary(month);
 
   const result = useMemo(() => {
@@ -26,17 +35,22 @@ export function useBudgetsForDisplay(month: string) {
     const outflowMap: Record<string, BudgetGroup["rows"]> = {};
 
     for (const entry of summary.categories) {
+      const isIncome = entry.category.is_income;
+      const available = isIncome
+        ? computeInflowAvailable(entry.totals.budgeted, entry.totals.activity, baseIncome)
+        : entry.totals.available;
+
       const row = {
         id: entry.totals.budget_id,
         categoryId: entry.category.id,
         category: entry.category.name,
         budgeted: entry.totals.budgeted,
         activity: entry.totals.activity,
-        available: entry.totals.available,
+        available,
       };
 
       const groupName = entry.category.group_name ?? "Other";
-      const target = entry.category.is_income ? inflowMap : outflowMap;
+      const target = isIncome ? inflowMap : outflowMap;
       (target[groupName] ??= []).push(row);
     }
 
@@ -47,7 +61,7 @@ export function useBudgetsForDisplay(month: string) {
       budgetInflow: toGroups(inflowMap),
       budgetOutflow: toGroups(outflowMap),
     };
-  }, [summary]);
+  }, [summary, baseIncome]);
 
   return {
     ...result,

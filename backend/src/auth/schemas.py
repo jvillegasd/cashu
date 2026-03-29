@@ -4,6 +4,7 @@ import re
 from uuid import UUID
 
 from pydantic import ConfigDict, EmailStr, Field, field_validator, model_validator
+from src.auth.constants import BaseIncome
 from src.schemas import Schema, UTCDatetime, sanitize_input
 from src.security.schemas import RoleBasicInfo
 
@@ -234,6 +235,9 @@ class UserSettingOut(Schema):
     currency_locale: str = Field(
         description="Locale for currency formatting (e.g. en-US)"
     )
+    base_income: BaseIncome = Field(
+        default=BaseIncome.EXPECTED, description="How budgetable income is calculated"
+    )
 
 
 class UserSettingUpdateIn(Schema):
@@ -251,6 +255,9 @@ class UserSettingUpdateIn(Schema):
     )
     currency_locale: str | None = Field(
         default=None, max_length=10, description="Locale for currency formatting"
+    )
+    base_income: BaseIncome | None = Field(
+        default=None, description="How budgetable income is calculated"
     )
 
     @field_validator("language", mode="after")
