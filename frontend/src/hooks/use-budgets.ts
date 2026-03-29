@@ -25,20 +25,20 @@ export function useBudgetsForDisplay(month: string) {
     const inflowMap: Record<string, BudgetGroup["rows"]> = {};
     const outflowMap: Record<string, BudgetGroup["rows"]> = {};
 
-    for (const cat of summary.categories) {
-      if (cat.hidden) continue;
+    for (const entry of summary.categories) {
+      if (entry.category.hidden) continue;
 
       const row = {
-        id: cat.budget_id,
-        categoryId: cat.category_id,
-        category: cat.category_name,
-        budgeted: cat.budgeted,
-        activity: cat.activity,
-        available: cat.available,
+        id: entry.totals.budget_id,
+        categoryId: entry.category.id,
+        category: entry.category.name,
+        budgeted: entry.totals.budgeted,
+        activity: entry.totals.activity,
+        available: entry.totals.available,
       };
 
-      const groupName = cat.group_name ?? "Other";
-      const target = cat.is_income ? inflowMap : outflowMap;
+      const groupName = entry.category.group_name ?? "Other";
+      const target = entry.category.is_income ? inflowMap : outflowMap;
       (target[groupName] ??= []).push(row);
     }
 

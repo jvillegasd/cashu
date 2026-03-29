@@ -33,21 +33,33 @@ class BudgetSummaryTotals(Schema):
     other_activity: float = 0
 
 
-class BudgetSummaryCategory(Schema):
-    """Per-category budget summary data."""
+class BudgetSummaryCategoryInfo(Schema):
+    """Category metadata within a budget summary."""
 
-    budget_id: int | None = None
-    category_id: int
-    category_name: str
+    id: int
+    name: str
     group_id: int | None = None
     group_name: str | None = None
     is_income: bool = False
     hidden: bool = False
+
+
+class BudgetSummaryCategoryTotals(Schema):
+    """Per-category budget totals."""
+
+    budget_id: int | None = None
     budgeted: float = 0
     activity: float = 0
     available: float = 0
     recurring_activity: float = 0
     other_activity: float = 0
+
+
+class BudgetSummaryCategory(Schema):
+    """Per-category budget summary entry."""
+
+    category: BudgetSummaryCategoryInfo
+    totals: BudgetSummaryCategoryTotals
 
 
 class BudgetSummaryOut(Schema):

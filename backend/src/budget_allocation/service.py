@@ -6,6 +6,8 @@ from typing import List
 from src.budget_allocation.schemas import (
     BudgetCopyIn,
     BudgetSummaryCategory,
+    BudgetSummaryCategoryInfo,
+    BudgetSummaryCategoryTotals,
     BudgetSummaryOut,
     BudgetSummaryTotals,
 )
@@ -70,18 +72,22 @@ async def get_budget_summary(month: date, uow: IUnitOfWork) -> BudgetSummaryOut:
         available = budgeted + activity
 
         cat_summary = BudgetSummaryCategory(
-            budget_id=budget_id,
-            category_id=cid,
-            category_name=cat["category_name"],
-            group_id=cat["group_id"],
-            group_name=cat["group_name"],
-            is_income=cat["is_income"],
-            hidden=cat["hidden"],
-            budgeted=budgeted,
-            activity=activity,
-            available=available,
-            recurring_activity=recurring_activity,
-            other_activity=other_activity,
+            category=BudgetSummaryCategoryInfo(
+                id=cid,
+                name=cat["category_name"],
+                group_id=cat["group_id"],
+                group_name=cat["group_name"],
+                is_income=cat["is_income"],
+                hidden=cat["hidden"],
+            ),
+            totals=BudgetSummaryCategoryTotals(
+                budget_id=budget_id,
+                budgeted=budgeted,
+                activity=activity,
+                available=available,
+                recurring_activity=recurring_activity,
+                other_activity=other_activity,
+            ),
         )
         categories.append(cat_summary)
 
