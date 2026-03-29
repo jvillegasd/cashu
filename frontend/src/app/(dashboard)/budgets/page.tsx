@@ -387,6 +387,7 @@ export default function BudgetsPage() {
             title={t("budgets.inflow")}
             groups={budgetInflow}
             columnLabels={{ budgeted: t("budgets.expected"), activity: t("budgets.activity"), available: t("budgets.budgetable") }}
+            editable
             month={monthStr}
           />
           <BudgetSection
