@@ -1,8 +1,9 @@
 """Budget allocation domain API endpoints."""
 
-from typing import Annotated, List
+from datetime import date
+from typing import Annotated, Dict, List
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, status
 from src.budget_allocation.schemas import (
     BudgetCopyIn,
     BudgetCreateIn,
@@ -55,6 +56,17 @@ async def list_budgets(
         budget_outs.append(out)
 
     return PaginationResponse.from_pagination_result(result, budget_outs)
+
+
+@router.get("/activity", response_model=Dict[int, float])
+async def get_month_activity(
+    uow: TenantableUnitOfWorkDependency,
+    month: date = Query(..., description="Month to compute activity for (yyyy-MM-dd)"),
+):
+    """Return transaction sums per category for all categories in a month."""
+    cats = await uow.categories.find_all()
+    category_ids = [c.id for c in cats.items]
+    return await compute_activity(uow, month, category_ids)
 
 
 @router.post("", status_code=status.HTTP_201_CREATED, response_model=BudgetOut)

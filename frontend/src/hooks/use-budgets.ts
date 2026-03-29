@@ -22,14 +22,24 @@ export function useBudgets(filters: BudgetFilters = {}) {
   });
 }
 
+/** Activity (transaction sums) per category for a month. */
+function useMonthActivity(month: string) {
+  return useQuery({
+    queryKey: ["budgets", "activity", month],
+    queryFn: () =>
+      apiClient.get<Record<string, number>>("/budgets/activity", { params: { month } }),
+  });
+}
+
 /** Budgets split into inflow/outflow groups with category names resolved.
- *  When no budgets exist for the month, generates placeholder rows from categories. */
+ *  Activity comes from actual transactions, available = budgeted + activity. */
 export function useBudgetsForDisplay(month: string) {
   const { data: rawPage, isLoading: budgetLoading, isError, refetch } = useBudgets({
     "month[eq]": month,
     page: -1,
   });
   const { data: groups = [] } = useAllCategoryGroups();
+  const { data: activityMap } = useMonthActivity(month);
 
   const result = useMemo(() => {
     if (!groups.length) {
@@ -54,7 +64,7 @@ export function useBudgetsForDisplay(month: string) {
         if (c.hidden) continue;
         const existing = budgetByCat[c.id];
         const budgeted = existing?.budgeted ?? 0;
-        const activity = existing?.activity ?? 0;
+        const activity = activityMap?.[String(c.id)] ?? 0;
         const row = {
           id: existing?.id ?? null,
           categoryId: c.id,
@@ -76,7 +86,7 @@ export function useBudgetsForDisplay(month: string) {
       budgetInflow: toGroups(inflowMap),
       budgetOutflow: toGroups(outflowMap),
     };
-  }, [rawPage, groups]);
+  }, [rawPage, groups, activityMap]);
 
   return {
     ...result,
@@ -91,7 +101,9 @@ export function useCreateBudget() {
   return useMutation({
     mutationFn: (data: Record<string, unknown>) =>
       apiClient.post<ApiBudget>("/budgets", data),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["budgets"] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["budgets"] });
+    },
   });
 }
 
@@ -100,7 +112,9 @@ export function useUpdateBudget() {
   return useMutation({
     mutationFn: ({ id, ...data }: { id: number } & Record<string, unknown>) =>
       apiClient.put<ApiBudget>(`/budgets/${id}`, data),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["budgets"] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["budgets"] });
+    },
   });
 }
 
