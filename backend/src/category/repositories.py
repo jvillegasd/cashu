@@ -27,3 +27,19 @@ class CategoryGroupRepository(TenantableRepository[CategoryGroup]):
 class CategoryRepository(TenantableRepository[Category]):
     def __init__(self, session: AsyncSession, tenant_id: int):
         super().__init__(Category, session, tenant_id)
+
+    async def find_ungrouped_visible(self) -> PaginationResult[Category]:
+        """Return all non-hidden categories that have no group."""
+        filters = [
+            QueryFilter(
+                field_name="hidden",
+                operation=BRACKET_OPERATORS["[eq]"],
+                value=False,
+            ),
+            QueryFilter(
+                field_name="category_group_id",
+                operation=BRACKET_OPERATORS["[is_null]"],
+                value=True,
+            ),
+        ]
+        return await self.find_all(filters=filters)

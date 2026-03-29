@@ -43,6 +43,19 @@ async def get_budget_summary(month: date, uow: IUnitOfWork) -> BudgetSummaryOut:
                 }
             )
 
+    # Include ungrouped visible categories
+    ungrouped = await uow.categories.find_ungrouped_visible()
+    for c in ungrouped.items:
+        all_categories.append(
+            {
+                "category_id": c.id,
+                "category_name": c.name,
+                "group_id": None,
+                "group_name": None,
+                "is_income": c.treat_as_income,
+            }
+        )
+
     category_ids = [c["category_id"] for c in all_categories]
 
     # 2. Get budgets for this month
