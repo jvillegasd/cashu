@@ -3,7 +3,12 @@
 from datetime import date
 from typing import List
 
-from src.budget_allocation.schemas import BudgetCopyIn
+from src.budget_allocation.schemas import (
+    BudgetCopyIn,
+    BudgetSummaryCategory,
+    BudgetSummaryOut,
+    BudgetSummaryTotals,
+)
 from src.interfaces import IUnitOfWork
 
 
@@ -14,6 +19,80 @@ async def compute_activity(
 ) -> dict[int, float]:
     """Sum transaction amounts per category for a given month."""
     return await uow.transactions.sum_by_categories_in_month(month, category_ids)
+
+
+async def get_budget_summary(month: date, uow: IUnitOfWork) -> BudgetSummaryOut:
+    """Build a complete budget summary for a month."""
+    # 1. Get all categories with group info
+    groups = await uow.category_groups.find_all()
+
+    all_categories: list[dict] = []
+    for g in groups.items:
+        for c in g.categories:
+            all_categories.append({
+                "category_id": c.id,
+                "category_name": c.name,
+                "group_id": g.id,
+                "group_name": g.name,
+                "is_income": g.treat_as_income or c.treat_as_income,
+                "hidden": g.hidden or c.hidden,
+            })
+
+    category_ids = [c["category_id"] for c in all_categories]
+
+    # 2. Get budgets for this month
+    budgets = await uow.budgets.find_all(sort_by="category_id")
+    budget_by_cat: dict[int, float] = {}
+    for b in budgets.items:
+        if b.month == month:
+            budget_by_cat[b.category_id] = float(b.budgeted)
+
+    # 3. Get activity split by recurring vs other
+    recurring_map, other_map = await uow.transactions.sum_by_categories_in_month_split(
+        month, category_ids
+    )
+
+    # 4. Build per-category summaries
+    categories: list[BudgetSummaryCategory] = []
+    inflow_totals = BudgetSummaryTotals()
+    outflow_totals = BudgetSummaryTotals()
+
+    for cat in all_categories:
+        cid = cat["category_id"]
+        budgeted = budget_by_cat.get(cid, 0)
+        recurring_activity = recurring_map.get(cid, 0)
+        other_activity = other_map.get(cid, 0)
+        activity = recurring_activity + other_activity
+        available = budgeted + activity
+
+        cat_summary = BudgetSummaryCategory(
+            category_id=cid,
+            category_name=cat["category_name"],
+            group_id=cat["group_id"],
+            group_name=cat["group_name"],
+            is_income=cat["is_income"],
+            hidden=cat["hidden"],
+            budgeted=budgeted,
+            activity=activity,
+            available=available,
+            recurring_activity=recurring_activity,
+            other_activity=other_activity,
+        )
+        categories.append(cat_summary)
+
+        # Aggregate into inflow/outflow totals
+        totals = inflow_totals if cat["is_income"] else outflow_totals
+        totals.budgeted += budgeted
+        totals.activity += activity
+        totals.available += available
+        totals.recurring_activity += recurring_activity
+        totals.other_activity += other_activity
+
+    return BudgetSummaryOut(
+        month=month,
+        totals={"inflow": inflow_totals, "outflow": outflow_totals},
+        categories=categories,
+    )
 
 
 async def copy_budget(data: BudgetCopyIn, uow: IUnitOfWork) -> List:

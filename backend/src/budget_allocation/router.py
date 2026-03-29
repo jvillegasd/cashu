@@ -8,9 +8,10 @@ from src.budget_allocation.schemas import (
     BudgetCopyIn,
     BudgetCreateIn,
     BudgetOut,
+    BudgetSummaryOut,
     BudgetUpdateIn,
 )
-from src.budget_allocation.service import compute_activity
+from src.budget_allocation.service import compute_activity, get_budget_summary
 from src.dependencies import (
     PaginationDependency,
     TenantableUnitOfWorkDependency,
@@ -56,6 +57,15 @@ async def list_budgets(
         budget_outs.append(out)
 
     return PaginationResponse.from_pagination_result(result, budget_outs)
+
+
+@router.get("/summary", response_model=BudgetSummaryOut)
+async def budget_summary(
+    uow: TenantableUnitOfWorkDependency,
+    month: date = Query(..., description="Month to summarize (yyyy-MM-dd)"),
+):
+    """Complete budget summary with totals, activity split, and per-category data."""
+    return await get_budget_summary(month, uow)
 
 
 @router.get("/activity", response_model=Dict[int, float])

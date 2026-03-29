@@ -23,6 +23,40 @@ class BudgetCopyIn(Schema):
     overwrite: bool = False
 
 
+class BudgetSummaryTotals(Schema):
+    """Aggregated totals for inflow or outflow."""
+
+    budgeted: float = 0
+    activity: float = 0
+    available: float = 0
+    recurring_activity: float = 0
+    other_activity: float = 0
+
+
+class BudgetSummaryCategory(Schema):
+    """Per-category budget summary data."""
+
+    category_id: int
+    category_name: str
+    group_id: int | None = None
+    group_name: str | None = None
+    is_income: bool = False
+    hidden: bool = False
+    budgeted: float = 0
+    activity: float = 0
+    available: float = 0
+    recurring_activity: float = 0
+    other_activity: float = 0
+
+
+class BudgetSummaryOut(Schema):
+    """Complete budget summary for a month."""
+
+    month: date
+    totals: dict[str, BudgetSummaryTotals]
+    categories: list[BudgetSummaryCategory]
+
+
 class BudgetOut(Schema):
     id: int
     month: date
