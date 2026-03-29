@@ -168,6 +168,8 @@ function BudgetGroupRow({
   const createBudget = useCreateBudget();
   const updateBudget = useUpdateBudget();
 
+  const [expanded, setExpanded] = useState(true);
+
   // Only track the field being actively edited — everything else derived from props
   const [editingCatId, setEditingCatId] = useState<number | null>(null);
   const [editingValue, setEditingValue] = useState("");
@@ -216,10 +218,13 @@ function BudgetGroupRow({
 
   return (
     <Fragment>
-      <tr className="bg-surface-container-low/50 cursor-pointer hover:bg-surface-container-low transition-colors">
+      <tr onClick={() => setExpanded(!expanded)} className="bg-surface-container-low/50 cursor-pointer hover:bg-surface-container-low transition-colors">
         <td className="py-3 pl-4" colSpan={1}>
           <div className="flex items-center gap-3">
-            <span className="material-symbols-outlined text-on-surface-variant">expand_more</span>
+            <span
+              className="material-symbols-outlined text-on-surface-variant transition-transform duration-200"
+              style={{ transform: expanded ? "rotate(0deg)" : "rotate(-90deg)" }}
+            >expand_more</span>
             <span className="font-bold text-on-surface uppercase tracking-wider text-xs">
               {group.label}
             </span>
@@ -238,7 +243,7 @@ function BudgetGroupRow({
           {formatCurrency(groupAvailable)}
         </td>
       </tr>
-      {group.rows.map((row) => (
+      {expanded && group.rows.map((row) => (
         <tr key={row.categoryId} className="hover:bg-surface-container-high transition-all cursor-default">
           <td className="py-4 pl-12">
             <span className="font-semibold truncate">{row.category}</span>
