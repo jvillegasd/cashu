@@ -6,7 +6,7 @@ import { addMonths, subMonths, startOfMonth, format } from "date-fns";
 import type { BudgetGroup } from "@/types";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { useBudgetsForDisplay, useCopyBudget, useCreateBudget, useUpdateBudget } from "@/hooks/use-budgets";
-import { useAllCategories } from "@/hooks/use-categories";
+
 import { TableSkeleton, QueryError } from "@/components/shared/page-skeleton";
 import { EmptyState } from "@/components/shared/empty-state";
 import { formatCurrency } from "@/lib/currency";
@@ -323,8 +323,7 @@ export default function BudgetsPage() {
 
   const monthStr = format(month, "yyyy-MM-dd");
   const { budgetInflow, budgetOutflow, isLoading, isError, refetch } = useBudgetsForDisplay(monthStr);
-  const { data: categories } = useAllCategories();
-  const hasCategories = (categories?.length ?? 0) > 0;
+  const hasCategories = budgetInflow.length > 0 || budgetOutflow.length > 0;
 
   const prevMonth = useCallback(() => setMonth((m) => subMonths(m, 1)), []);
   const nextMonth = useCallback(() => setMonth((m) => addMonths(m, 1)), []);
