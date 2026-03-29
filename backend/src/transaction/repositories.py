@@ -87,7 +87,9 @@ class TransactionRepository(TenantableRepository[Transaction]):
         recurring_result = await self._session.execute(recurring_stmt)
         other_result = await self._session.execute(other_stmt)
 
-        recurring = {row.category_id: float(row.total) for row in recurring_result.all()}
+        recurring = {
+            row.category_id: float(row.total) for row in recurring_result.all()
+        }
         other = {row.category_id: float(row.total) for row in other_result.all()}
         return recurring, other
 

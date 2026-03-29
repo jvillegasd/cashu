@@ -3,7 +3,7 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 from src.category.models import Category, CategoryGroup
 from src.constants import BRACKET_OPERATORS
-from src.pagination import PaginationParams, PaginationResult
+from src.pagination import PaginationResult
 from src.schemas import QueryFilter
 from src.tenant.repositories import TenantableRepository
 
