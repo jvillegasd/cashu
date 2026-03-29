@@ -25,13 +25,11 @@ async def compute_activity(
 
 async def get_budget_summary(month: date, uow: IUnitOfWork) -> BudgetSummaryOut:
     """Build a complete budget summary for a month."""
-    # 1. Get all categories with group info
-    groups = await uow.category_groups.find_all()
+    # 1. Get visible categories with group info
+    groups = await uow.category_groups.find_visible()
 
     all_categories: list[dict] = []
     for g in groups.items:
-        if g.hidden:
-            continue
         for c in g.categories:
             if c.hidden:
                 continue
