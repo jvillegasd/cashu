@@ -104,3 +104,35 @@ export interface ApiBudget {
   created_at: string;
   updated_at: string | null;
 }
+
+export interface ApiBudgetSummaryTotals {
+  budgeted: number;
+  activity: number;
+  available: number;
+  recurring_activity: number;
+  other_activity: number;
+}
+
+export interface ApiBudgetSummaryCategory {
+  budget_id: number | null;
+  category_id: number;
+  category_name: string;
+  group_id: number | null;
+  group_name: string | null;
+  is_income: boolean;
+  hidden: boolean;
+  budgeted: number;
+  activity: number;
+  available: number;
+  recurring_activity: number;
+  other_activity: number;
+}
+
+export interface ApiBudgetSummary {
+  month: string;
+  totals: {
+    inflow: ApiBudgetSummaryTotals;
+    outflow: ApiBudgetSummaryTotals;
+  };
+  categories: ApiBudgetSummaryCategory[];
+}

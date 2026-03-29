@@ -29,23 +29,25 @@ async def get_budget_summary(month: date, uow: IUnitOfWork) -> BudgetSummaryOut:
     all_categories: list[dict] = []
     for g in groups.items:
         for c in g.categories:
-            all_categories.append({
-                "category_id": c.id,
-                "category_name": c.name,
-                "group_id": g.id,
-                "group_name": g.name,
-                "is_income": g.treat_as_income or c.treat_as_income,
-                "hidden": g.hidden or c.hidden,
-            })
+            all_categories.append(
+                {
+                    "category_id": c.id,
+                    "category_name": c.name,
+                    "group_id": g.id,
+                    "group_name": g.name,
+                    "is_income": g.treat_as_income or c.treat_as_income,
+                    "hidden": g.hidden or c.hidden,
+                }
+            )
 
     category_ids = [c["category_id"] for c in all_categories]
 
     # 2. Get budgets for this month
     budgets = await uow.budgets.find_all(sort_by="category_id")
-    budget_by_cat: dict[int, float] = {}
+    budget_by_cat: dict[int, tuple[int, float]] = {}
     for b in budgets.items:
         if b.month == month:
-            budget_by_cat[b.category_id] = float(b.budgeted)
+            budget_by_cat[b.category_id] = (b.id, float(b.budgeted))
 
     # 3. Get activity split by recurring vs other
     recurring_map, other_map = await uow.transactions.sum_by_categories_in_month_split(
@@ -59,13 +61,16 @@ async def get_budget_summary(month: date, uow: IUnitOfWork) -> BudgetSummaryOut:
 
     for cat in all_categories:
         cid = cat["category_id"]
-        budgeted = budget_by_cat.get(cid, 0)
+        budget_entry = budget_by_cat.get(cid)
+        budget_id = budget_entry[0] if budget_entry else None
+        budgeted = budget_entry[1] if budget_entry else 0
         recurring_activity = recurring_map.get(cid, 0)
         other_activity = other_map.get(cid, 0)
         activity = recurring_activity + other_activity
         available = budgeted + activity
 
         cat_summary = BudgetSummaryCategory(
+            budget_id=budget_id,
             category_id=cid,
             category_name=cat["category_name"],
             group_id=cat["group_id"],

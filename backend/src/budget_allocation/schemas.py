@@ -36,6 +36,7 @@ class BudgetSummaryTotals(Schema):
 class BudgetSummaryCategory(Schema):
     """Per-category budget summary data."""
 
+    budget_id: int | None = None
     category_id: int
     category_name: str
     group_id: int | None = None

@@ -1,82 +1,45 @@
 import { useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import apiClient from "@/lib/api-client";
-import type { PaginatedResponse, ApiBudget } from "@/types/api";
+import type { ApiBudget, ApiBudgetSummary } from "@/types/api";
 import type { BudgetGroup } from "@/types";
-import { useAllCategoryGroups } from "./use-categories";
 
-interface BudgetFilters {
-  page?: number;
-  page_size?: number;
-  "month[eq]"?: string;
-  [key: string]: string | number | undefined;
-}
-
-/** Raw paginated budgets from API. */
-export function useBudgets(filters: BudgetFilters = {}) {
+/** Fetch the full budget summary for a month (single API call). */
+function useBudgetSummary(month: string) {
   return useQuery({
-    queryKey: ["budgets", filters],
+    queryKey: ["budgets", "summary", month],
     queryFn: () =>
-      apiClient
-        .get<PaginatedResponse<ApiBudget>>("/budgets", { params: filters as Record<string, string | number | boolean | undefined> }),
+      apiClient.get<ApiBudgetSummary>("/budgets/summary", { params: { month } }),
   });
 }
 
-/** Activity (transaction sums) per category for a month. */
-function useMonthActivity(month: string) {
-  return useQuery({
-    queryKey: ["budgets", "activity", month],
-    queryFn: () =>
-      apiClient.get<Record<string, number>>("/budgets/activity", { params: { month } }),
-  });
-}
-
-/** Budgets split into inflow/outflow groups with category names resolved.
- *  Activity comes from actual transactions, available = budgeted + activity. */
+/** Budgets split into inflow/outflow groups, powered by the summary endpoint. */
 export function useBudgetsForDisplay(month: string) {
-  const { data: rawPage, isLoading: budgetLoading, isError, refetch } = useBudgets({
-    "month[eq]": month,
-    page: -1,
-  });
-  const { data: groups = [] } = useAllCategoryGroups();
-  const { data: activityMap } = useMonthActivity(month);
+  const { data: summary, isLoading, isError, refetch } = useBudgetSummary(month);
 
   const result = useMemo(() => {
-    if (!groups.length) {
+    if (!summary) {
       return { budgetInflow: [] as BudgetGroup[], budgetOutflow: [] as BudgetGroup[] };
     }
 
-    // Index existing budgets by category_id
-    const budgetByCat: Record<number, ApiBudget> = {};
-    if (rawPage?.items) {
-      for (const b of rawPage.items) {
-        budgetByCat[b.category_id] = b;
-      }
-    }
-
-    // Build rows from ALL categories, filling in budget data or zeros
     const inflowMap: Record<string, BudgetGroup["rows"]> = {};
     const outflowMap: Record<string, BudgetGroup["rows"]> = {};
 
-    for (const g of groups) {
-      if (g.hidden) continue;
-      for (const c of g.categories) {
-        if (c.hidden) continue;
-        const existing = budgetByCat[c.id];
-        const budgeted = existing?.budgeted ?? 0;
-        const activity = activityMap?.[String(c.id)] ?? 0;
-        const row = {
-          id: existing?.id ?? null,
-          categoryId: c.id,
-          category: c.name,
-          budgeted,
-          activity,
-          available: budgeted + activity,
-        };
+    for (const cat of summary.categories) {
+      if (cat.hidden) continue;
 
-        const target = g.treatAsIncome ? inflowMap : outflowMap;
-        (target[g.name] ??= []).push(row);
-      }
+      const row = {
+        id: cat.budget_id,
+        categoryId: cat.category_id,
+        category: cat.category_name,
+        budgeted: cat.budgeted,
+        activity: cat.activity,
+        available: cat.available,
+      };
+
+      const groupName = cat.group_name ?? "Other";
+      const target = cat.is_income ? inflowMap : outflowMap;
+      (target[groupName] ??= []).push(row);
     }
 
     const toGroups = (map: typeof inflowMap): BudgetGroup[] =>
@@ -86,11 +49,11 @@ export function useBudgetsForDisplay(month: string) {
       budgetInflow: toGroups(inflowMap),
       budgetOutflow: toGroups(outflowMap),
     };
-  }, [rawPage, groups, activityMap]);
+  }, [summary]);
 
   return {
     ...result,
-    isLoading: budgetLoading,
+    isLoading,
     isError,
     refetch,
   };
