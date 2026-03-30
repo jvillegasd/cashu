@@ -129,9 +129,15 @@ async def copy_budget(data: BudgetCopyIn, uow: IUnitOfWork) -> List:
     from src.schemas import QueryFilter
 
     source_filters = [
-        QueryFilter(field_name="month", operation=BRACKET_OPERATORS["[eq]"], value=data.source_month),
+        QueryFilter(
+            field_name="month",
+            operation=BRACKET_OPERATORS["[eq]"],
+            value=data.source_month,
+        ),
     ]
-    source_budgets = await uow.budgets.find_all(filters=source_filters, sort_by="category_id")
+    source_budgets = await uow.budgets.find_all(
+        filters=source_filters, sort_by="category_id"
+    )
 
     copied = []
     for budget in source_budgets.items:
