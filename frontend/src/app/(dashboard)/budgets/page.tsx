@@ -308,14 +308,14 @@ function BudgetSection({
                 {editable && <span className="material-symbols-outlined text-[14px] text-on-surface-variant/50">edit</span>}
               </span>
             </th>
-            <th className="py-4 w-[20%] text-right">{columnLabels.activity}</th>
+            <th className="py-4 w-[20%] text-right pr-4">{columnLabels.activity}</th>
             <th className="py-4 pr-4 w-[20%] text-right">
               {availableTooltip ? (
                 <span className="inline-flex items-center justify-end gap-1">
                   {columnLabels.available}
                   <div className="relative group/tip">
-                    <span className="material-symbols-outlined text-[14px] text-on-surface-variant/40 cursor-help">info</span>
-                    <div className="absolute bottom-full right-0 mb-2 px-3 py-2 bg-primary-container text-on-primary text-[11px] rounded-lg leading-relaxed w-56 opacity-0 invisible group-hover/tip:opacity-100 group-hover/tip:visible transition-all duration-200 shadow-ambient pointer-events-none z-10">
+                    <span className="material-symbols-outlined text-[12px] text-on-surface-variant/40 cursor-help">info</span>
+                    <div className="absolute bottom-full right-0 mb-2 px-3 py-2 bg-primary-container text-on-primary text-[11px] font-normal normal-case tracking-normal rounded-lg leading-relaxed w-56 opacity-0 invisible group-hover/tip:opacity-100 group-hover/tip:visible transition-all duration-200 shadow-ambient pointer-events-none z-10">
                       {availableTooltip}
                       <div className="absolute top-full right-4 border-4 border-transparent border-t-primary-container" />
                     </div>
