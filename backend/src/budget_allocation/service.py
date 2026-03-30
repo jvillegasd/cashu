@@ -139,23 +139,33 @@ async def copy_budget(data: BudgetCopyIn, uow: IUnitOfWork) -> List:
         filters=source_filters, sort_by="category_id"
     )
 
+    # When overwriting, clear all target month budgets first
+    if data.overwrite:
+        target_filters = [
+            QueryFilter(
+                field_name="month",
+                operation=BRACKET_OPERATORS["[eq]"],
+                value=data.target_month,
+            ),
+        ]
+        target_budgets = await uow.budgets.find_all(filters=target_filters)
+        for tb in target_budgets.items:
+            await uow.budgets.hard_delete_by_id(tb.id)
+
     copied = []
     for budget in source_budgets.items:
-        existing = await uow.budgets.find_by_month_and_category(
-            data.target_month, budget.category_id
-        )
-        if existing:
-            if data.overwrite:
-                updated = await uow.budgets.update_by_id(
-                    existing.id, budgeted=budget.budgeted
-                )
-                copied.append(updated)
-        else:
-            new_budget = await uow.budgets.create(
-                month=data.target_month,
-                budgeted=budget.budgeted,
-                category_id=budget.category_id,
+        if not data.overwrite:
+            existing = await uow.budgets.find_by_month_and_category(
+                data.target_month, budget.category_id
             )
-            copied.append(new_budget)
+            if existing:
+                continue
+
+        new_budget = await uow.budgets.create(
+            month=data.target_month,
+            budgeted=budget.budgeted,
+            category_id=budget.category_id,
+        )
+        copied.append(new_budget)
 
     return copied
