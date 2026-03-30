@@ -281,12 +281,14 @@ function BudgetSection({
   title,
   groups,
   columnLabels,
+  availableTooltip,
   editable,
   month,
 }: {
   title: string;
   groups: BudgetGroup[];
   columnLabels: { budgeted: string; activity: string; available: string };
+  availableTooltip?: string;
   editable?: boolean;
   month: string;
 }) {
@@ -307,7 +309,20 @@ function BudgetSection({
               </span>
             </th>
             <th className="py-4 w-[20%] text-right">{columnLabels.activity}</th>
-            <th className="py-4 pr-4 w-[20%] text-right">{columnLabels.available}</th>
+            <th className="py-4 pr-4 w-[20%] text-right">
+              {availableTooltip ? (
+                <span className="inline-flex items-center justify-end gap-1">
+                  {columnLabels.available}
+                  <div className="relative group/tip">
+                    <span className="material-symbols-outlined text-[14px] text-on-surface-variant/40 cursor-help">info</span>
+                    <div className="absolute bottom-full right-0 mb-2 px-3 py-2 bg-primary-container text-on-primary text-[11px] rounded-lg leading-relaxed w-56 opacity-0 invisible group-hover/tip:opacity-100 group-hover/tip:visible transition-all duration-200 shadow-ambient pointer-events-none z-10">
+                      {availableTooltip}
+                      <div className="absolute top-full right-4 border-4 border-transparent border-t-primary-container" />
+                    </div>
+                  </div>
+                </span>
+              ) : columnLabels.available}
+            </th>
           </tr>
         </thead>
         <tbody className="text-sm">
@@ -396,6 +411,7 @@ export default function BudgetsPage() {
             title={t("budgets.inflow")}
             groups={budgetInflow}
             columnLabels={{ budgeted: t("budgets.expected"), activity: t("budgets.activity"), available: t("budgets.budgetable") }}
+            availableTooltip={t(`budgets.budgetableTooltip${settings.baseIncome === "expected" ? "Expected" : settings.baseIncome === "current" ? "Current" : "Larger"}`)}
             editable
             month={monthStr}
           />
