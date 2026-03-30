@@ -148,9 +148,7 @@ async def copy_budget(data: BudgetCopyIn, uow: IUnitOfWork) -> List:
                 value=data.target_month,
             ),
         ]
-        target_budgets = await uow.budgets.find_all(filters=target_filters)
-        for tb in target_budgets.items:
-            await uow.budgets.hard_delete_by_id(tb.id)
+        await uow.budgets.bulk_hard_delete(target_filters)
 
     copied = []
     for budget in source_budgets.items:

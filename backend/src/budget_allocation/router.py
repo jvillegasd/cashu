@@ -131,9 +131,7 @@ async def clear_budgets(
             field_name="month", operation=BRACKET_OPERATORS["[eq]"], value=month
         )
     ]
-    result = await uow.budgets.find_all(filters=filters)
-    for b in result.items:
-        await uow.budgets.hard_delete_by_id(b.id)
+    await uow.budgets.bulk_hard_delete(filters)
 
 
 @router.delete("/{budget_id}", status_code=status.HTTP_204_NO_CONTENT)
