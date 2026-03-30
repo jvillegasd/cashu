@@ -2,7 +2,7 @@ from datetime import datetime
 from typing import TYPE_CHECKING, List, Optional
 
 from sqlalchemy import BigInteger, DateTime, ForeignKey, LargeBinary, String
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import ARRAY, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from src.auth.security import check_password
 from src.models import Base
@@ -10,6 +10,8 @@ from src.models import Base
 if TYPE_CHECKING:
     from src.security.models import SecurityRole
     from src.tenant.models import Tenant
+
+VALID_LANGUAGES = ("en", "es")
 
 
 class AuthUser(Base):
@@ -69,3 +71,39 @@ class AuthRefreshToken(Base):
 
     def __repr__(self) -> str:
         return f"AuthRefreshToken(uuid={self.uuid!r}, user_id={self.user_id!r})"
+
+
+class UserSetting(Base):
+    """Per-user settings (language, budget preferences)."""
+
+    __tablename__ = "user_setting"
+
+    user_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("auth_user.id", ondelete="CASCADE"),
+        nullable=False,
+        unique=True,
+        index=True,
+    )
+    language: Mapped[str] = mapped_column(String(5), nullable=False, default="en")
+    budget_name: Mapped[str] = mapped_column(
+        String(100), nullable=False, default="Cashu"
+    )
+    primary_currency: Mapped[str] = mapped_column(
+        String(3), nullable=False, default="USD"
+    )
+    supported_currencies: Mapped[list[str]] = mapped_column(
+        ARRAY(String(3)), nullable=False, default=list
+    )
+    currency_locale: Mapped[str] = mapped_column(
+        String(10), nullable=False, default="en-US"
+    )
+    base_income: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="expected"
+    )
+
+    # Relationships
+    user: Mapped["AuthUser"] = relationship("AuthUser")
+
+    def __repr__(self) -> str:
+        return f"UserSetting(user_id={self.user_id!r}, timezone={self.timezone!r}, language={self.language!r})"

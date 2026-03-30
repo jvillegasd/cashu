@@ -33,7 +33,8 @@ export interface AccountGroup {
 }
 
 export interface BudgetRow {
-  id: number;
+  id: number | null;
+  categoryId: number;
   category: string;
   budgeted: number;
   activity: number;
@@ -115,6 +116,17 @@ export interface UpcomingPayment {
   amount: number;
   isIncome: boolean;
   label: string;
+}
+
+export type BaseIncome = "expected" | "current" | "larger";
+
+export interface UserSettings {
+  language: string;
+  budgetName: string;
+  primaryCurrency: string;
+  supportedCurrencies: string[];
+  currencyLocale: string;
+  baseIncome: BaseIncome;
 }
 
 export interface SpendingBreakdown {

@@ -3,16 +3,17 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/providers/auth-provider";
 
 const navItems = [
-  { label: "Dashboard", href: "/" },
-  { label: "Transactions", href: "/transactions" },
-  { label: "Recurrent", href: "/recurrent" },
-  { label: "Budgets", href: "/budgets" },
-  { label: "Accounts", href: "/accounts" },
-  { label: "Categories", href: "/categories" },
+  { labelKey: "nav.dashboard", href: "/" },
+  { labelKey: "nav.transactions", href: "/transactions" },
+  { labelKey: "nav.recurrent", href: "/recurrent" },
+  { labelKey: "nav.budgets", href: "/budgets" },
+  { labelKey: "nav.accounts", href: "/accounts" },
+  { labelKey: "nav.categories", href: "/categories" },
 ];
 
 const notifications = [
@@ -24,6 +25,7 @@ const notifications = [
 ];
 
 function NotificationsPopover({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { t } = useTranslation();
   if (!open) return null;
   const unreadCount = notifications.filter((n) => n.unread).length;
 
@@ -32,10 +34,10 @@ function NotificationsPopover({ open, onClose }: { open: boolean; onClose: () =>
       <div className="fixed inset-0 z-40" onClick={onClose} />
       <div className="absolute top-full right-0 mt-2 z-50 w-80 bg-surface-container-lowest rounded-xl shadow-[0px_12px_32px_rgba(11,28,48,0.15)] border border-outline-variant/10 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
         <div className="p-4 border-b border-outline-variant/10 flex justify-between items-center">
-          <span className="text-sm font-bold text-on-surface">Notifications</span>
+          <span className="text-sm font-bold text-on-surface">{t("notifications.title")}</span>
           {unreadCount > 0 && (
             <span className="text-[10px] font-bold text-on-primary bg-primary-container px-2 py-0.5 rounded-full">
-              {unreadCount} new
+              {t("notifications.new_one", { count: unreadCount })}
             </span>
           )}
         </div>
@@ -63,7 +65,7 @@ function NotificationsPopover({ open, onClose }: { open: boolean; onClose: () =>
         </div>
         <div className="p-3 border-t border-outline-variant/10">
           <button className="w-full text-center text-xs font-bold text-primary-container hover:underline">
-            View all notifications
+            {t("notifications.viewAll")}
           </button>
         </div>
       </div>
@@ -72,6 +74,7 @@ function NotificationsPopover({ open, onClose }: { open: boolean; onClose: () =>
 }
 
 function UserMenuPopover({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { t } = useTranslation();
   const { user, logout } = useAuth();
   if (!open) return null;
 
@@ -92,7 +95,7 @@ function UserMenuPopover({ open, onClose }: { open: boolean; onClose: () => void
             className="flex items-center gap-3 px-4 py-2.5 text-sm text-on-surface hover:bg-surface-container-high/30 transition-colors"
           >
             <span className="material-symbols-outlined text-on-surface-variant text-lg">person</span>
-            Profile
+            {t("userMenu.profile")}
           </Link>
           <Link
             href="/settings?tab=budget"
@@ -100,7 +103,7 @@ function UserMenuPopover({ open, onClose }: { open: boolean; onClose: () => void
             className="flex items-center gap-3 px-4 py-2.5 text-sm text-on-surface hover:bg-surface-container-high/30 transition-colors"
           >
             <span className="material-symbols-outlined text-on-surface-variant text-lg">account_balance_wallet</span>
-            Budget Settings
+            {t("userMenu.budgetSettings")}
           </Link>
         </div>
         <div className="border-t border-outline-variant/10 py-1">
@@ -110,7 +113,7 @@ function UserMenuPopover({ open, onClose }: { open: boolean; onClose: () => void
             className="flex items-center gap-3 px-4 py-2.5 text-sm text-on-surface hover:bg-surface-container-high/30 transition-colors"
           >
             <span className="material-symbols-outlined text-on-surface-variant text-lg">language</span>
-            Language
+            {t("userMenu.language")}
           </Link>
           <Link
             href="/settings?tab=security"
@@ -118,7 +121,7 @@ function UserMenuPopover({ open, onClose }: { open: boolean; onClose: () => void
             className="flex items-center gap-3 px-4 py-2.5 text-sm text-on-surface hover:bg-surface-container-high/30 transition-colors"
           >
             <span className="material-symbols-outlined text-on-surface-variant text-lg">lock</span>
-            Security
+            {t("userMenu.security")}
           </Link>
         </div>
         {/* Logout */}
@@ -128,7 +131,7 @@ function UserMenuPopover({ open, onClose }: { open: boolean; onClose: () => void
             className="flex items-center gap-3 px-4 py-2.5 text-sm text-error hover:bg-error-container/20 transition-colors w-full"
           >
             <span className="material-symbols-outlined text-lg">logout</span>
-            Log Out
+            {t("userMenu.logOut")}
           </button>
         </div>
       </div>
@@ -137,6 +140,7 @@ function UserMenuPopover({ open, onClose }: { open: boolean; onClose: () => void
 }
 
 export function TopNav() {
+  const { t } = useTranslation();
   const pathname = usePathname();
   const { user } = useAuth();
   const [notifOpen, setNotifOpen] = useState(false);
@@ -184,7 +188,7 @@ export function TopNav() {
                       : "text-on-surface-variant hover:text-on-surface border-transparent"
                   )}
                 >
-                  {item.label}
+                  {t(item.labelKey)}
                 </Link>
               );
             })}
@@ -252,7 +256,7 @@ export function TopNav() {
                         : "text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low/50"
                     )}
                   >
-                    {item.label}
+                    {t(item.labelKey)}
                   </Link>
                 );
               })}

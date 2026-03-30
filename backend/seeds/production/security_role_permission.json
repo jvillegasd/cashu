@@ -1,0 +1,75 @@
+{
+    "table_name": "security_role_permission",
+    "rows": [
+        {
+            "id": 1,
+            "role_id": 1,
+            "permission_id": 1,
+            "created_at": "2024-06-12T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 2,
+            "role_id": 1,
+            "permission_id": 2,
+            "created_at": "2024-06-12T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 3,
+            "role_id": 1,
+            "permission_id": 3,
+            "created_at": "2024-06-12T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 4,
+            "role_id": 1,
+            "permission_id": 4,
+            "created_at": "2024-06-12T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 5,
+            "role_id": 1,
+            "permission_id": 5,
+            "created_at": "2024-06-12T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 6,
+            "role_id": 1,
+            "permission_id": 6,
+            "created_at": "2024-06-12T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 7,
+            "role_id": 1,
+            "permission_id": 7,
+            "created_at": "2024-06-12T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 8,
+            "role_id": 1,
+            "permission_id": 8,
+            "created_at": "2024-06-12T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 9,
+            "role_id": 2,
+            "permission_id": 7,
+            "created_at": "2024-06-12T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 10,
+            "role_id": 2,
+            "permission_id": 8,
+            "created_at": "2024-06-12T00:00:00",
+            "updated_at": null
+        }
+    ]
+}

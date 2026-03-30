@@ -43,7 +43,8 @@ help: ## Show this help message
 	@echo ""
 	@echo "$(GREEN)Database Commands:$(NC)"
 	@echo "  migrate        Run database migrations"
-	@echo "  seed           Run database seeding"
+	@echo "  seed           Run database seeding (all seeds)"
+	@echo "  seed-prod      Seed production data (security roles, permissions)"
 	@echo "  backup         Backup database"
 	@echo "  restore        Restore database (requires BACKUP_FILE)"
 	@echo ""
@@ -119,9 +120,13 @@ migrate: ## Run database migrations
 	@echo "$(BLUE)Running database migrations...$(NC)"
 	@docker compose -f $(COMPOSE_FILE) exec $(SERVICE_APP) alembic upgrade head
 
-seed: ## Run database seeding
+seed: ## Run database seeding (all seeds)
 	@echo "$(BLUE)Running database seeding...$(NC)"
 	@docker compose -f $(COMPOSE_FILE) exec $(SERVICE_APP) python -m seeds.seeder --seeds-path /backend/seeds --json-only --silent-error
+
+seed-prod: ## Seed production data (security roles, permissions)
+	@echo "$(BLUE)Running production seeding (security & permissions)...$(NC)"
+	@docker compose -f $(COMPOSE_FILE) exec $(SERVICE_APP) python -m seeds.seeder --seeds-path /backend/seeds/production --json-only --silent-error
 
 # Backup/Restore Commands
 backup: ## Backup database
@@ -187,4 +192,4 @@ clean-all: ## Remove all containers, images, and volumes
 	fi
 
 # Declare phony targets
-.PHONY: help build build-dev build-prod up down logs logs-app logs-db clean clean-all shell shell-app shell-db restart status ps test migrate seed backup restore lint lint-fix format format-check
+.PHONY: help build build-dev build-prod up down logs logs-app logs-db clean clean-all shell shell-app shell-db restart status ps test migrate seed seed-prod backup restore lint lint-fix format format-check

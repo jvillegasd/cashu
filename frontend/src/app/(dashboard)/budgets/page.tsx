@@ -1,10 +1,13 @@
 "use client";
 
-import { Fragment, useState, useCallback } from "react";
+import { Fragment, useState, useCallback, useRef } from "react";
+import { useTranslation } from "react-i18next";
 import { addMonths, subMonths, startOfMonth, format } from "date-fns";
 import type { BudgetGroup } from "@/types";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { useBudgetsForDisplay, useCopyBudget } from "@/hooks/use-budgets";
+import { useBudgetsForDisplay, useCopyBudget, useCreateBudget, useUpdateBudget, useClearBudgets } from "@/hooks/use-budgets";
+import { useSettings } from "@/providers/user-settings-provider";
+
 import { TableSkeleton, QueryError } from "@/components/shared/page-skeleton";
 import { EmptyState } from "@/components/shared/empty-state";
 import { formatCurrency } from "@/lib/currency";
@@ -29,6 +32,7 @@ function showSuccessToast(title: string, subtitle: string) {
 
 /* ─── Copy Budget Dialog ─── */
 function CopyBudgetDialog({ open, onOpenChange, currentMonth }: { open: boolean; onOpenChange: (v: boolean) => void; currentMonth: Date }) {
+  const { t } = useTranslation();
   const copyBudget = useCopyBudget();
   const [sourceMonth, setSourceMonth] = useState<Date | null>(null);
   const [overwriteAll, setOverwriteAll] = useState(false);
@@ -44,7 +48,7 @@ function CopyBudgetDialog({ open, onOpenChange, currentMonth }: { open: boolean;
       {
         onSuccess: () => {
           onOpenChange(false);
-          showSuccessToast("Budget Copied Successfully", `Copied from ${format(sourceMonth, "MMMM yyyy")}`);
+          showSuccessToast(t("budgets.copied"), t("budgets.copiedFrom", { month: format(sourceMonth, "MMMM yyyy") }));
           setSourceMonth(null);
           setOverwriteAll(false);
         },
@@ -56,30 +60,25 @@ function CopyBudgetDialog({ open, onOpenChange, currentMonth }: { open: boolean;
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="bg-surface-container-lowest rounded-xl max-w-md p-0 border-none shadow-ambient">
         <div className="p-8 space-y-6">
-          <div className="flex justify-between items-start">
-            <label className="block text-sm font-semibold text-on-surface tracking-tight">
-              Copy budgeted values from
-            </label>
-            <button onClick={() => onOpenChange(false)} className="p-1 hover:bg-surface-container-low rounded-md transition-colors text-on-surface-variant">
-              <span className="material-symbols-outlined text-[18px]">close</span>
-            </button>
-          </div>
+          <label className="block text-sm font-semibold text-on-surface tracking-tight">
+            {t("budgets.copyFrom")}
+          </label>
 
           {/* Month Picker */}
           <MonthPicker
             value={sourceMonth}
             onChange={setSourceMonth}
-            placeholder="Select time period"
+            placeholder={t("budgets.selectPeriod")}
           />
 
           {/* Overwrite Toggle */}
           <div className="flex items-center justify-between py-1">
             <div className="flex items-center gap-2">
-              <span className="text-sm font-medium text-on-surface-variant">Overwrite all</span>
+              <span className="text-sm font-medium text-on-surface-variant">{t("budgets.overwriteAll")}</span>
               <div className="relative group/tip">
-                <span className="material-symbols-outlined text-on-surface-variant/60 text-[16px] cursor-help">info</span>
+                <span className="material-symbols-outlined text-[12px] text-on-surface-variant/40 cursor-help">info</span>
                 <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-3 py-2 bg-primary-container text-on-primary text-[11px] rounded-lg leading-relaxed w-48 opacity-0 invisible group-hover/tip:opacity-100 group-hover/tip:visible transition-all duration-200 shadow-ambient pointer-events-none">
-                  Current values will be replaced by source month data.
+                  {t("budgets.overwriteHelp")}
                   <div className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-primary-container" />
                 </div>
               </div>
@@ -102,7 +101,7 @@ function CopyBudgetDialog({ open, onOpenChange, currentMonth }: { open: boolean;
                 : "bg-surface-dim text-on-surface-variant/40 cursor-not-allowed"
             )}
           >
-            Copy Values
+            {t("budgets.copyValues")}
           </button>
         </div>
       </DialogContent>
@@ -112,11 +111,18 @@ function CopyBudgetDialog({ open, onOpenChange, currentMonth }: { open: boolean;
 
 /* ─── Clear Period Dialog ─── */
 function ClearPeriodDialog({ open, onOpenChange, currentMonth }: { open: boolean; onOpenChange: (v: boolean) => void; currentMonth: Date }) {
+  const { t } = useTranslation();
+  const clearBudgets = useClearBudgets();
   const monthLabel = format(currentMonth, "MMMM yyyy");
+  const monthStr = format(currentMonth, "yyyy-MM-dd");
 
   function handleClear() {
-    onOpenChange(false);
-    showSuccessToast("Period Cleared", `All values for ${monthLabel} have been reset`);
+    clearBudgets.mutate(monthStr, {
+      onSuccess: () => {
+        onOpenChange(false);
+        showSuccessToast(t("budgets.cleared"), t("budgets.clearedMessage", { month: monthLabel }));
+      },
+    });
   }
 
   return (
@@ -126,22 +132,22 @@ function ClearPeriodDialog({ open, onOpenChange, currentMonth }: { open: boolean
           <div className="w-16 h-16 bg-error-container flex items-center justify-center mb-6 rounded-lg">
             <span className="material-symbols-outlined text-error text-4xl">warning</span>
           </div>
-          <h2 className="text-2xl font-bold text-on-surface mb-3">Clear This Period?</h2>
+          <h2 className="text-2xl font-bold text-on-surface mb-3">{t("budgets.clearTitle")}</h2>
           <p className="text-on-surface-variant leading-relaxed mb-8 px-2">
-            You are about to clear all budgeted values for <span className="font-semibold text-on-surface">{monthLabel}</span>. This will reset every category to $0.00. This action cannot be undone.
+            {t("budgets.clearMessage", { month: monthLabel })}
           </p>
           <div className="w-full grid grid-cols-2 gap-3">
             <button
               onClick={() => onOpenChange(false)}
               className="w-full py-3 px-6 rounded-lg text-sm font-semibold text-on-surface-variant bg-surface-container-low hover:bg-surface-container-high transition-colors"
             >
-              Cancel
+              {t("common.cancel")}
             </button>
             <button
               onClick={handleClear}
               className="w-full py-3 px-6 rounded-lg text-sm font-semibold text-on-primary bg-error hover:opacity-90 transition-opacity"
             >
-              Clear Period
+              {t("budgets.clearPeriod")}
             </button>
           </div>
         </div>
@@ -154,79 +160,59 @@ function ClearPeriodDialog({ open, onOpenChange, currentMonth }: { open: boolean
 function BudgetGroupRow({
   group,
   editable,
+  month,
 }: {
   group: BudgetGroup;
   editable?: boolean;
+  month: string;
 }) {
-  const initialChildBudgets = Object.fromEntries(group.rows.map((r) => [r.id, r.budgeted]));
-  const [childBudgets, setChildBudgets] = useState<Record<number, number>>(initialChildBudgets);
-  const [childStrs, setChildStrs] = useState<Record<number, string>>(
-    Object.fromEntries(group.rows.map((r) => [r.id, formatCurrency(r.budgeted)]))
-  );
-  const [childFocused, setChildFocused] = useState<number | null>(null);
-  const childSum = Object.values(childBudgets).reduce((s, v) => s + v, 0);
+  const { t } = useTranslation();
+  const createBudget = useCreateBudget();
+  const updateBudget = useUpdateBudget();
 
-  const [groupBudgetStr, setGroupBudgetStr] = useState(String(childSum));
-  const [groupFocused, setGroupFocused] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState(true);
 
-  const groupBudgeted = parseFloat(groupBudgetStr) || 0;
+  // Only track the field being actively edited — everything else derived from props
+  const [editingCatId, setEditingCatId] = useState<number | null>(null);
+  const [editingValue, setEditingValue] = useState("");
+  const pendingCreates = useRef(new Set<number>());
+
+  // Derived from props (always fresh after query refetch)
+  const childSum = group.rows.reduce((s, r) => s + r.budgeted, 0);
   const groupActivity = group.rows.reduce((s, r) => s + r.activity, 0);
-  const groupAvailable = groupBudgeted - groupActivity;
+  const groupBudgeted = childSum;
+  const groupAvailable = group.rows.reduce((s, r) => s + r.available, 0);
 
-  function handleGroupFocus() {
-    setGroupFocused(true);
-    const parsed = parseFloat(groupBudgetStr);
-    if (!isNaN(parsed)) setGroupBudgetStr(String(parsed));
+  function handleChildFocus(catId: number) {
+    const row = group.rows.find((r) => r.categoryId === catId);
+    setEditingCatId(catId);
+    setEditingValue(String(row?.budgeted ?? 0));
   }
 
-  function handleGroupBudgetChange(val: string) {
-    const clean = val.replace(/[^0-9.]/g, "");
-    setGroupBudgetStr(clean);
-    const parsed = parseFloat(clean);
-    if (!clean || isNaN(parsed)) {
-      setError(null);
-    } else if (parsed < childSum) {
-      setError(`Must be ≥ ${formatCurrency(childSum)} (sum of categories)`);
+  function handleChildChange(val: string) {
+    setEditingValue(val.replace(/[^0-9.]/g, ""));
+  }
+
+  function handleChildBlur(catId: number) {
+    const parsed = parseFloat(editingValue) || 0;
+    const row = group.rows.find((r) => r.categoryId === catId);
+    const oldValue = row?.budgeted ?? 0;
+    setEditingCatId(null);
+    setEditingValue("");
+
+    if (parsed === oldValue) return;
+
+    // In-flight guard: skip if a create is already pending for this category
+    if (!row?.id && pendingCreates.current.has(catId)) return;
+
+    if (row?.id) {
+      updateBudget.mutate({ id: row.id, budgeted: parsed });
     } else {
-      setError(null);
-    }
-  }
-
-  function handleGroupBudgetBlur() {
-    setGroupFocused(false);
-    const parsed = parseFloat(groupBudgetStr);
-    if (isNaN(parsed) || parsed < childSum) {
-      setGroupBudgetStr(String(childSum));
-      setError(null);
-    } else {
-      setGroupBudgetStr(String(parsed));
-    }
-  }
-
-  function handleChildFocus(rowId: number) {
-    setChildFocused(rowId);
-    setChildStrs((prev) => ({ ...prev, [rowId]: String(childBudgets[rowId]) }));
-  }
-
-  function handleChildChange(rowId: number, val: string) {
-    const clean = val.replace(/[^0-9.]/g, "");
-    setChildStrs((prev) => ({ ...prev, [rowId]: clean }));
-  }
-
-  function handleChildBlur(rowId: number) {
-    setChildFocused(null);
-    const parsed = parseFloat(childStrs[rowId]) || 0;
-    const newChildBudgets = { ...childBudgets, [rowId]: parsed };
-    setChildBudgets(newChildBudgets);
-    setChildStrs((prev) => ({ ...prev, [rowId]: formatCurrency(parsed) }));
-
-    const newChildSum = Object.values(newChildBudgets).reduce((s, v) => s + v, 0);
-    const currentGroup = parseFloat(groupBudgetStr) || 0;
-
-    if (newChildSum > currentGroup) {
-      setGroupBudgetStr(String(newChildSum));
-      setError(null);
+      pendingCreates.current.add(catId);
+      createBudget.mutate(
+        { month, budgeted: parsed, category_id: catId },
+        { onSettled: () => pendingCreates.current.delete(catId) },
+      );
     }
   }
 
@@ -234,10 +220,13 @@ function BudgetGroupRow({
 
   return (
     <Fragment>
-      <tr className="bg-surface-container-low/50 cursor-pointer hover:bg-surface-container-low transition-colors">
+      <tr onClick={() => setExpanded(!expanded)} className="bg-surface-container-low/50 cursor-pointer hover:bg-surface-container-low transition-colors">
         <td className="py-3 pl-4" colSpan={1}>
           <div className="flex items-center gap-3">
-            <span className="material-symbols-outlined text-on-surface-variant">expand_more</span>
+            <span
+              className="material-symbols-outlined text-on-surface-variant transition-transform duration-200"
+              style={{ transform: expanded ? "rotate(0deg)" : "rotate(-90deg)" }}
+            >expand_more</span>
             <span className="font-bold text-on-surface uppercase tracking-wider text-xs">
               {group.label}
             </span>
@@ -247,47 +236,17 @@ function BudgetGroupRow({
           </div>
         </td>
         <td className="py-3 text-right font-bold text-on-surface">
-          {editable ? (
-            <div className="flex items-center justify-end gap-2">
-              <div className="relative group/tip">
-                <span className="material-symbols-outlined text-[16px] text-on-surface-variant/40 cursor-help">info</span>
-                <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-3 py-2 bg-primary-container text-on-primary text-[11px] rounded-lg leading-relaxed w-48 opacity-0 invisible group-hover/tip:opacity-100 group-hover/tip:visible transition-all duration-200 shadow-ambient pointer-events-none z-10">
-                  Group budget must be ≥ sum of categories ({formatCurrency(childSum)})
-                  <div className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-primary-container" />
-                </div>
-              </div>
-              <input
-                type="text"
-                value={groupFocused ? groupBudgetStr : formatCurrency(groupBudgeted)}
-                onFocus={handleGroupFocus}
-                onChange={(e) => handleGroupBudgetChange(e.target.value)}
-                onBlur={handleGroupBudgetBlur}
-                className={cn(inputClass, "font-bold", error && "!border-error text-error")}
-              />
-            </div>
-          ) : (
-            formatCurrency(groupBudgeted)
-          )}
+          {formatCurrency(groupBudgeted)}
         </td>
         <td className="py-3 text-right font-bold text-on-surface">
           {formatCurrency(groupActivity)}
         </td>
-        <td className={cn("py-3 pr-4 text-right font-bold", groupAvailable > 0 ? "text-on-tertiary-fixed-variant" : error ? "text-error" : "text-on-surface-variant")}>
+        <td className={cn("py-3 pr-4 text-right font-bold", groupAvailable > 0 ? "text-on-tertiary-fixed-variant" : "text-on-surface-variant")}>
           {formatCurrency(groupAvailable)}
         </td>
       </tr>
-      {error && (
-        <tr>
-          <td colSpan={4} className="px-4 pb-1">
-            <div className="flex items-center gap-1.5 justify-end">
-              <span className="material-symbols-outlined text-error text-[14px]">warning</span>
-              <span className="text-[11px] font-medium text-error">{error}</span>
-            </div>
-          </td>
-        </tr>
-      )}
-      {group.rows.map((row) => (
-        <tr key={row.id} className="hover:bg-surface-container-high transition-all cursor-default">
+      {expanded && group.rows.map((row) => (
+        <tr key={row.categoryId} className="hover:bg-surface-container-high transition-all cursor-default">
           <td className="py-4 pl-12">
             <span className="font-semibold truncate">{row.category}</span>
           </td>
@@ -295,10 +254,10 @@ function BudgetGroupRow({
             {editable ? (
               <input
                 type="text"
-                value={childFocused === row.id ? childStrs[row.id] : formatCurrency(childBudgets[row.id])}
-                onFocus={() => handleChildFocus(row.id)}
-                onChange={(e) => handleChildChange(row.id, e.target.value)}
-                onBlur={() => handleChildBlur(row.id)}
+                value={editingCatId === row.categoryId ? editingValue : formatCurrency(row.budgeted)}
+                onFocus={() => handleChildFocus(row.categoryId)}
+                onChange={(e) => handleChildChange(e.target.value)}
+                onBlur={() => handleChildBlur(row.categoryId)}
                 className={inputClass}
               />
             ) : (
@@ -323,13 +282,18 @@ function BudgetSection({
   title,
   groups,
   columnLabels,
+  availableTooltip,
   editable,
+  month,
 }: {
   title: string;
   groups: BudgetGroup[];
   columnLabels: { budgeted: string; activity: string; available: string };
+  availableTooltip?: string;
   editable?: boolean;
+  month: string;
 }) {
+  const { t } = useTranslation();
   return (
     <section className="bg-surface-container-lowest rounded-xl shadow-ambient overflow-hidden">
       <div className="p-6 border-b border-outline-variant/10 flex justify-between items-center">
@@ -338,20 +302,33 @@ function BudgetSection({
       <table className="w-full text-left border-separate border-spacing-y-0 px-6 pb-6 tabular-nums">
         <thead className="text-on-surface-variant text-xs font-semibold uppercase tracking-widest">
           <tr>
-            <th className="py-4 pl-4 w-[40%]">Category</th>
+            <th className="py-4 pl-4 w-[40%]">{t("common.category")}</th>
             <th className="py-4 w-[20%] text-right">
               <span className="inline-flex items-center gap-1">
                 {columnLabels.budgeted}
                 {editable && <span className="material-symbols-outlined text-[14px] text-on-surface-variant/50">edit</span>}
               </span>
             </th>
-            <th className="py-4 w-[20%] text-right">{columnLabels.activity}</th>
-            <th className="py-4 pr-4 w-[20%] text-right">{columnLabels.available}</th>
+            <th className="py-4 w-[20%] text-right pr-4">{columnLabels.activity}</th>
+            <th className="py-4 pr-4 w-[20%] text-right">
+              {availableTooltip ? (
+                <span className="inline-flex items-center justify-end gap-1">
+                  {columnLabels.available}
+                  <div className="relative group/tip">
+                    <span className="material-symbols-outlined text-[12px] text-on-surface-variant/40 cursor-help">info</span>
+                    <div className="absolute bottom-full right-0 mb-2 px-3 py-2 bg-primary-container text-on-primary text-[11px] font-normal normal-case tracking-normal rounded-lg leading-relaxed w-56 opacity-0 invisible group-hover/tip:opacity-100 group-hover/tip:visible transition-all duration-200 shadow-ambient pointer-events-none z-10">
+                      {availableTooltip}
+                      <div className="absolute top-full right-4 border-4 border-transparent border-t-primary-container" />
+                    </div>
+                  </div>
+                </span>
+              ) : columnLabels.available}
+            </th>
           </tr>
         </thead>
         <tbody className="text-sm">
           {groups.map((group) => (
-            <BudgetGroupRow key={group.label} group={group} editable={editable} />
+            <BudgetGroupRow key={group.label} group={group} editable={editable} month={month} />
           ))}
         </tbody>
       </table>
@@ -361,18 +338,24 @@ function BudgetSection({
 
 /* ─── Main Page ─── */
 export default function BudgetsPage() {
+  const { t } = useTranslation();
   const [month, setMonth] = useState(() => startOfMonth(new Date()));
   const [copyOpen, setCopyOpen] = useState(false);
   const [clearOpen, setClearOpen] = useState(false);
 
   const monthStr = format(month, "yyyy-MM-dd");
-  const { budgetInflow, budgetOutflow, isLoading, isError, refetch } = useBudgetsForDisplay(monthStr);
+  const { settings } = useSettings();
+  const { budgetInflow, budgetOutflow, isLoading, isError, refetch } = useBudgetsForDisplay(monthStr, settings.baseIncome);
+  const hasCategories = budgetInflow.length > 0 || budgetOutflow.length > 0;
 
   const prevMonth = useCallback(() => setMonth((m) => subMonths(m, 1)), []);
   const nextMonth = useCallback(() => setMonth((m) => addMonths(m, 1)), []);
 
-  const totalInflow = budgetInflow.reduce(
+  const totalInflowActivity = budgetInflow.reduce(
     (s, g) => s + g.rows.reduce((r, row) => r + row.activity, 0), 0
+  );
+  const totalInflowAvailable = budgetInflow.reduce(
+    (s, g) => s + g.rows.reduce((r, row) => r + row.available, 0), 0
   );
   const totalOutflow = budgetOutflow.reduce(
     (s, g) => s + g.rows.reduce((r, row) => r + row.activity, 0), 0
@@ -383,28 +366,28 @@ export default function BudgetsPage() {
   const totalBudgetedOutflow = budgetOutflow.reduce(
     (s, g) => s + g.rows.reduce((r, row) => r + row.budgeted, 0), 0
   );
-  const remaining = totalInflow - totalOutflow;
+  const remaining = totalInflowAvailable + totalOutflow;
   const utilization = totalBudgetedInflow > 0 ? Math.round((totalBudgetedOutflow / totalBudgetedInflow) * 100) : 0;
 
-  if (isLoading) return <div className="max-w-[1440px] mx-auto"><div className="flex flex-col gap-4 mb-10"><h1 className="text-[3.5rem] font-bold tracking-tight leading-none text-on-surface">Budget Overview</h1></div><TableSkeleton rows={8} /></div>;
-  if (isError) return <div className="max-w-[1440px] mx-auto"><div className="flex flex-col gap-4 mb-10"><h1 className="text-[3.5rem] font-bold tracking-tight leading-none text-on-surface">Budget Overview</h1></div><QueryError message="Failed to load budgets." onRetry={() => refetch()} /></div>;
+  if (isLoading) return <div className="max-w-[1440px] mx-auto"><div className="flex flex-col gap-4 mb-10"><h1 className="text-[3.5rem] font-bold tracking-tight leading-none text-on-surface">{t("budgets.title")}</h1></div><TableSkeleton rows={8} /></div>;
+  if (isError) return <div className="max-w-[1440px] mx-auto"><div className="flex flex-col gap-4 mb-10"><h1 className="text-[3.5rem] font-bold tracking-tight leading-none text-on-surface">{t("budgets.title")}</h1></div><QueryError message="Failed to load budgets." onRetry={() => refetch()} /></div>;
 
-  if (budgetInflow.length === 0 && budgetOutflow.length === 0) {
+  if (!hasCategories) {
     return (
       <div className="max-w-[1440px] mx-auto">
         <div className="flex flex-col gap-4 mb-10">
           <h1 className="text-[3.5rem] font-bold tracking-tight leading-none text-on-surface">
-            Budget Overview
+            {t("budgets.title")}
           </h1>
           <p className="text-on-surface-variant text-lg max-w-2xl">
-            Manage your financial allocations and monitor real-time spending versus targets.
+            {t("budgets.subtitle")}
           </p>
         </div>
         <EmptyState
           icon="savings"
-          title="No budgets for this period"
-          description="Create categories first, then set up budgets to track your spending against targets."
-          action={{ label: "Set Up Categories", href: "/categories" }}
+          title={t("budgets.noCategoriesTitle")}
+          description={t("budgets.noCategoriesDescription")}
+          action={{ label: t("budgets.setupCategories"), href: "/categories" }}
         />
       </div>
     );
@@ -415,10 +398,10 @@ export default function BudgetsPage() {
       {/* Header */}
       <div className="flex flex-col gap-4 mb-10">
         <h1 className="text-[3.5rem] font-bold tracking-tight leading-none text-on-surface">
-          Budget Overview
+          {t("budgets.title")}
         </h1>
         <p className="text-on-surface-variant text-lg max-w-2xl">
-          Manage your financial allocations and monitor real-time spending versus targets.
+          {t("budgets.subtitle")}
         </p>
       </div>
 
@@ -426,15 +409,19 @@ export default function BudgetsPage() {
         {/* Main Tables */}
         <div className="col-span-12 lg:col-span-8 flex flex-col gap-8">
           <BudgetSection
-            title="Inflow"
+            title={t("budgets.inflow")}
             groups={budgetInflow}
-            columnLabels={{ budgeted: "Expected", activity: "Activity", available: "Budgetable" }}
+            columnLabels={{ budgeted: t("budgets.expected"), activity: t("budgets.activity"), available: t("budgets.budgetable") }}
+            availableTooltip={t(`budgets.budgetableTooltip${settings.baseIncome === "expected" ? "Expected" : settings.baseIncome === "current" ? "Current" : "Larger"}`)}
+            editable
+            month={monthStr}
           />
           <BudgetSection
-            title="Outflow"
+            title={t("budgets.outflow")}
             groups={budgetOutflow}
-            columnLabels={{ budgeted: "Budgeted", activity: "Activity", available: "Available" }}
+            columnLabels={{ budgeted: t("budgets.budgeted"), activity: t("budgets.activity"), available: t("budgets.available") }}
             editable
+            month={monthStr}
           />
         </div>
 
@@ -448,7 +435,7 @@ export default function BudgetsPage() {
             <div className="relative z-10 flex flex-col gap-6">
               <div>
                 <p className="text-on-primary/50 text-xs font-bold uppercase tracking-widest mb-1">
-                  Remaining to Assign
+                  {t("budgets.remainingToAssign")}
                 </p>
                 <h3 className="text-4xl font-bold tracking-tighter">
                   {formatCurrency(remaining)}
@@ -457,22 +444,22 @@ export default function BudgetsPage() {
               <div className="grid grid-cols-2 gap-4 pt-2">
                 <div className="flex flex-col">
                   <span className="text-[10px] uppercase tracking-wider text-on-primary/60">
-                    Total Inflow
+                    {t("budgets.totalInflow")}
                   </span>
-                  <span className="text-lg font-bold">{formatCurrency(totalInflow)}</span>
-                  <span className="text-[10px] text-on-primary/50">Budgeted: {formatCurrency(totalBudgetedInflow)}</span>
+                  <span className="text-lg font-bold">{formatCurrency(totalInflowActivity)}</span>
+                  <span className="text-[10px] text-on-primary/50">{t("budgets.budgeted")}: {formatCurrency(totalBudgetedInflow)}</span>
                 </div>
                 <div className="flex flex-col border-l border-on-primary/10 pl-4">
                   <span className="text-[10px] uppercase tracking-wider text-on-primary/60">
-                    Total Outflow
+                    {t("budgets.totalOutflow")}
                   </span>
                   <span className="text-lg font-bold">{formatCurrency(totalOutflow)}</span>
-                  <span className="text-[10px] text-on-primary/50">Budgeted: {formatCurrency(totalBudgetedOutflow)}</span>
+                  <span className="text-[10px] text-on-primary/50">{t("budgets.budgeted")}: {formatCurrency(totalBudgetedOutflow)}</span>
                 </div>
               </div>
               <div className="flex flex-col gap-3">
                 <div className="flex justify-between text-xs">
-                  <span className="text-on-primary/80">Budget Utilization</span>
+                  <span className="text-on-primary/80">{t("budgets.budgetUtilization")}</span>
                   <span className="font-semibold">{utilization}%</span>
                 </div>
                 <div className="w-full h-2 bg-on-primary/10 rounded-full overflow-hidden">
@@ -490,14 +477,14 @@ export default function BudgetsPage() {
               className="flex items-center justify-center gap-2 px-4 py-3 rounded-lg bg-surface-container-lowest text-on-surface font-semibold text-sm hover:bg-surface-container-low transition-colors shadow-ambient"
             >
               <span className="material-symbols-outlined text-lg">content_copy</span>
-              Copy budget
+              {t("budgets.copyBudget")}
             </button>
             <button
               onClick={() => setClearOpen(true)}
               className="flex items-center justify-center gap-2 px-4 py-3 rounded-lg bg-surface-container-lowest text-error font-semibold text-sm hover:bg-error-container/20 transition-colors shadow-ambient"
             >
               <span className="material-symbols-outlined text-lg">layers_clear</span>
-              Clear this period
+              {t("budgets.clearPeriod")}
             </button>
           </div>
         </aside>

@@ -19,7 +19,6 @@ async def test_create_budget(integration_client, category_id):
     assert body["budgeted"] == 1500.00
     assert body["category_id"] == category_id
     assert body["activity"] == 0
-    assert body["available"] == 0
 
 
 @pytest.mark.integration

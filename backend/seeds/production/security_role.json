@@ -1,0 +1,29 @@
+{
+    "table_name": "security_role",
+    "rows": [
+        {
+            "id": 1,
+            "name": "admin",
+            "detailed_name": "Administrador",
+            "description": "Administrador del sistema con acceso completo",
+            "created_at": "2024-05-17T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 2,
+            "name": "user",
+            "detailed_name": "Usuario",
+            "description": "Usuario regular con permisos limitados",
+            "created_at": "2024-05-17T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 3,
+            "name": "tenant_owner",
+            "detailed_name": "Propietario del Inquilino",
+            "description": "Propietario del inquilino con acceso completo a su organización",
+            "created_at": "2024-05-17T00:00:00",
+            "updated_at": null
+        }
+    ]
+}

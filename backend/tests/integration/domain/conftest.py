@@ -244,8 +244,6 @@ async def dashboard_test_data(domain_test_data, _test_session):
     budget = Budget(
         month=date(2024, 3, 1),
         budgeted=1500,
-        activity=0,
-        available=0,
         category_id=expense_cat_id,
         tenant_id=tid,
     )

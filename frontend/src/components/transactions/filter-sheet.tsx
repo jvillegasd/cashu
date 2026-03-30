@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 import { useAllCategoryGroups } from "@/hooks/use-categories";
@@ -23,6 +24,7 @@ interface FilterSheetProps {
 }
 
 export function FilterSheet({ open, onOpenChange, onApply, current }: FilterSheetProps) {
+  const { t } = useTranslation();
   const { data: categoryGroups = [] } = useAllCategoryGroups();
   const { data: accounts = [] } = useAllAccounts();
 
@@ -64,9 +66,9 @@ export function FilterSheet({ open, onOpenChange, onApply, current }: FilterShee
         <SheetHeader className="p-8 border-b border-outline-variant/10 flex flex-row justify-between items-center space-y-0">
           <div>
             <SheetTitle className="text-xl font-bold text-on-surface">
-              Filter Transactions
+              {t("transactions.filterSheet.title")}
             </SheetTitle>
-            <p className="text-on-surface-variant text-sm">Narrow down your results</p>
+            <p className="text-on-surface-variant text-sm">{t("transactions.filterSheet.subtitle")}</p>
           </div>
           <button
             onClick={() => onOpenChange(false)}
@@ -79,13 +81,13 @@ export function FilterSheet({ open, onOpenChange, onApply, current }: FilterShee
         <div className="flex-1 overflow-y-auto p-8 space-y-6">
           {/* Payee */}
           <div className="space-y-2">
-            <label className="text-xs font-bold text-on-surface-variant uppercase tracking-widest">Payee</label>
+            <label className="text-xs font-bold text-on-surface-variant uppercase tracking-widest">{t("transactions.filterSheet.payee")}</label>
             <div className="relative">
               <input
                 value={payee}
                 onChange={(e) => setPayee(e.target.value)}
                 className={inputClass}
-                placeholder="Search by name..."
+                placeholder={t("transactions.filterSheet.searchByName")}
                 type="text"
               />
               <span className="material-symbols-outlined absolute right-3.5 top-1/2 -translate-y-1/2 text-on-surface-variant/50 text-sm pointer-events-none">search</span>
@@ -94,14 +96,14 @@ export function FilterSheet({ open, onOpenChange, onApply, current }: FilterShee
 
           {/* Category */}
           <div className="space-y-2">
-            <label className="text-xs font-bold text-on-surface-variant uppercase tracking-widest">Category</label>
+            <label className="text-xs font-bold text-on-surface-variant uppercase tracking-widest">{t("common.category")}</label>
             <div className="relative">
               <select
                 value={categoryId}
                 onChange={(e) => setCategoryId(e.target.value)}
                 className={cn(inputClass, "appearance-none cursor-pointer")}
               >
-                <option value="">All categories</option>
+                <option value="">{t("common.allCategories")}</option>
                 {allCategories.map((c) => (
                   <option key={c.id} value={String(c.id)}>{c.name}</option>
                 ))}
@@ -112,14 +114,14 @@ export function FilterSheet({ open, onOpenChange, onApply, current }: FilterShee
 
           {/* Account */}
           <div className="space-y-2">
-            <label className="text-xs font-bold text-on-surface-variant uppercase tracking-widest">Account</label>
+            <label className="text-xs font-bold text-on-surface-variant uppercase tracking-widest">{t("common.account")}</label>
             <div className="relative">
               <select
                 value={accountId}
                 onChange={(e) => setAccountId(e.target.value)}
                 className={cn(inputClass, "appearance-none cursor-pointer")}
               >
-                <option value="">All accounts</option>
+                <option value="">{t("common.allAccounts")}</option>
                 {accounts.map((a) => (
                   <option key={a.id} value={String(a.id)}>{a.name}</option>
                 ))}
@@ -130,7 +132,7 @@ export function FilterSheet({ open, onOpenChange, onApply, current }: FilterShee
 
           {/* Amount Range */}
           <div className="space-y-2">
-            <label className="text-xs font-bold text-on-surface-variant uppercase tracking-widest">Amount Range</label>
+            <label className="text-xs font-bold text-on-surface-variant uppercase tracking-widest">{t("transactions.filterSheet.amountRange")}</label>
             <div className="grid grid-cols-2 gap-3">
               <div className="relative">
                 <div className="absolute left-3.5 top-1/2 -translate-y-1/2 text-on-surface-variant/50 text-sm">$</div>
@@ -138,7 +140,7 @@ export function FilterSheet({ open, onOpenChange, onApply, current }: FilterShee
                   value={amountMin}
                   onChange={(e) => setAmountMin(e.target.value.replace(/[^0-9.]/g, ""))}
                   className={cn(inputClass, "pl-7")}
-                  placeholder="Min"
+                  placeholder={t("transactions.filterSheet.min")}
                   type="text"
                   inputMode="decimal"
                 />
@@ -149,7 +151,7 @@ export function FilterSheet({ open, onOpenChange, onApply, current }: FilterShee
                   value={amountMax}
                   onChange={(e) => setAmountMax(e.target.value.replace(/[^0-9.]/g, ""))}
                   className={cn(inputClass, "pl-7")}
-                  placeholder="Max"
+                  placeholder={t("transactions.filterSheet.max")}
                   type="text"
                   inputMode="decimal"
                 />
@@ -164,13 +166,13 @@ export function FilterSheet({ open, onOpenChange, onApply, current }: FilterShee
             onClick={handleReset}
             className="py-3 px-4 rounded-lg bg-secondary-container text-on-secondary-container font-semibold text-sm hover:opacity-80 transition-opacity"
           >
-            Reset
+            {t("common.reset")}
           </button>
           <button
             onClick={handleApply}
             className="py-3 px-4 rounded-lg bg-primary-container text-on-primary font-semibold text-sm shadow-ambient hover:opacity-95 active:scale-[0.98] transition-all"
           >
-            Apply Filters
+            {t("common.applyFilters")}
           </button>
         </div>
       </SheetContent>

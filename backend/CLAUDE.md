@@ -64,7 +64,7 @@ src/<domain>/
 - `src/category/` — Categories and category groups with nested relationships
 - `src/transaction/` — Financial transactions with account/category/recurrent FKs
 - `src/recurrent/` — Recurring transactions (subscriptions, bills)
-- `src/budget_allocation/` — Monthly budget allocations per category with copy support
+- `src/budget_allocation/` — Monthly budget allocations per category. Only `budgeted` is stored; `activity` is computed from transactions, `available` is computed on the frontend. Summary endpoint (`GET /budgets/summary`) returns per-category data with activity split (recurring vs other). Create endpoint is an upsert (idempotent). Unique constraint: `(month, category_id, tenant_id)`
 
 ## Commands
 
@@ -90,6 +90,34 @@ alembic revision --autogenerate -m "description"
 alembic upgrade head
 alembic downgrade -1
 ```
+
+## Budget Business Logic
+
+### Data Model
+- `budget` table stores only `month`, `budgeted`, `category_id`, `tenant_id`
+- `activity` and `available` are **never stored** — always computed
+- One budget per category per month per tenant (unique constraint)
+- Create endpoint (`POST /budgets`) is an **upsert**: updates if exists, creates if not
+
+### Computed Fields
+- **activity**: Sum of transactions for a category in a month, computed via `TransactionRepository.sum_by_categories_in_month()`
+- **recurring_activity**: Transactions where `recurrent_id IS NOT NULL`
+- **other_activity**: Transactions where `recurrent_id IS NULL`
+- **available**: `budgeted + activity` (computed on frontend). Since expenses are negative, this gives `1500 + (-1500) = 0`
+
+### Summary Endpoint (`GET /budgets/summary?month=`)
+Returns everything the budget page needs in one call:
+- `totals.inflow/outflow`: aggregated budgeted, activity, available, recurring/other split
+- `categories[]`: per-category `{ category: { id, name, group_*, is_income }, totals: { budget_id, budgeted, activity, available, recurring_activity, other_activity } }`
+- Hidden categories/groups are excluded at query level (`find_visible()`, `find_ungrouped_visible()`)
+
+### Base Income Setting
+User setting (`user_setting.base_income`, enum: `expected`/`current`/`larger`) controls how inflow Budgetable is computed:
+- `expected`: Budgetable = budgeted amount
+- `current`: Budgetable = actual income activity
+- `larger`: Budgetable = max(budgeted, activity)
+
+This also affects the sidebar's "Remaining to Assign" calculation.
 
 ## Coding Standards
 

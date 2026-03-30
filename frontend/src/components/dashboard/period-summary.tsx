@@ -1,9 +1,11 @@
 "use client";
 
+import { useTranslation } from "react-i18next";
 import { usePeriodSummary } from "@/hooks/use-dashboard";
 import { formatCurrency } from "@/lib/currency";
 
 export function PeriodSummaryCard() {
+  const { t } = useTranslation();
   const { data, isLoading } = usePeriodSummary();
 
   const isEmpty = data && data.incomeEarned === 0 && data.incomeProjected === 0 &&
@@ -27,15 +29,15 @@ export function PeriodSummaryCard() {
     return (
       <section className="bg-surface-container-lowest shadow-ambient rounded-xl p-6" data-testid="period-summary-empty">
         <h2 className="text-xs font-bold uppercase tracking-widest text-on-surface-variant mb-6 pb-2 border-b border-outline-variant/50">
-          Period Summary
+          {t("dashboard.periodSummary.title")}
         </h2>
         <div className="flex flex-col items-center justify-center py-8 text-center">
           <span className="material-symbols-outlined text-3xl text-on-surface-variant/40 mb-3">
             query_stats
           </span>
-          <p className="text-sm font-medium text-on-surface-variant mb-1">No activity yet</p>
+          <p className="text-sm font-medium text-on-surface-variant mb-1">{t("dashboard.periodSummary.emptyTitle")}</p>
           <p className="text-xs text-on-surface-variant/60 max-w-[200px]">
-            Add transactions to see your period summary here.
+            {t("dashboard.periodSummary.emptyDescription")}
           </p>
         </div>
       </section>
@@ -45,14 +47,14 @@ export function PeriodSummaryCard() {
   return (
     <section className="bg-surface-container-lowest shadow-ambient rounded-xl p-6">
       <h2 className="text-xs font-bold uppercase tracking-widest text-on-surface-variant mb-6 pb-2 border-b border-outline-variant/50">
-        Period Summary
+        {t("dashboard.periodSummary.title")}
       </h2>
       <div className="space-y-6">
         {/* Income */}
         <div>
           <div className="flex justify-between items-center mb-4">
             <span className="text-xs font-bold uppercase text-on-surface">
-              Income
+              {t("dashboard.periodSummary.income")}
             </span>
             <span className="text-xs font-bold text-on-tertiary-fixed-variant">
               {formatCurrency(data.incomeProjected)}
@@ -60,19 +62,19 @@ export function PeriodSummaryCard() {
           </div>
           <ul className="space-y-3">
             <li className="flex justify-between text-sm">
-              <span className="text-on-surface-variant">Earned</span>
+              <span className="text-on-surface-variant">{t("dashboard.periodSummary.earned")}</span>
               <span className="font-medium">
                 {formatCurrency(data.incomeEarned)}
               </span>
             </li>
             <li className="flex justify-between text-sm">
-              <span className="text-on-surface-variant">Projected</span>
+              <span className="text-on-surface-variant">{t("dashboard.periodSummary.projected")}</span>
               <span className="font-medium">
                 {formatCurrency(data.incomeProjected)}
               </span>
             </li>
             <li className="flex justify-between text-sm">
-              <span className="text-on-surface-variant">Remaining</span>
+              <span className="text-on-surface-variant">{t("dashboard.periodSummary.remaining")}</span>
               <span className="font-medium text-on-surface-variant">
                 {formatCurrency(data.incomeRemaining)}
               </span>
@@ -83,7 +85,7 @@ export function PeriodSummaryCard() {
         <div>
           <div className="flex justify-between items-center mb-4">
             <span className="text-xs font-bold uppercase text-on-surface">
-              Expenses
+              {t("dashboard.periodSummary.expenses")}
             </span>
             <span className="text-xs font-bold text-error">
               {formatCurrency(data.expensesRecurring + data.expensesOther)}
@@ -91,13 +93,13 @@ export function PeriodSummaryCard() {
           </div>
           <ul className="space-y-3">
             <li className="flex justify-between text-sm">
-              <span className="text-on-surface-variant">Recurring</span>
+              <span className="text-on-surface-variant">{t("dashboard.periodSummary.recurring")}</span>
               <span className="font-medium">
                 {formatCurrency(data.expensesRecurring)}
               </span>
             </li>
             <li className="flex justify-between text-sm">
-              <span className="text-on-surface-variant">Other</span>
+              <span className="text-on-surface-variant">{t("dashboard.periodSummary.other")}</span>
               <span className="font-medium">
                 {formatCurrency(data.expensesOther)}
               </span>
@@ -109,7 +111,7 @@ export function PeriodSummaryCard() {
       <div className="mt-8 pt-6 border-t border-outline-variant/50 space-y-3">
         <div className="flex justify-between items-center">
           <span className="text-xs font-bold uppercase text-on-surface-variant">
-            Current Net
+            {t("dashboard.periodSummary.currentNet")}
           </span>
           <span className={`text-lg font-black ${data.currentNet >= 0 ? "text-on-tertiary-fixed-variant" : "text-error"}`}>
             {data.currentNet >= 0 ? "+" : ""}{formatCurrency(data.currentNet)}
@@ -117,7 +119,7 @@ export function PeriodSummaryCard() {
         </div>
         <div className="flex justify-between items-center">
           <span className="text-xs font-bold uppercase text-on-surface-variant">
-            Projected Net
+            {t("dashboard.periodSummary.projectedNet")}
           </span>
           <span className={`text-sm font-bold ${data.projectedNet >= 0 ? "" : "text-error"}`}>
             {data.projectedNet >= 0 ? "+" : ""}{formatCurrency(data.projectedNet)}

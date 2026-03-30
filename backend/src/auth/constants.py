@@ -1,3 +1,12 @@
+from enum import Enum
+
+
+class BaseIncome(str, Enum):
+    EXPECTED = "expected"
+    CURRENT = "current"
+    LARGER = "larger"
+
+
 class ErrorCode:
     AUTHENTICATION_REQUIRED = "Se requiere autenticación."
     INVALID_TOKEN = "Token inválido o expirado."  # nosec: B105

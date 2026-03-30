@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, Fragment } from "react";
+import { useTranslation } from "react-i18next";
 import { PageHeader } from "@/components/layout/page-header";
 import { useRecurrentForDisplay, useDeleteRecurrent, useRecurrentBurn } from "@/hooks/use-recurrent";
 import { TableSkeleton, QueryError } from "@/components/shared/page-skeleton";
@@ -17,6 +18,7 @@ import type { RecurrentTransaction } from "@/types";
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
 
 function BurnIndicator({ monthlyBurn, totalRecurrentIncome, currentMonthPaid, previousMonthPaid }: { monthlyBurn: number; totalRecurrentIncome: number; currentMonthPaid: number; previousMonthPaid: number }) {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
 
   const totalIncome = totalRecurrentIncome;
@@ -46,20 +48,20 @@ function BurnIndicator({ monthlyBurn, totalRecurrentIncome, currentMonthPaid, pr
                 <div className="w-7 h-7 rounded-lg bg-error-container flex items-center justify-center">
                   <span className="material-symbols-outlined text-on-error-container text-sm">local_fire_department</span>
                 </div>
-                <span className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Monthly Burn</span>
+                <span className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">{t("recurrent.monthlyBurn")}</span>
               </div>
 
               <div className="space-y-3">
                 <div className="flex justify-between items-baseline">
-                  <span className="text-xs text-on-surface-variant">Expenses</span>
+                  <span className="text-xs text-on-surface-variant">{t("common.expenses")}</span>
                   <span className="text-lg font-black text-error">{formatCurrency(monthlyBurn)}</span>
                 </div>
                 <div className="flex justify-between items-baseline">
-                  <span className="text-xs text-on-surface-variant">Income</span>
+                  <span className="text-xs text-on-surface-variant">{t("common.income")}</span>
                   <span className="text-lg font-black text-on-tertiary-fixed-variant">+{formatCurrency(totalIncome)}</span>
                 </div>
                 <div className="border-t border-outline-variant/15 pt-3 flex justify-between items-baseline">
-                  <span className="text-xs font-bold text-on-surface">Net</span>
+                  <span className="text-xs font-bold text-on-surface">{t("recurrent.net")}</span>
                   <span className={cn("text-lg font-black", net >= 0 ? "text-on-tertiary-fixed-variant" : "text-error")}>
                     {net >= 0 ? "+" : ""}{formatCurrency(net)}
                   </span>
@@ -72,7 +74,7 @@ function BurnIndicator({ monthlyBurn, totalRecurrentIncome, currentMonthPaid, pr
                   previous={prevRecurringExpenses}
                   variant="dark"
                 />
-                <span className="text-[10px] text-on-surface-variant">vs last month</span>
+                <span className="text-[10px] text-on-surface-variant">{t("recurrent.vsLastMonth")}</span>
               </div>
             </div>
           </div>
@@ -83,6 +85,7 @@ function BurnIndicator({ monthlyBurn, totalRecurrentIncome, currentMonthPaid, pr
 }
 
 export default function RecurrentPage() {
+  const { t } = useTranslation();
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [addOpen, setAddOpen] = useState(false);
@@ -161,26 +164,26 @@ export default function RecurrentPage() {
     setPage(1);
   }
 
-  if (isLoading) return <div className="max-w-7xl mx-auto"><PageHeader title="Recurrent" subtitle="Manage your subscriptions and recurring commitments." /><TableSkeleton rows={8} /></div>;
-  if (isError) return <div className="max-w-7xl mx-auto"><PageHeader title="Recurrent" subtitle="Manage your subscriptions and recurring commitments." /><QueryError message="Failed to load recurrent transactions." onRetry={() => refetch()} /></div>;
+  if (isLoading) return <div className="max-w-7xl mx-auto"><PageHeader title={t("recurrent.title")} subtitle={t("recurrent.subtitle")} /><TableSkeleton rows={8} /></div>;
+  if (isError) return <div className="max-w-7xl mx-auto"><PageHeader title={t("recurrent.title")} subtitle={t("recurrent.subtitle")} /><QueryError message="Failed to load recurrent transactions." onRetry={() => refetch()} /></div>;
 
   if (total === 0) {
     return (
       <div className="max-w-7xl mx-auto">
         <PageHeader
-          title="Recurrent"
-          subtitle="Manage your subscriptions and recurring commitments."
+          title={t("recurrent.title")}
+          subtitle={t("recurrent.subtitle")}
         />
         <EmptyState
           icon={hasActiveFilters ? "filter_list_off" : "autorenew"}
-          title={hasActiveFilters ? "No results match your filters" : "No recurring items yet"}
+          title={hasActiveFilters ? t("recurrent.emptyFilterTitle") : t("recurrent.emptyTitle")}
           description={hasActiveFilters
-            ? "Try adjusting your search or clearing filters to see all recurring items."
-            : "Track your subscriptions, bills, and recurring income to stay on top of your monthly commitments."
+            ? t("recurrent.emptyFilterDescription")
+            : t("recurrent.emptyDescription")
           }
           action={hasActiveFilters
-            ? { label: "Clear Filters", onClick: () => { setFilterMerchant(""); setFilterCadence(null); setFilterCurrentMonth(false); } }
-            : { label: "New Item", onClick: () => setAddOpen(true) }
+            ? { label: t("recurrent.clearFilters"), onClick: () => { setFilterMerchant(""); setFilterCadence(null); setFilterCurrentMonth(false); } }
+            : { label: t("recurrent.newItem"), onClick: () => setAddOpen(true) }
           }
         />
         <RecurrentItemSheet key="add" open={addOpen} onOpenChange={setAddOpen} />
@@ -193,11 +196,11 @@ export default function RecurrentPage() {
       <PageHeader
         title={
           <span className="flex items-center gap-3">
-            Recurrent
+            {t("recurrent.title")}
             <BurnIndicator monthlyBurn={monthlyBurn} totalRecurrentIncome={totalRecurrentIncome} currentMonthPaid={burn?.current_month_paid ?? 0} previousMonthPaid={burn?.previous_month_paid ?? 0} />
           </span>
         }
-        subtitle="Manage your subscriptions and recurring commitments."
+        subtitle={t("recurrent.subtitle")}
       />
 
       {/* Actions */}
@@ -212,7 +215,7 @@ export default function RecurrentPage() {
           )}
         >
           <span className="material-symbols-outlined text-sm">filter_list</span>
-          Filter
+          {t("common.filter")}
           {hasActiveFilters && <span className="w-1.5 h-1.5 rounded-full bg-tertiary-fixed" />}
         </button>
         <button
@@ -220,7 +223,7 @@ export default function RecurrentPage() {
           className="flex items-center gap-2 px-5 py-2 bg-primary-container text-on-primary rounded-lg text-sm font-semibold shadow-ambient hover:opacity-90 transition-opacity"
         >
           <span className="material-symbols-outlined text-sm">add</span>
-          New Item
+          {t("recurrent.newItem")}
         </button>
       </div>
 
@@ -231,12 +234,12 @@ export default function RecurrentPage() {
         <table className="w-full text-left border-separate border-spacing-y-0 table-fixed">
           <thead>
             <tr className="border-b border-outline-variant/10 text-on-surface-variant text-xs font-semibold uppercase tracking-widest bg-surface-container-low/30">
-              <th className="px-6 py-4 w-[22%]">Merchant</th>
-              <th className="px-6 py-4 w-[18%]">Description</th>
-              <th className="px-6 py-4 w-[14%]">Repeats</th>
-              <th className="px-6 py-4 w-[18%]">Next Billing Date</th>
-              <th className="px-6 py-4 w-[16%]">Amount</th>
-              <th className="px-6 py-4 w-[12%]">Paid</th>
+              <th className="px-6 py-4 w-[22%]">{t("recurrent.tableHeaders.merchant")}</th>
+              <th className="px-6 py-4 w-[18%]">{t("recurrent.tableHeaders.description")}</th>
+              <th className="px-6 py-4 w-[14%]">{t("recurrent.tableHeaders.repeats")}</th>
+              <th className="px-6 py-4 w-[18%]">{t("recurrent.tableHeaders.nextBillingDate")}</th>
+              <th className="px-6 py-4 w-[16%]">{t("recurrent.tableHeaders.amount")}</th>
+              <th className="px-6 py-4 w-[12%]">{t("recurrent.tableHeaders.paid")}</th>
             </tr>
           </thead>
           <tbody className="text-sm">
@@ -262,7 +265,7 @@ export default function RecurrentPage() {
                           {groupName}
                         </span>
                         <span className="px-2 py-0.5 bg-surface-container-high rounded-full text-[10px] text-on-surface-variant font-bold">
-                          {items.length} ITEMS
+                          {items.length} {t("recurrent.items")}
                         </span>
                       </div>
                     </td>
@@ -304,7 +307,7 @@ export default function RecurrentPage() {
                                 <span
                                   className="material-symbols-outlined"
                                   style={{ fontVariationSettings: "'FILL' 1", color: paid ? "#4edea3" : "#c6c6cd" }}
-                                  title={paid ? "Paid this cycle" : "Not paid yet"}
+                                  title={paid ? t("recurrent.paidThisCycle") : t("recurrent.notPaidYet")}
                                 >
                                   {paid ? "check_circle" : "radio_button_unchecked"}
                                 </span>
@@ -337,10 +340,10 @@ export default function RecurrentPage() {
       <div className="mt-6 flex items-center justify-between text-on-surface-variant">
         <div className="flex items-center gap-4">
           <span className="text-xs font-medium">
-            Showing {start + 1}-{end} of {total}
+            {t("common.showing")} {start + 1}-{end} {t("common.of")} {total}
           </span>
           <div className="flex items-center gap-2">
-            <span className="text-xs text-on-surface-variant">Rows</span>
+            <span className="text-xs text-on-surface-variant">{t("common.rows")}</span>
             <div className="flex items-center bg-surface-container-lowest rounded-lg shadow-ambient">
               {PAGE_SIZE_OPTIONS.map((size) => (
                 <button
@@ -361,7 +364,7 @@ export default function RecurrentPage() {
         </div>
         <div className="flex items-center gap-3">
           <span className="text-xs font-medium">
-            Page {page} of {totalPages}
+            {t("common.page")} {page} {t("common.of")} {totalPages}
           </span>
           <div className="flex gap-2">
             <button
@@ -392,23 +395,23 @@ export default function RecurrentPage() {
               <div className="relative z-10">
                 <div className="flex items-center gap-2 mb-3">
                   <span className="material-symbols-outlined text-on-primary/70 text-sm">trending_up</span>
-                  <span className="text-[10px] font-bold uppercase tracking-widest text-on-primary/50">Income</span>
+                  <span className="text-[10px] font-bold uppercase tracking-widest text-on-primary/50">{t("common.income")}</span>
                 </div>
                 <div className="space-y-2">
                   <div className="flex justify-between items-baseline">
                     <div className="flex items-center gap-1">
-                      <span className="text-[11px] text-on-primary/60">Expected</span>
+                      <span className="text-[11px] text-on-primary/60">{t("recurrent.sidebar.expected")}</span>
                       <div className="relative group/tip">
                         <span className="material-symbols-outlined text-on-primary/40 text-[12px] cursor-help">info</span>
                         <div className="absolute bottom-full right-0 mb-2 px-3 py-2 bg-surface-container-lowest text-on-surface text-[11px] rounded-lg leading-relaxed w-48 opacity-0 invisible group-hover/tip:opacity-100 group-hover/tip:visible transition-all duration-200 shadow-ambient pointer-events-none z-10">
-                          Income may fluctuate. This is an approximation.
+                          {t("recurrent.sidebar.incomeTooltip")}
                         </div>
                       </div>
                     </div>
                     <span className="text-sm font-bold tabular-nums">{formatCurrency(expectedIncome)}</span>
                   </div>
                   <div className="flex justify-between items-baseline">
-                    <span className="text-[11px] text-on-primary/60">Received</span>
+                    <span className="text-[11px] text-on-primary/60">{t("recurrent.sidebar.received")}</span>
                     <span className="text-sm font-bold text-[#34d399] tabular-nums">{formatCurrency(receivedIncome)}</span>
                   </div>
                   <div className="h-1 w-full bg-on-primary/10 rounded-full overflow-hidden">
@@ -426,23 +429,23 @@ export default function RecurrentPage() {
             <div className="p-5 space-y-3">
               <div className="flex items-center gap-2">
                 <span className="material-symbols-outlined text-error text-sm">trending_down</span>
-                <span className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant">Expenses</span>
+                <span className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant">{t("common.expenses")}</span>
               </div>
               <div className="space-y-2">
                 <div className="flex justify-between items-baseline">
                   <div className="flex items-center gap-1">
-                    <span className="text-[11px] text-on-surface-variant">Expected</span>
+                    <span className="text-[11px] text-on-surface-variant">{t("recurrent.sidebar.expected")}</span>
                     <div className="relative group/tip2">
                       <span className="material-symbols-outlined text-on-surface-variant/40 text-[12px] cursor-help">info</span>
                       <div className="absolute bottom-full right-0 mb-2 px-3 py-2 bg-primary-container text-on-primary text-[11px] rounded-lg leading-relaxed w-48 opacity-0 invisible group-hover/tip2:opacity-100 group-hover/tip2:visible transition-all duration-200 shadow-ambient pointer-events-none z-10">
-                        Expenses may vary. This is based on your recurring items.
+                        {t("recurrent.sidebar.expenseTooltip")}
                       </div>
                     </div>
                   </div>
                   <span className="text-sm font-bold text-error tabular-nums">-{formatCurrency(expectedExpenses)}</span>
                 </div>
                 <div className="flex justify-between items-baseline">
-                  <span className="text-[11px] text-on-surface-variant">Paid</span>
+                  <span className="text-[11px] text-on-surface-variant">{t("recurrent.sidebar.paid")}</span>
                   <span className="text-sm font-bold text-on-surface tabular-nums">-{formatCurrency(receivedExpenses)}</span>
                 </div>
                 <div className="h-1 w-full bg-surface-container-low rounded-full overflow-hidden">
@@ -477,16 +480,16 @@ export default function RecurrentPage() {
             <div className="w-14 h-14 bg-error-container flex items-center justify-center mb-6 rounded-lg">
               <span className="material-symbols-outlined text-error text-[28px]">delete</span>
             </div>
-            <h2 className="text-2xl font-bold text-on-surface mb-3">Delete Recurrent Item?</h2>
+            <h2 className="text-2xl font-bold text-on-surface mb-3">{t("recurrent.deleteDialog.title")}</h2>
             <p className="text-on-surface-variant leading-relaxed mb-8">
-              Are you sure you want to delete this recurring item? Future scheduled payments will be cancelled.
+              {t("recurrent.deleteDialog.message")}
             </p>
             <div className="w-full grid grid-cols-2 gap-3">
               <button
                 onClick={() => setDeleteItem(null)}
                 className="w-full py-3 rounded-lg text-on-surface font-semibold bg-surface-container-low hover:bg-surface-container-high transition-colors"
               >
-                Cancel
+                {t("common.cancel")}
               </button>
               <button
                 onClick={() => {
@@ -501,7 +504,7 @@ export default function RecurrentPage() {
                             <span className="material-symbols-outlined text-on-tertiary-fixed font-bold">check</span>
                           </div>
                           <div className="flex flex-col">
-                            <p className="text-on-surface font-bold text-sm tracking-tight">Recurrent Item Deleted</p>
+                            <p className="text-on-surface font-bold text-sm tracking-tight">{t("recurrent.deleteDialog.deleted")}</p>
                             <p className="text-on-surface-variant text-xs font-medium">{name}</p>
                           </div>
                         </div>
@@ -511,7 +514,7 @@ export default function RecurrentPage() {
                 }}
                 className="w-full py-3 rounded-lg bg-error text-on-primary font-semibold hover:opacity-90 transition-opacity"
               >
-                Delete
+                {t("common.delete")}
               </button>
             </div>
           </div>

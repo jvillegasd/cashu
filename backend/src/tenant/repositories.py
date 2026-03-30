@@ -111,6 +111,10 @@ class TenantableRepository(BaseRepository[TenantableT]):
         await self._session.flush()
         return True
 
+    async def bulk_hard_delete(self, filters: List[QueryFilter]) -> int:
+        """Hard-delete all records matching the given filters (tenant-scoped)."""
+        return await super().bulk_hard_delete(self._add_tenant_filter(filters))
+
     async def bulk_create(self, values: List[dict[str, Any]]) -> List[TenantableT]:
         # Add tenant_id to all records
         tenant_aware_values = []

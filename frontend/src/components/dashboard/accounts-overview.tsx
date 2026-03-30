@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import Link from "next/link";
 import { useAccountGroups } from "@/hooks/use-accounts";
 import { usePeriodSummary } from "@/hooks/use-dashboard";
@@ -8,6 +9,7 @@ import { TrendBadge } from "@/components/shared/trend-badge";
 import { formatCurrency } from "@/lib/currency";
 
 export function AccountsOverview() {
+  const { t } = useTranslation();
   const { data: accountGroups, isLoading } = useAccountGroups();
   const { data: summary } = usePeriodSummary();
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
@@ -40,25 +42,25 @@ export function AccountsOverview() {
         <div className="p-6">
           <div className="flex justify-between items-center mb-6">
             <h2 className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">
-              Accounts
+              {t("dashboard.accountsOverview.title")}
             </h2>
             <Link href="/accounts" className="text-[10px] font-bold uppercase text-primary">
-              Manage
+              {t("dashboard.accountsOverview.manage")}
             </Link>
           </div>
           <div className="flex flex-col items-center justify-center py-8 text-center">
             <span className="material-symbols-outlined text-3xl text-on-surface-variant/40 mb-3">
               account_balance
             </span>
-            <p className="text-sm font-medium text-on-surface-variant mb-1">No accounts yet</p>
+            <p className="text-sm font-medium text-on-surface-variant mb-1">{t("dashboard.accountsOverview.emptyTitle")}</p>
             <p className="text-xs text-on-surface-variant/60 max-w-[200px]">
-              Add your bank accounts, credit cards, or investments to track your net worth.
+              {t("dashboard.accountsOverview.emptyDescription")}
             </p>
           </div>
         </div>
         <div className="bg-primary p-6 text-on-primary">
           <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-on-primary/60 mb-1">
-            Est. Net Worth
+            {t("dashboard.accountsOverview.estNetWorth")}
           </p>
           <div className="flex items-center justify-between">
             <span className="text-2xl font-black tracking-tight">
@@ -86,10 +88,10 @@ export function AccountsOverview() {
       <div className="p-6">
         <div className="flex justify-between items-center mb-6">
           <h2 className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">
-            Accounts
+            {t("dashboard.accountsOverview.title")}
           </h2>
           <Link href="/accounts" className="text-[10px] font-bold uppercase text-primary">
-            Manage
+            {t("dashboard.accountsOverview.manage")}
           </Link>
         </div>
         <div className="space-y-1">
@@ -159,7 +161,7 @@ export function AccountsOverview() {
       {/* Net Worth footer */}
       <div className="bg-primary p-6 text-on-primary">
         <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-on-primary/60 mb-1">
-          Est. Net Worth
+          {t("dashboard.accountsOverview.estNetWorth")}
         </p>
         <div className="flex items-center justify-between">
           <span className="text-2xl font-black tracking-tight">

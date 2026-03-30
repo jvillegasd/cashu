@@ -26,6 +26,8 @@ from src.auth.schemas import (
     UserCreateInvitationIn,
     UserLoginIn,
     UserOut,
+    UserSettingOut,
+    UserSettingUpdateIn,
 )
 from src.auth.settings import auth_settings
 from src.dependencies import UnitOfWorkDependency
@@ -266,6 +268,33 @@ async def verify_email(
     jwt_data = jwt_utils.decode_access_token(token)
     await service.verify_email(jwt_data.user_id, uow)
     return GenericResponse(message="Correo electrónico verificado exitosamente.")
+
+
+@router.get(
+    "/settings",
+    status_code=status.HTTP_200_OK,
+    response_model=UserSettingOut,
+    description="Get current user's settings (timezone, language).",
+)
+async def get_settings(
+    uow: UnitOfWorkDependency,
+    user: UserOut = Depends(valid_user),
+) -> UserSettingOut:
+    return await service.get_user_settings(user.id, uow)
+
+
+@router.patch(
+    "/settings",
+    status_code=status.HTTP_200_OK,
+    response_model=UserSettingOut,
+    description="Update current user's settings.",
+)
+async def update_settings(
+    data: UserSettingUpdateIn,
+    uow: UnitOfWorkDependency,
+    user: UserOut = Depends(valid_user),
+) -> UserSettingOut:
+    return await service.update_user_settings(user.id, data, uow)
 
 
 @router.post(

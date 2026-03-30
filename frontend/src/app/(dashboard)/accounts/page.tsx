@@ -1,6 +1,9 @@
 "use client";
 
 import { useState, useMemo, Fragment } from "react";
+import { useTranslation } from "react-i18next";
+import { formatDistanceToNow } from "date-fns";
+import { es } from "date-fns/locale";
 import { PageHeader } from "@/components/layout/page-header";
 import { AccountSheet } from "@/components/accounts/account-sheet";
 import { DeleteAccountDialog } from "@/components/accounts/delete-account-dialog";
@@ -11,6 +14,7 @@ import { formatCurrency } from "@/lib/currency";
 import type { Account } from "@/types";
 
 export default function AccountsPage() {
+  const { t, i18n } = useTranslation();
   const { data: accountGroups = [], isLoading, isError, refetch } = useAccountGroups();
 
   const [addOpen, setAddOpen] = useState(false);
@@ -39,8 +43,8 @@ export default function AccountsPage() {
   return (
     <div className="max-w-[1200px] mx-auto">
       <PageHeader
-        title="Accounts"
-        subtitle="Manage your global portfolio liquidity and assets."
+        title={t("accounts.title")}
+        subtitle={t("accounts.subtitle")}
       />
       <div className="mb-6">
         <button
@@ -48,7 +52,7 @@ export default function AccountsPage() {
           className="flex items-center gap-2 px-5 py-2.5 bg-primary-container text-on-primary rounded-lg text-xs font-bold uppercase tracking-wider shadow-ambient hover:opacity-95 active:scale-[0.98] transition-all"
         >
           <span className="material-symbols-outlined text-sm">add</span>
-          Add Account
+          {t("accounts.addAccount")}
         </button>
       </div>
 
@@ -59,9 +63,9 @@ export default function AccountsPage() {
       ) : accountGroups.length === 0 ? (
         <EmptyState
           icon="account_balance_wallet"
-          title="Set up your accounts"
-          description="Add your bank accounts, credit cards, investments, and loans to get a complete picture of your finances."
-          action={{ label: "Add Account", onClick: () => setAddOpen(true) }}
+          title={t("accounts.emptyTitle")}
+          description={t("accounts.emptyDescription")}
+          action={{ label: t("accounts.addAccount"), onClick: () => setAddOpen(true) }}
         />
       ) : (
       <div className="grid grid-cols-12 gap-8 items-start">
@@ -71,10 +75,10 @@ export default function AccountsPage() {
             <table className="w-full text-left border-separate border-spacing-y-0 table-fixed tabular-nums">
               <thead className="text-on-surface-variant text-xs font-semibold uppercase tracking-widest bg-surface-container-low/30">
                 <tr>
-                  <th className="py-4 pl-6 w-[30%]">Account Name</th>
-                  <th className="py-4 w-[22%] text-right pr-6">Balance</th>
-                  <th className="py-4 w-[24%] pl-4">Last Updated</th>
-                  <th className="py-4 pr-6 w-[24%] text-center">Status</th>
+                  <th className="py-4 pl-6 w-[30%]">{t("accounts.tableHeaders.accountName")}</th>
+                  <th className="py-4 w-[22%] text-right pr-6">{t("accounts.tableHeaders.balance")}</th>
+                  <th className="py-4 w-[24%] pl-4">{t("accounts.tableHeaders.lastUpdated")}</th>
+                  <th className="py-4 pr-6 w-[24%] text-center">{t("accounts.tableHeaders.status")}</th>
                 </tr>
               </thead>
               <tbody className="text-sm">
@@ -100,7 +104,7 @@ export default function AccountsPage() {
                               {group.label}
                             </span>
                             <span className="px-2 py-0.5 bg-surface-container-high rounded-full text-[10px] text-on-surface-variant font-bold">
-                              {group.accounts.length} ACCOUNTS
+                              {group.accounts.length} {t("accounts.items")}
                             </span>
                           </div>
                         </td>
@@ -120,7 +124,10 @@ export default function AccountsPage() {
                             {formatCurrency(account.balance)}
                           </td>
                           <td className="py-5 text-on-surface-variant pl-4">
-                            {account.lastUpdated}
+                            {formatDistanceToNow(new Date(account.lastUpdated), {
+                              addSuffix: true,
+                              locale: i18n.language === "es" ? es : undefined,
+                            })}
                           </td>
                           <td className="py-5 pr-6">
                             <div className="flex items-center">
@@ -160,7 +167,7 @@ export default function AccountsPage() {
             <div className="bg-primary-container p-6 text-on-primary relative overflow-hidden">
               <div className="relative z-10">
                 <span className="text-[10px] font-bold text-on-primary/50 uppercase tracking-widest">
-                  Est. Net Worth
+                  {t("accounts.estNetWorth")}
                 </span>
                 <h2 className="text-2xl font-bold tracking-tighter mt-1">
                   {formatCurrency(netWorth)}
@@ -170,7 +177,7 @@ export default function AccountsPage() {
                     <span className="material-symbols-outlined text-xs">trending_up</span>
                     2.4%
                   </div>
-                  <span className="text-[10px] text-on-primary/50">this month</span>
+                  <span className="text-[10px] text-on-primary/50">{t("accounts.thisMonth")}</span>
                 </div>
               </div>
               <div className="absolute -bottom-6 -right-6 w-24 h-24 bg-on-primary/5 rounded-full blur-2xl" />
@@ -178,7 +185,7 @@ export default function AccountsPage() {
             {/* Breakdown (white section) */}
             <div className="p-6">
               <h3 className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant mb-6">
-                Breakdown
+                {t("accounts.breakdown")}
               </h3>
               <div className="space-y-4">
                 {accountGroups.map((group) => {

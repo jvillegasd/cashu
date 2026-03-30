@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -11,9 +12,10 @@ interface RecurrentFilterSheetProps {
   onApply: (filters: { merchant: string; cadence: string | null; currentMonthOnly: boolean }) => void;
 }
 
-const cadenceOptions = ["Weekly", "Monthly", "Quarterly", "Yearly"];
+const cadenceKeys = ["weekly", "monthly", "quarterly", "yearly"] as const;
 
 export function RecurrentFilterSheet({ open, onOpenChange, onApply }: RecurrentFilterSheetProps) {
+  const { t } = useTranslation();
   const [merchant, setMerchant] = useState("");
   const [selectedCadence, setSelectedCadence] = useState<string | null>(null);
   const [currentMonthOnly, setCurrentMonthOnly] = useState(false);
@@ -27,8 +29,8 @@ export function RecurrentFilterSheet({ open, onOpenChange, onApply }: RecurrentF
           <span className="material-symbols-outlined text-on-tertiary-fixed font-bold">check</span>
         </div>
         <div className="flex flex-col">
-          <p className="text-on-surface font-bold text-sm tracking-tight">Filters Applied</p>
-          <p className="text-on-surface-variant text-xs font-medium">Results updated</p>
+          <p className="text-on-surface font-bold text-sm tracking-tight">{t("recurrent.filterSheet.applied")}</p>
+          <p className="text-on-surface-variant text-xs font-medium">{t("recurrent.filterSheet.appliedMessage")}</p>
         </div>
       </div>
     ), { position: "bottom-left", duration: 4000 });
@@ -48,9 +50,9 @@ export function RecurrentFilterSheet({ open, onOpenChange, onApply }: RecurrentF
         <SheetHeader className="p-8 border-b border-outline-variant/10 flex flex-row justify-between items-center space-y-0">
           <div>
             <SheetTitle className="text-xl font-bold text-on-surface">
-              Filter Results
+              {t("recurrent.filterSheet.title")}
             </SheetTitle>
-            <p className="text-on-surface-variant text-sm">Refine your recurrent views</p>
+            <p className="text-on-surface-variant text-sm">{t("recurrent.filterSheet.subtitle")}</p>
           </div>
           <button
             onClick={() => onOpenChange(false)}
@@ -63,13 +65,13 @@ export function RecurrentFilterSheet({ open, onOpenChange, onApply }: RecurrentF
         <div className="flex-1 overflow-y-auto p-8 space-y-8">
           {/* Merchant */}
           <div className="space-y-2">
-            <label className="block text-sm font-semibold text-on-surface uppercase tracking-wider">Merchant</label>
+            <label className="block text-sm font-semibold text-on-surface uppercase tracking-wider">{t("recurrent.filterSheet.merchant")}</label>
             <div className="relative">
               <input
                 value={merchant}
                 onChange={(e) => setMerchant(e.target.value)}
                 className="w-full bg-surface-container-low border-none rounded-xl px-4 py-3 focus:ring-1 focus:ring-primary-container outline-none transition-all"
-                placeholder="e.g. Netflix, Amazon"
+                placeholder={t("recurrent.filterSheet.merchantPlaceholder")}
                 type="text"
               />
               <span className="material-symbols-outlined absolute right-4 top-3.5 text-on-surface-variant text-sm">search</span>
@@ -78,20 +80,20 @@ export function RecurrentFilterSheet({ open, onOpenChange, onApply }: RecurrentF
 
           {/* Repetition */}
           <div className="space-y-2">
-            <label className="block text-sm font-semibold text-on-surface uppercase tracking-wider">Repetition</label>
+            <label className="block text-sm font-semibold text-on-surface uppercase tracking-wider">{t("recurrent.filterSheet.repetition")}</label>
             <div className="grid grid-cols-2 gap-3">
-              {cadenceOptions.map((opt) => (
+              {cadenceKeys.map((key) => (
                 <button
-                  key={opt}
-                  onClick={() => setSelectedCadence(selectedCadence === opt ? null : opt)}
+                  key={key}
+                  onClick={() => setSelectedCadence(selectedCadence === key ? null : key)}
                   className={cn(
                     "px-4 py-2.5 rounded-lg text-sm font-medium transition-colors",
-                    selectedCadence === opt
+                    selectedCadence === key
                       ? "bg-primary-container text-on-primary"
                       : "bg-surface-container text-on-surface-variant hover:bg-surface-container-high"
                   )}
                 >
-                  {opt}
+                  {t(`common.${key}`)}
                 </button>
               ))}
             </div>
@@ -99,10 +101,10 @@ export function RecurrentFilterSheet({ open, onOpenChange, onApply }: RecurrentF
 
           {/* Description */}
           <div className="space-y-2">
-            <label className="block text-sm font-semibold text-on-surface uppercase tracking-wider">Description</label>
+            <label className="block text-sm font-semibold text-on-surface uppercase tracking-wider">{t("recurrent.filterSheet.descriptionLabel")}</label>
             <textarea
               className="w-full bg-surface-container-low border-none rounded-xl px-4 py-3 focus:ring-1 focus:ring-primary-container outline-none resize-none"
-              placeholder="Keywords in notes..."
+              placeholder={t("recurrent.filterSheet.descriptionPlaceholder")}
               rows={3}
             />
           </div>
@@ -110,8 +112,8 @@ export function RecurrentFilterSheet({ open, onOpenChange, onApply }: RecurrentF
           {/* Current month only */}
           <div className="flex items-center justify-between p-4 bg-surface-container-low rounded-xl">
             <div>
-              <span className="block text-sm font-semibold text-on-surface">Show only current month</span>
-              <span className="text-xs text-on-surface-variant">Limit visibility to this month</span>
+              <span className="block text-sm font-semibold text-on-surface">{t("recurrent.filterSheet.currentMonthOnly")}</span>
+              <span className="text-xs text-on-surface-variant">{t("recurrent.filterSheet.currentMonthHelp")}</span>
             </div>
             <button
               onClick={() => setCurrentMonthOnly(!currentMonthOnly)}
@@ -135,13 +137,13 @@ export function RecurrentFilterSheet({ open, onOpenChange, onApply }: RecurrentF
             onClick={handleReset}
             className="py-3 px-4 rounded-lg bg-secondary-container text-on-secondary-container font-semibold text-sm hover:opacity-80 transition-opacity"
           >
-            Reset
+            {t("common.reset")}
           </button>
           <button
             onClick={handleApply}
             className="py-3 px-4 rounded-lg bg-primary-container text-on-primary font-semibold text-sm shadow-lg shadow-primary-container/20 hover:scale-[1.02] transition-transform"
           >
-            Apply Filters
+            {t("common.applyFilters")}
           </button>
         </div>
       </SheetContent>

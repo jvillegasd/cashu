@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -21,30 +22,28 @@ interface FormErrors {
   account?: string;
 }
 
-function showSuccessToast(amount: string, payee: string) {
+function showSuccessToast(title: string, subtitle: string) {
   toast.custom(() => (
     <div className="flex items-center gap-4 bg-surface-container-lowest shadow-ambient p-4 pr-6 rounded-xl border-l-4 border-[#4edea3]">
       <div className="w-10 h-10 bg-tertiary-fixed rounded-lg flex items-center justify-center shrink-0">
         <span className="material-symbols-outlined text-on-tertiary-fixed font-bold">check</span>
       </div>
       <div className="flex flex-col">
-        <p className="text-on-surface font-bold text-sm tracking-tight">Transaction Saved</p>
-        <p className="text-on-surface-variant text-xs font-medium">
-          {amount} to {payee}
-        </p>
+        <p className="text-on-surface font-bold text-sm tracking-tight">{title}</p>
+        <p className="text-on-surface-variant text-xs font-medium">{subtitle}</p>
       </div>
     </div>
   ), { position: "bottom-left", duration: 4000 });
 }
 
-function showErrorToast(message: string) {
+function showErrorToast(title: string, message: string) {
   toast.custom(() => (
     <div className="flex items-center gap-4 bg-surface-container-lowest shadow-ambient p-4 pr-6 rounded-xl border-l-4 border-error">
       <div className="w-10 h-10 bg-error-container rounded-lg flex items-center justify-center shrink-0">
         <span className="material-symbols-outlined text-on-error-container font-bold">error</span>
       </div>
       <div className="flex flex-col">
-        <p className="text-on-surface font-bold text-sm tracking-tight">Validation Error</p>
+        <p className="text-on-surface font-bold text-sm tracking-tight">{title}</p>
         <p className="text-on-surface-variant text-xs font-medium">{message}</p>
       </div>
     </div>
@@ -52,6 +51,7 @@ function showErrorToast(message: string) {
 }
 
 export function AddTransactionSheet({ open, onOpenChange }: AddTransactionSheetProps) {
+  const { t } = useTranslation();
   const { data: categoryGroups = [] } = useAllCategoryGroups();
   const { data: accounts = [] } = useAllAccounts();
   const createTransaction = useCreateTransaction();
@@ -83,23 +83,23 @@ export function AddTransactionSheet({ open, onOpenChange }: AddTransactionSheetP
 
     const parsed = parseFloat(amount);
     if (!amount || isNaN(parsed) || parsed <= 0) {
-      newErrors.amount = "Enter a valid amount";
+      newErrors.amount = t("transactions.addSheet.amountRequired");
     }
     if (!payee.trim()) {
-      newErrors.payee = "Payee is required";
+      newErrors.payee = t("transactions.addSheet.payeeRequired");
     }
     if (!date) {
-      newErrors.date = "Date is required";
+      newErrors.date = t("transactions.addSheet.dateRequired");
     }
     if (!account) {
-      newErrors.account = "Account is required";
+      newErrors.account = t("transactions.addSheet.accountRequired");
     }
 
     setErrors(newErrors);
 
     if (Object.keys(newErrors).length > 0) {
       const firstError = Object.values(newErrors)[0];
-      showErrorToast(firstError);
+      showErrorToast(t("common.validationError"), firstError);
       return false;
     }
     return true;
@@ -121,10 +121,10 @@ export function AddTransactionSheet({ open, onOpenChange }: AddTransactionSheetP
       {
         onSuccess: () => {
           onOpenChange(false);
-          showSuccessToast(formatCurrency(parsed), payee);
+          showSuccessToast(t("transactions.addSheet.saved"), `${formatCurrency(parsed)} — ${payee}`);
           resetForm();
         },
-        onError: () => showErrorToast("Failed to save transaction"),
+        onError: () => showErrorToast(t("transactions.addSheet.saveFailed"), t("transactions.addSheet.saveFailed")),
       },
     );
   }
@@ -140,7 +140,7 @@ export function AddTransactionSheet({ open, onOpenChange }: AddTransactionSheetP
         {/* Header */}
         <SheetHeader className="p-8 pb-4 flex flex-row justify-between items-center space-y-0">
           <SheetTitle className="text-2xl font-light tracking-tight text-on-surface">
-            New Transaction
+            {t("transactions.addSheet.title")}
           </SheetTitle>
           <button
             onClick={handleClose}
@@ -156,7 +156,7 @@ export function AddTransactionSheet({ open, onOpenChange }: AddTransactionSheetP
           <div className="space-y-4">
             <div className="flex justify-between items-center">
               <label className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant">
-                Amount
+                {t("common.amount")}
               </label>
               <div className="flex items-center gap-2">
                 <div className="flex bg-surface-container-low rounded-lg p-1">
@@ -169,7 +169,7 @@ export function AddTransactionSheet({ open, onOpenChange }: AddTransactionSheetP
                         : "text-on-surface-variant hover:text-on-surface"
                     )}
                   >
-                    Money Out
+                    {t("common.moneyOut")}
                   </button>
                   <button
                     onClick={() => setType("income")}
@@ -180,7 +180,7 @@ export function AddTransactionSheet({ open, onOpenChange }: AddTransactionSheetP
                         : "text-on-surface-variant hover:text-on-surface"
                     )}
                   >
-                    Money In
+                    {t("common.moneyIn")}
                   </button>
                 </div>
                 <select className="bg-surface-container-low border-none rounded-lg py-1 px-3 text-xs font-medium text-on-surface outline-none">
@@ -215,7 +215,7 @@ export function AddTransactionSheet({ open, onOpenChange }: AddTransactionSheetP
           <div className="space-y-6">
             <div className="space-y-2">
               <label className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant">
-                Date
+                {t("common.date")}
               </label>
               <div className="relative">
                 <input
@@ -237,7 +237,7 @@ export function AddTransactionSheet({ open, onOpenChange }: AddTransactionSheetP
             </div>
             <div className="space-y-2">
               <label className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant">
-                Payee
+                {t("common.payee")}
               </label>
               <div className="relative">
                 <input
@@ -247,7 +247,7 @@ export function AddTransactionSheet({ open, onOpenChange }: AddTransactionSheetP
                     "w-full bg-surface-container-low border-none rounded-lg p-4 text-on-surface focus:ring-2 focus:ring-primary-container/10 transition-shadow placeholder:text-surface-dim outline-none",
                     errors.payee && "ring-2 ring-error/30"
                   )}
-                  placeholder="Where did it go?"
+                  placeholder={t("transactions.addSheet.payeePlaceholder")}
                   type="text"
                 />
                 <span className="material-symbols-outlined absolute right-4 top-1/2 -translate-y-1/2 text-on-surface-variant pointer-events-none">
@@ -264,14 +264,14 @@ export function AddTransactionSheet({ open, onOpenChange }: AddTransactionSheetP
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
               <label className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant">
-                Category
+                {t("common.category")}
               </label>
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
                 className="w-full bg-surface-container-low border-none rounded-lg p-4 text-on-surface focus:ring-2 focus:ring-primary-container/10 appearance-none outline-none"
               >
-                <option value="">Select...</option>
+                <option value="">{t("common.select")}</option>
                 {allCategories.map((c) => (
                   <option key={c.id} value={c.id}>{c.name}</option>
                 ))}
@@ -279,7 +279,7 @@ export function AddTransactionSheet({ open, onOpenChange }: AddTransactionSheetP
             </div>
             <div className="space-y-2">
               <label className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant">
-                Account
+                {t("common.account")}
               </label>
               <select
                 value={account}
@@ -289,7 +289,7 @@ export function AddTransactionSheet({ open, onOpenChange }: AddTransactionSheetP
                   errors.account && "ring-2 ring-error/30"
                 )}
               >
-                <option value="">Select...</option>
+                <option value="">{t("common.select")}</option>
                 {accounts.map((a) => (
                   <option key={a.id} value={a.id}>{a.name}</option>
                 ))}
@@ -303,13 +303,13 @@ export function AddTransactionSheet({ open, onOpenChange }: AddTransactionSheetP
           {/* Notes */}
           <div className="space-y-2">
             <label className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant">
-              Notes
+              {t("common.notes")}
             </label>
             <textarea
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               className="w-full bg-surface-container-low border-none rounded-lg p-4 text-on-surface focus:ring-2 focus:ring-primary-container/10 transition-shadow resize-none placeholder:text-surface-dim outline-none"
-              placeholder="Add some context to this transaction..."
+              placeholder={t("transactions.addSheet.notesPlaceholder")}
               rows={4}
             />
           </div>
@@ -323,13 +323,13 @@ export function AddTransactionSheet({ open, onOpenChange }: AddTransactionSheetP
             className="w-full py-4 bg-primary-container text-on-primary font-medium rounded-lg hover:shadow-lg transition-all flex items-center justify-center gap-2 disabled:opacity-60"
           >
             <span className="material-symbols-outlined text-sm">save</span>
-            {createTransaction.isPending ? "Saving..." : "Save Transaction"}
+            {createTransaction.isPending ? t("common.saving") : t("transactions.addSheet.saveTransaction")}
           </button>
           <button
             onClick={handleClose}
             className="w-full py-4 bg-secondary-container text-on-secondary-container font-medium rounded-lg hover:bg-surface-container-high transition-all"
           >
-            Cancel
+            {t("common.cancel")}
           </button>
         </div>
       </SheetContent>

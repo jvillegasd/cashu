@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, useCallback } from "react";
+import { useTranslation } from "react-i18next";
 import {
   Dialog,
   DialogContent,
@@ -26,6 +27,7 @@ function formatFileSize(bytes: number): string {
 }
 
 export function ImportDialog({ open, onOpenChange }: ImportDialogProps) {
+  const { t } = useTranslation();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -33,10 +35,10 @@ export function ImportDialog({ open, onOpenChange }: ImportDialogProps) {
   function validateFile(file: File): string | null {
     const ext = "." + file.name.split(".").pop()?.toLowerCase();
     if (!ACCEPTED_TYPES.includes(ext)) {
-      return `Unsupported format. Use ${ACCEPTED_TYPES.join(", ")}`;
+      return t("transactions.importDialog.unsupportedFormat");
     }
     if (file.size > MAX_SIZE) {
-      return `File too large (${formatFileSize(file.size)}). Max 5MB.`;
+      return t("transactions.importDialog.fileTooLarge");
     }
     return null;
   }
@@ -50,7 +52,7 @@ export function ImportDialog({ open, onOpenChange }: ImportDialogProps) {
             <span className="material-symbols-outlined text-on-error-container font-bold">error</span>
           </div>
           <div className="flex flex-col">
-            <p className="text-on-surface font-bold text-sm tracking-tight">Invalid File</p>
+            <p className="text-on-surface font-bold text-sm tracking-tight">{t("transactions.importDialog.invalidFile")}</p>
             <p className="text-on-surface-variant text-xs font-medium">{error}</p>
           </div>
         </div>
@@ -58,7 +60,7 @@ export function ImportDialog({ open, onOpenChange }: ImportDialogProps) {
       return;
     }
     setSelectedFile(file);
-  }, []);
+  }, [t]);
 
   const handleDragOver = useCallback((e: React.DragEvent) => {
     e.preventDefault();
@@ -92,7 +94,7 @@ export function ImportDialog({ open, onOpenChange }: ImportDialogProps) {
           <span className="material-symbols-outlined text-on-tertiary-fixed font-bold">check</span>
         </div>
         <div className="flex flex-col">
-          <p className="text-on-surface font-bold text-sm tracking-tight">Import Started</p>
+          <p className="text-on-surface font-bold text-sm tracking-tight">{t("transactions.importDialog.importStarted")}</p>
           <p className="text-on-surface-variant text-xs font-medium">{selectedFile.name} ({formatFileSize(selectedFile.size)})</p>
         </div>
       </div>
@@ -111,10 +113,10 @@ export function ImportDialog({ open, onOpenChange }: ImportDialogProps) {
       <DialogContent className="bg-surface-container-lowest rounded-lg max-w-lg p-0 border-none shadow-ambient">
         <DialogHeader className="p-8 pb-4">
           <DialogTitle className="text-2xl font-light tracking-tight text-on-surface">
-            Import Transactions
+            {t("transactions.importDialog.title")}
           </DialogTitle>
           <DialogDescription className="text-on-surface-variant text-sm">
-            Upload a CSV or OFX file to bulk-import transactions.
+            {t("transactions.importDialog.description")}
           </DialogDescription>
         </DialogHeader>
 
@@ -162,10 +164,10 @@ export function ImportDialog({ open, onOpenChange }: ImportDialogProps) {
                 cloud_upload
               </span>
               <p className="text-sm font-semibold text-on-surface mb-1">
-                Drop your file here, or click to browse
+                {t("transactions.importDialog.dropFile")}
               </p>
               <p className="text-xs text-on-surface-variant">
-                Supports CSV, OFX, QFX — max 5MB
+                {t("transactions.importDialog.supportedFormats")}
               </p>
             </div>
           )}
@@ -173,17 +175,17 @@ export function ImportDialog({ open, onOpenChange }: ImportDialogProps) {
           {/* Format Info */}
           <div className="bg-surface-container-low rounded-xl p-4 space-y-3">
             <p className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant">
-              Expected CSV Format
+              {t("transactions.importDialog.expectedFormat")}
             </p>
             <div className="text-xs text-on-surface-variant font-mono bg-surface-container rounded-lg p-3">
-              date, payee, amount, category, account, notes
+              {t("transactions.importDialog.formatExample")}
             </div>
           </div>
 
           {/* Account Selector */}
           <div className="space-y-2">
             <label className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant">
-              Default Account
+              {t("transactions.importDialog.defaultAccount")}
             </label>
             <select className="w-full bg-surface-container-low border-none rounded-lg p-4 text-on-surface focus:ring-2 focus:ring-primary-container/10 appearance-none outline-none">
               <option>Main Checking</option>
@@ -199,7 +201,7 @@ export function ImportDialog({ open, onOpenChange }: ImportDialogProps) {
             onClick={handleClose}
             className="flex-1 py-3 bg-secondary-container text-on-secondary-container font-medium rounded-lg hover:opacity-80 active:scale-[0.98] transition-all"
           >
-            Cancel
+            {t("common.cancel")}
           </button>
           <button
             onClick={handleImport}
@@ -212,7 +214,7 @@ export function ImportDialog({ open, onOpenChange }: ImportDialogProps) {
             )}
           >
             <span className="material-symbols-outlined text-sm">upload</span>
-            Import
+            {t("transactions.importDialog.importButton")}
           </button>
         </div>
       </DialogContent>

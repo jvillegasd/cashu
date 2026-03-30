@@ -1,13 +1,15 @@
+"use client";
+
+import { useTranslation } from "react-i18next";
 import { format, startOfMonth, endOfMonth } from "date-fns";
 import { PageHeader } from "@/components/layout/page-header";
 import { PeriodSummaryCard } from "@/components/dashboard/period-summary";
 import { AccountsOverview } from "@/components/dashboard/accounts-overview";
 import { SpendingBreakdown } from "@/components/dashboard/spending-breakdown";
 import { UpcomingPayments } from "@/components/dashboard/upcoming-payments";
-import { verifySession } from "@/lib/session";
 
-export default async function DashboardPage() {
-  await verifySession();
+export default function DashboardPage() {
+  const { t } = useTranslation();
   const now = new Date();
   const monthStart = format(startOfMonth(now), "MMMM d");
   const monthEnd = format(endOfMonth(now), "MMMM d, yyyy");
@@ -15,7 +17,7 @@ export default async function DashboardPage() {
   return (
     <div className="max-w-[1600px] mx-auto">
       <PageHeader
-        title="Portfolio Analysis"
+        title={t("dashboard.title")}
         subtitle={`${monthStart} - ${monthEnd}`}
       />
       <div className="grid grid-cols-12 gap-8">

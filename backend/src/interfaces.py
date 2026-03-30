@@ -7,7 +7,11 @@ implementations, ensuring consistent behavior across the codebase.
 
 from abc import ABC, abstractmethod
 
-from src.auth.repositories import AuthRefreshTokenRepository, AuthUserRepository
+from src.auth.repositories import (
+    AuthRefreshTokenRepository,
+    AuthUserRepository,
+    UserSettingRepository,
+)
 from src.security.repositories import (
     SecurityPermissionRepository,
     SecurityRolePermissionRepository,
@@ -75,6 +79,7 @@ class IUnitOfWork(ABC):
     # when begin() is called, providing direct access to repository instances
     auth_users: AuthUserRepository
     auth_refresh_tokens: AuthRefreshTokenRepository
+    user_settings: UserSettingRepository
     security_roles: SecurityRoleRepository
     security_permissions: SecurityPermissionRepository
     security_role_permissions: SecurityRolePermissionRepository

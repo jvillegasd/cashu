@@ -1,0 +1,85 @@
+{
+    "table_name": "category_group",
+    "rows": [
+        {
+            "id": 1,
+            "name": "Income",
+            "description": "All income sources",
+            "treat_as_income": true,
+            "hidden": false,
+            "tenant_id": 1,
+            "created_at": "2024-01-01T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 2,
+            "name": "Housing",
+            "description": "Rent, mortgage, and home expenses",
+            "treat_as_income": false,
+            "hidden": false,
+            "tenant_id": 1,
+            "created_at": "2024-01-01T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 3,
+            "name": "Food & Dining",
+            "description": "Groceries, restaurants, and food delivery",
+            "treat_as_income": false,
+            "hidden": false,
+            "tenant_id": 1,
+            "created_at": "2024-01-01T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 4,
+            "name": "Transportation",
+            "description": "Gas, public transit, and car expenses",
+            "treat_as_income": false,
+            "hidden": false,
+            "tenant_id": 1,
+            "created_at": "2024-01-01T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 5,
+            "name": "Entertainment",
+            "description": "Subscriptions, hobbies, and fun",
+            "treat_as_income": false,
+            "hidden": false,
+            "tenant_id": 1,
+            "created_at": "2024-01-01T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 6,
+            "name": "Utilities",
+            "description": "Electric, water, internet, phone",
+            "treat_as_income": false,
+            "hidden": false,
+            "tenant_id": 1,
+            "created_at": "2024-01-01T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 7,
+            "name": "Health",
+            "description": "Medical, dental, pharmacy",
+            "treat_as_income": false,
+            "hidden": false,
+            "tenant_id": 1,
+            "created_at": "2024-01-01T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 8,
+            "name": "Internal Transfers",
+            "description": "Transfers between own accounts",
+            "treat_as_income": false,
+            "hidden": true,
+            "tenant_id": 1,
+            "created_at": "2024-01-01T00:00:00",
+            "updated_at": null
+        }
+    ]
+}

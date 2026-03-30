@@ -4,7 +4,7 @@
 *.swp
 .venv
 *.egg-info
-seeds/auth_user.json
+**/seeds/auth_user.json
 
 # CDK
 .cdk.staging

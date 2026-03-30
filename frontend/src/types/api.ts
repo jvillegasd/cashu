@@ -87,13 +87,60 @@ export interface ApiRecurrentTransaction {
   updated_at: string | null;
 }
 
+export interface ApiUserSettings {
+  language: string;
+  budget_name: string;
+  primary_currency: string;
+  supported_currencies: string[];
+  currency_locale: string;
+  base_income: "expected" | "current" | "larger";
+}
+
 export interface ApiBudget {
   id: number;
   month: string;
   budgeted: number;
   activity: number;
-  available: number;
   category_id: number;
   created_at: string;
   updated_at: string | null;
+}
+
+export interface ApiBudgetSummaryTotals {
+  budgeted: number;
+  activity: number;
+  available: number;
+  recurring_activity: number;
+  other_activity: number;
+}
+
+export interface ApiBudgetSummaryCategoryInfo {
+  id: number;
+  name: string;
+  group_id: number | null;
+  group_name: string | null;
+  is_income: boolean;
+}
+
+export interface ApiBudgetSummaryCategoryTotals {
+  budget_id: number | null;
+  budgeted: number;
+  activity: number;
+  available: number;
+  recurring_activity: number;
+  other_activity: number;
+}
+
+export interface ApiBudgetSummaryCategory {
+  category: ApiBudgetSummaryCategoryInfo;
+  totals: ApiBudgetSummaryCategoryTotals;
+}
+
+export interface ApiBudgetSummary {
+  month: string;
+  totals: {
+    inflow: ApiBudgetSummaryTotals;
+    outflow: ApiBudgetSummaryTotals;
+  };
+  categories: ApiBudgetSummaryCategory[];
 }

@@ -4,6 +4,7 @@ import re
 from uuid import UUID
 
 from pydantic import ConfigDict, EmailStr, Field, field_validator, model_validator
+from src.auth.constants import BaseIncome
 from src.schemas import Schema, UTCDatetime, sanitize_input
 from src.security.schemas import RoleBasicInfo
 
@@ -218,3 +219,50 @@ class JWTDataWithPassword(JWTData):
     """Schema for JWT data with password (for password reset)"""
 
     password: str = Field(description="New password")
+
+
+class UserSettingOut(Schema):
+    """Schema for user settings output"""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    language: str = Field(description="User's language (en, es)")
+    budget_name: str = Field(description="Budget display name")
+    primary_currency: str = Field(description="Primary currency code (e.g. USD)")
+    supported_currencies: list[str] = Field(
+        description="List of supported currency codes"
+    )
+    currency_locale: str = Field(
+        description="Locale for currency formatting (e.g. en-US)"
+    )
+    base_income: BaseIncome = Field(
+        default=BaseIncome.EXPECTED, description="How budgetable income is calculated"
+    )
+
+
+class UserSettingUpdateIn(Schema):
+    """Schema for updating user settings"""
+
+    language: str | None = Field(default=None, description="Language code (en, es)")
+    budget_name: str | None = Field(
+        default=None, max_length=100, description="Budget display name"
+    )
+    primary_currency: str | None = Field(
+        default=None, max_length=3, description="Primary currency code"
+    )
+    supported_currencies: list[str] | None = Field(
+        default=None, description="List of supported currency codes"
+    )
+    currency_locale: str | None = Field(
+        default=None, max_length=10, description="Locale for currency formatting"
+    )
+    base_income: BaseIncome | None = Field(
+        default=None, description="How budgetable income is calculated"
+    )
+
+    @field_validator("language", mode="after")
+    @classmethod
+    def valid_language(cls, v: str | None) -> str | None:
+        if v is not None and v not in ("en", "es"):
+            raise ValueError("Language must be 'en' or 'es'")
+        return v

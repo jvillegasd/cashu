@@ -10,11 +10,13 @@ from typing import Any, Generic, List, Optional, Type, TypeVar, Union
 
 from sqlalchemy import (
     ColumnElement,
+    Delete,
     Join,
     Select,
     String,
     and_,
     asc,
+    delete,
     desc,
     func,
     inspect,
@@ -214,6 +216,28 @@ class BaseRepository(Generic[T]):
         await self._session.delete(instance)
         await self._session.flush()
         return True
+
+    async def bulk_hard_delete(self, filters: List[QueryFilter]) -> int:
+        """
+        Hard-delete all records matching the given filters in a single query.
+
+        Passes a DELETE statement to _build_index_query so the same filter
+        logic as find_all is applied directly to the DELETE.
+
+        Args:
+            filters: List of QueryFilter conditions to match records for deletion
+
+        Returns:
+            Number of deleted rows
+        """
+        stmt = self._build_index_query(
+            filters,
+            query=delete(self.model_class),
+            include_deleted=True,
+        )
+        result = await self._session.execute(stmt)
+        await self._session.flush()
+        return result.rowcount
 
     async def bulk_create(self, values: List[dict[str, Any]]) -> List[T]:
         """
@@ -557,12 +581,12 @@ class BaseRepository(Generic[T]):
     def _build_index_query(
         self,
         filters: List[QueryFilter],
-        query: Select[tuple[Any, ...]] | None = None,
+        query: Select[tuple[Any, ...]] | Delete | None = None,
         is_search: bool = False,
         sort_by: str | None = None,
         sort_order: str = "desc",
         include_deleted: bool = False,
-    ) -> Select[tuple[Any, ...]]:
+    ) -> Select[tuple[Any, ...]] | Delete:
         """
         Build a complex query with filters, joins, and sorting.
 
@@ -584,12 +608,13 @@ class BaseRepository(Generic[T]):
         Returns:
             SQLAlchemy Select query with all filters, joins, and sorting applied
         """
+        is_delete = isinstance(query, Delete)
         joins: dict[str, ModelReference] = {}
         crafted_filters: list[OperatorExpression[Any]] = []
 
-        if query is not None:
+        if query is not None and not is_delete:
             joins = self._get_joined_models(query)
-        else:
+        elif query is None:
             query = select(self.model_class)
 
         # Add soft delete filter (exclude deleted records by default)
@@ -600,6 +625,8 @@ class BaseRepository(Generic[T]):
             column: ColumnElement[Any] | None = None
 
             if raw_filter.relation_table_name:
+                if is_delete:
+                    continue  # DELETE doesn't support joins
                 # Handle related table filters using generic approach
                 relation_model_class = self._find_related_model(
                     raw_filter.relation_table_name
@@ -637,7 +664,8 @@ class BaseRepository(Generic[T]):
             if (new_filter := self._create_filter(raw_filter, column)) is not None:
                 crafted_filters.append(new_filter)
 
-        query = self._apply_sorting(query, joins, sort_by, sort_order)
+        if not is_delete:
+            query = self._apply_sorting(query, joins, sort_by, sort_order)
 
         return (
             query.where(or_(*crafted_filters))

@@ -1,0 +1,11 @@
+{
+    "table_name": "tenant",
+    "rows": [
+        {
+            "id": 1,
+            "name": "Personal Finance",
+            "created_at": "2024-01-01T00:00:00",
+            "updated_at": null
+        }
+    ]
+}
