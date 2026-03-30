@@ -81,7 +81,7 @@ function CopyBudgetDialog({ open, onOpenChange, currentMonth }: { open: boolean;
             <div className="flex items-center gap-2">
               <span className="text-sm font-medium text-on-surface-variant">{t("budgets.overwriteAll")}</span>
               <div className="relative group/tip">
-                <span className="material-symbols-outlined text-on-surface-variant/60 text-[16px] cursor-help">info</span>
+                <span className="material-symbols-outlined text-[12px] text-on-surface-variant/40 cursor-help">info</span>
                 <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-3 py-2 bg-primary-container text-on-primary text-[11px] rounded-lg leading-relaxed w-48 opacity-0 invisible group-hover/tip:opacity-100 group-hover/tip:visible transition-all duration-200 shadow-ambient pointer-events-none">
                   {t("budgets.overwriteHelp")}
                   <div className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-primary-container" />
