@@ -180,7 +180,7 @@ function BudgetGroupRow({
   const childSum = group.rows.reduce((s, r) => s + r.budgeted, 0);
   const groupActivity = group.rows.reduce((s, r) => s + r.activity, 0);
   const groupBudgeted = childSum;
-  const groupAvailable = groupBudgeted + groupActivity;
+  const groupAvailable = group.rows.reduce((s, r) => s + r.available, 0);
 
   function handleChildFocus(catId: number) {
     const row = group.rows.find((r) => r.categoryId === catId);
