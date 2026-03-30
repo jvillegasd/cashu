@@ -126,7 +126,11 @@ async def clear_budgets(
     from src.constants import BRACKET_OPERATORS
     from src.schemas import QueryFilter
 
-    filters = [QueryFilter(field_name="month", operation=BRACKET_OPERATORS["[eq]"], value=month)]
+    filters = [
+        QueryFilter(
+            field_name="month", operation=BRACKET_OPERATORS["[eq]"], value=month
+        )
+    ]
     result = await uow.budgets.find_all(filters=filters)
     for b in result.items:
         await uow.budgets.delete_by_id(b.id)
