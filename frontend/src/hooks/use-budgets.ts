@@ -109,3 +109,12 @@ export function useDeleteBudget() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["budgets"] }),
   });
 }
+
+export function useClearBudgets() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (month: string) =>
+      apiClient.delete("/budgets/clear", { params: { month } }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["budgets"] }),
+  });
+}

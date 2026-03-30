@@ -117,6 +117,21 @@ async def copy_budget(data: BudgetCopyIn, uow: TenantableUnitOfWorkDependency):
     return await service.copy_budget(data, uow)
 
 
+@router.delete("/clear", status_code=status.HTTP_204_NO_CONTENT)
+async def clear_budgets(
+    uow: TenantableUnitOfWorkDependency,
+    month: date = Query(..., description="Month to clear (yyyy-MM-dd)"),
+):
+    """Delete all budgets for a given month."""
+    from src.constants import BRACKET_OPERATORS
+    from src.schemas import QueryFilter
+
+    filters = [QueryFilter(field_name="month", operation=BRACKET_OPERATORS["[eq]"], value=month)]
+    result = await uow.budgets.find_all(filters=filters)
+    for b in result.items:
+        await uow.budgets.delete_by_id(b.id)
+
+
 @router.delete("/{budget_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_budget(budget_id: int, uow: TenantableUnitOfWorkDependency):
     await uow.budgets.delete_by_id(budget_id)

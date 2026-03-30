@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { addMonths, subMonths, startOfMonth, format } from "date-fns";
 import type { BudgetGroup } from "@/types";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { useBudgetsForDisplay, useCopyBudget, useCreateBudget, useUpdateBudget } from "@/hooks/use-budgets";
+import { useBudgetsForDisplay, useCopyBudget, useCreateBudget, useUpdateBudget, useClearBudgets } from "@/hooks/use-budgets";
 import { useSettings } from "@/providers/user-settings-provider";
 
 import { TableSkeleton, QueryError } from "@/components/shared/page-skeleton";
@@ -117,11 +117,17 @@ function CopyBudgetDialog({ open, onOpenChange, currentMonth }: { open: boolean;
 /* ─── Clear Period Dialog ─── */
 function ClearPeriodDialog({ open, onOpenChange, currentMonth }: { open: boolean; onOpenChange: (v: boolean) => void; currentMonth: Date }) {
   const { t } = useTranslation();
+  const clearBudgets = useClearBudgets();
   const monthLabel = format(currentMonth, "MMMM yyyy");
+  const monthStr = format(currentMonth, "yyyy-MM-dd");
 
   function handleClear() {
-    onOpenChange(false);
-    showSuccessToast(t("budgets.cleared"), t("budgets.clearedMessage", { month: monthLabel }));
+    clearBudgets.mutate(monthStr, {
+      onSuccess: () => {
+        onOpenChange(false);
+        showSuccessToast(t("budgets.cleared"), t("budgets.clearedMessage", { month: monthLabel }));
+      },
+    });
   }
 
   return (
