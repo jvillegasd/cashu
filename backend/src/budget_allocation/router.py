@@ -82,9 +82,7 @@ async def get_month_activity(
 @router.post("", status_code=status.HTTP_201_CREATED, response_model=BudgetOut)
 async def create_budget(data: BudgetCreateIn, uow: TenantableUnitOfWorkDependency):
     # Upsert: update if exists, create if not
-    existing = await uow.budgets.find_by_month_and_category(
-        data.month, data.category_id
-    )
+    existing = await uow.budgets.find_by_month_and_category(data.month, data.category_id)
     if existing:
         budget = await uow.budgets.update_by_id(existing.id, budgeted=data.budgeted)
     else:
@@ -133,7 +131,7 @@ async def clear_budgets(
     ]
     result = await uow.budgets.find_all(filters=filters)
     for b in result.items:
-        await uow.budgets.delete_by_id(b.id)
+        await uow.budgets.hard_delete_by_id(b.id)
 
 
 @router.delete("/{budget_id}", status_code=status.HTTP_204_NO_CONTENT)
