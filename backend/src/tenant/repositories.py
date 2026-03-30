@@ -116,13 +116,8 @@ class TenantableRepository(BaseRepository[TenantableT]):
 
         Returns the number of deleted rows.
         """
-        conditions = self._build_filter_conditions(
-            self._add_tenant_filter(filters)
-        )
-        stmt = (
-            delete(self.model_class)
-            .where(and_(*conditions))
-        )
+        conditions = self._build_filter_conditions(self._add_tenant_filter(filters))
+        stmt = delete(self.model_class).where(and_(*conditions))
         result = await self._session.execute(stmt)
         await self._session.flush()
         return result.rowcount
