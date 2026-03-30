@@ -120,16 +120,36 @@ async def get_budget_summary(month: date, uow: IUnitOfWork) -> BudgetSummaryOut:
 
 
 async def copy_budget(data: BudgetCopyIn, uow: IUnitOfWork) -> List:
-    """Copy budget values from one month to another."""
-    source_budgets = await uow.budgets.find_all(sort_by="category_id")
+    """Copy budget values from one month to another.
+
+    If overwrite is False, skips categories that already have a budget in the target month.
+    If overwrite is True, updates existing budgets with the source values.
+    """
+    from src.constants import BRACKET_OPERATORS
+    from src.schemas import QueryFilter
+
+    source_filters = [
+        QueryFilter(field_name="month", operation=BRACKET_OPERATORS["[eq]"], value=data.source_month),
+    ]
+    source_budgets = await uow.budgets.find_all(filters=source_filters, sort_by="category_id")
 
     copied = []
     for budget in source_budgets.items:
-        new_budget = await uow.budgets.create(
-            month=data.target_month,
-            budgeted=budget.budgeted,
-            category_id=budget.category_id,
+        existing = await uow.budgets.find_by_month_and_category(
+            data.target_month, budget.category_id
         )
-        copied.append(new_budget)
+        if existing:
+            if data.overwrite:
+                updated = await uow.budgets.update_by_id(
+                    existing.id, budgeted=budget.budgeted
+                )
+                copied.append(updated)
+        else:
+            new_budget = await uow.budgets.create(
+                month=data.target_month,
+                budgeted=budget.budgeted,
+                category_id=budget.category_id,
+            )
+            copied.append(new_budget)
 
     return copied
