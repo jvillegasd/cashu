@@ -15,6 +15,7 @@ from sqlalchemy import (
     String,
     and_,
     asc,
+    delete,
     desc,
     func,
     inspect,
@@ -214,6 +215,22 @@ class BaseRepository(Generic[T]):
         await self._session.delete(instance)
         await self._session.flush()
         return True
+
+    async def bulk_hard_delete(self, filters: List["QueryFilter"]) -> int:
+        """
+        Hard-delete all records matching the given filters in a single query.
+
+        Args:
+            filters: List of QueryFilter conditions to match records for deletion
+
+        Returns:
+            Number of deleted rows
+        """
+        conditions = self._build_filter_conditions(filters)
+        stmt = delete(self.model_class).where(and_(*conditions))
+        result = await self._session.execute(stmt)
+        await self._session.flush()
+        return result.rowcount
 
     async def bulk_create(self, values: List[dict[str, Any]]) -> List[T]:
         """
