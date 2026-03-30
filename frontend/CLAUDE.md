@@ -236,6 +236,49 @@ export function useTransactions(filters) {
 }
 ```
 
+## i18n (Internationalization)
+
+- **Library**: `react-i18next` with inline JSON resources (no HTTP loading)
+- **Languages**: English (`en`) and Spanish (`es`)
+- **Translation files**: `src/i18n/locales/en.json` and `es.json`
+- **Provider chain**: Root layout → `I18nProvider` → Dashboard layout → `UserSettingsProvider` (syncs language to i18next)
+- **Usage**: `const { t } = useTranslation()` in client components, then `t("nav.dashboard")`
+- **Language switching**: User changes language in Settings → `PATCH /auth/settings` → `UserSettingsProvider` calls `i18n.changeLanguage()` → all `useTranslation()` consumers re-render instantly
+
+## User Settings
+
+- **Hook**: `useUserSettings()` / `useUpdateUserSettings()` in `hooks/use-user-settings.ts`
+- **Provider**: `UserSettingsProvider` in `providers/user-settings-provider.tsx` — exposes `useSettings()` context
+- **Fields**: `language`, `budgetName`, `primaryCurrency`, `supportedCurrencies`, `currencyLocale`, `baseIncome`
+- **API**: `GET/PATCH /auth/settings` — maps camelCase ↔ snake_case via `toUserSettings()`/`toApiPayload()`
+
+## Budget Business Logic
+
+### Data Flow
+The budget page uses a single API call: `GET /budgets/summary?month=YYYY-MM-DD`
+- **Hook**: `useBudgetsForDisplay(month, baseIncome)` in `hooks/use-budgets.ts`
+- Splits categories into `budgetInflow` / `budgetOutflow` groups
+- Computes `available` per row (formula depends on inflow vs outflow and baseIncome setting)
+
+### Stored vs Computed
+- **Stored** (in `budget` table): `budgeted` (the user's allocation per category/month)
+- **Computed** (from transactions): `activity`, `recurring_activity`, `other_activity`
+- **Computed** (frontend): `available = budgeted + activity` (for outflow); inflow uses Base Income setting
+
+### Inline Budget Editing
+- Categories without a budget record show with `id: null` and `$0.00` budgeted
+- On blur: `id` exists → `PUT /budgets/{id}` (update); `id` is null → `POST /budgets` (upsert create)
+- `pendingCreates` ref prevents duplicate CREATEs for the same category
+- State derived from props on each render (not stale `useState`)
+
+### Base Income Setting (`baseIncome`)
+Controls how inflow "Budgetable" column is computed:
+- `"expected"`: `available = budgeted` (the expected amount typed by user)
+- `"current"`: `available = activity` (actual income received)
+- `"larger"`: `available = Math.max(budgeted, activity)`
+
+Also affects sidebar "Remaining to Assign" = `totalInflowAvailable + totalOutflow`
+
 ## Design Mockups
 
 HTML reference designs are in `../stitch_budget_expense_tracker/` (27 mockups). These are reference only — not part of the build. The design system is fully documented above.
