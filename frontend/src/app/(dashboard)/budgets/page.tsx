@@ -60,14 +60,9 @@ function CopyBudgetDialog({ open, onOpenChange, currentMonth }: { open: boolean;
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="bg-surface-container-lowest rounded-xl max-w-md p-0 border-none shadow-ambient">
         <div className="p-8 space-y-6">
-          <div className="flex justify-between items-start">
-            <label className="block text-sm font-semibold text-on-surface tracking-tight">
-              {t("budgets.copyFrom")}
-            </label>
-            <button onClick={() => onOpenChange(false)} className="p-1 hover:bg-surface-container-low rounded-md transition-colors text-on-surface-variant">
-              <span className="material-symbols-outlined text-[18px]">close</span>
-            </button>
-          </div>
+          <label className="block text-sm font-semibold text-on-surface tracking-tight">
+            {t("budgets.copyFrom")}
+          </label>
 
           {/* Month Picker */}
           <MonthPicker
