@@ -66,16 +66,12 @@ async def close_account_preview(
 ) -> dict:
     """Preview the impact of closing an account."""
     await uow.accounts.get_by_id(account_id)
-    tx_count = await uow.transactions.count_by_account_after_date(
-        account_id, closed_at
-    )
+    tx_count = await uow.transactions.count_by_account_after_date(account_id, closed_at)
     rec_count = await uow.recurrent_transactions.count_by_account(account_id)
     return {"transactions_count": tx_count, "recurrent_count": rec_count}
 
 
-async def close_account(
-    account_id: int, closed_at: date, uow: IUnitOfWork
-) -> dict:
+async def close_account(account_id: int, closed_at: date, uow: IUnitOfWork) -> dict:
     """Close an account: delete post-date transactions and all recurrent items."""
     account = await uow.accounts.get_by_id(account_id)
     if account.status == "closed":
@@ -176,14 +172,14 @@ async def delete_account(
             raise TargetAccountClosed()
 
         # Transfer transactions
-        result["transferred_transactions"] = (
-            await uow.transactions.bulk_update_account(account_id, target_account_id)
+        result["transferred_transactions"] = await uow.transactions.bulk_update_account(
+            account_id, target_account_id
         )
         # Transfer recurrent items
-        result["transferred_recurrent"] = (
-            await uow.recurrent_transactions.bulk_update_account(
-                account_id, target_account_id
-            )
+        result[
+            "transferred_recurrent"
+        ] = await uow.recurrent_transactions.bulk_update_account(
+            account_id, target_account_id
         )
         # Recalculate target balance
         await recalculate_balance(target_account_id, uow)

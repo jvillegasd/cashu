@@ -113,7 +113,5 @@ async def delete_account_preview_endpoint(
 async def delete_account_endpoint(
     account_id: int, data: AccountDeleteIn, uow: TenantableUnitOfWorkDependency
 ):
-    result = await delete_account(
-        account_id, data.mode, data.target_account_id, uow
-    )
+    result = await delete_account(account_id, data.mode, data.target_account_id, uow)
     return AccountDeleteOut(**result)

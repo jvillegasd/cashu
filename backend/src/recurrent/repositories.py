@@ -120,7 +120,6 @@ class RecurrentTransactionRepository(TenantableRepository[RecurrentTransaction])
         result = await self._session.execute(stmt)
         return result.scalar_one()
 
-
     async def count_by_account(self, account_id: int) -> int:
         """Count non-deleted recurrent items for an account."""
         stmt = select(func.count()).where(
@@ -214,9 +213,7 @@ class RecurrentPaymentRepository(TenantableRepository[RecurrentPayment]):
         await self._session.flush()
         return result.rowcount
 
-    async def bulk_hard_delete_by_recurrent_ids(
-        self, recurrent_ids: list[int]
-    ) -> int:
+    async def bulk_hard_delete_by_recurrent_ids(self, recurrent_ids: list[int]) -> int:
         """Hard-delete all payment records linked to given recurrent IDs."""
         if not recurrent_ids:
             return 0

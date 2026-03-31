@@ -95,9 +95,7 @@ class TransactionRepository(TenantableRepository[Transaction]):
 
     async def sum_by_account(self, account_id: int) -> float:
         """Sum all non-deleted transaction amounts for an account."""
-        stmt = select(
-            func.coalesce(func.sum(Transaction.amount), 0)
-        ).where(
+        stmt = select(func.coalesce(func.sum(Transaction.amount), 0)).where(
             Transaction.account_id == account_id,
             Transaction.tenant_id == self._tenant_id,
             Transaction.deleted_at.is_(None),
