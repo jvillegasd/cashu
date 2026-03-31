@@ -1,6 +1,7 @@
 """Account domain Pydantic schemas."""
 
-from typing import Optional
+from datetime import date
+from typing import Literal, Optional
 
 from pydantic import Field
 from src.schemas import Schema, UTCDatetime
@@ -20,6 +21,7 @@ class AccountUpdateIn(Schema):
     balance: Optional[float] = None
     currency: Optional[str] = Field(None, max_length=3)
     status: Optional[str] = Field(None, pattern=r"^(active|closed)$")
+    is_default: Optional[bool] = None
 
 
 class AccountOut(Schema):
@@ -29,5 +31,39 @@ class AccountOut(Schema):
     balance: float
     currency: str
     status: str
+    is_default: bool
+    closed_at: Optional[UTCDatetime] = None
     created_at: UTCDatetime
     updated_at: Optional[UTCDatetime] = None
+
+
+class AccountCloseIn(Schema):
+    closed_at: date
+
+
+class AccountClosePreviewOut(Schema):
+    transactions_count: int
+    recurrent_count: int
+
+
+class AccountCloseOut(Schema):
+    account: AccountOut
+    deleted_transactions: int
+    deleted_recurrent: int
+
+
+class AccountDeleteIn(Schema):
+    mode: Literal["transfer", "delete"]
+    target_account_id: Optional[int] = None
+
+
+class AccountDeletePreviewOut(Schema):
+    transactions_count: int
+    recurrent_count: int
+
+
+class AccountDeleteOut(Schema):
+    transferred_transactions: int
+    transferred_recurrent: int
+    deleted_transactions: int
+    deleted_recurrent: int

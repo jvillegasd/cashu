@@ -456,7 +456,9 @@ export function UpdateTransactionSheet({ open, onOpenChange, transaction }: Upda
   const updateTransaction = useUpdateTransaction();
 
   const allCategories = categoryGroups.flatMap((g) => g.categories);
-  const allAccounts = accountsList;
+  const allAccounts = accountsList.filter(
+    (a) => a.status === "active" || a.id === transaction?.accountId
+  );
   const recurrentItems: RecurrentTransaction[] = (recurrentData?.items ?? []).map((rt) => ({
     id: rt.id,
     merchant: rt.merchant,

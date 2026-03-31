@@ -6,6 +6,8 @@ from datetime import date
 
 from fastapi import APIRouter, status
 from fastapi.responses import StreamingResponse
+from src.account.exceptions import AccountClosed
+from src.account.service import recalculate_balance
 from src.dependencies import (
     PaginationDependency,
     TenantableUnitOfWorkDependency,
@@ -83,6 +85,11 @@ async def export_transactions(
 async def create_transaction(
     data: TransactionCreateIn, uow: TenantableUnitOfWorkDependency
 ):
+    # Validate account is not closed
+    account = await uow.accounts.get_by_id(data.account_id)
+    if account.status == "closed":
+        raise AccountClosed()
+
     transaction = await uow.transactions.create(**data.model_dump())
     if transaction.recurrent_id:
         recurrent = await uow.recurrent_transactions.get_by_id(transaction.recurrent_id)
@@ -93,6 +100,10 @@ async def create_transaction(
             cadence=recurrent.cadence,
             uow=uow,
         )
+
+    # Recalculate account balance
+    await recalculate_balance(data.account_id, uow)
+
     return TransactionOut.model_validate(transaction, from_attributes=True)
 
 
@@ -108,6 +119,7 @@ async def update_transaction(
 ):
     old = await uow.transactions.get_by_id(transaction_id)
     old_recurrent_id = old.recurrent_id
+    old_account_id = old.account_id
 
     transaction = await uow.transactions.update_by_id(
         transaction_id, **data.model_dump(exclude_unset=True)
@@ -129,12 +141,21 @@ async def update_transaction(
                 uow=uow,
             )
 
+    # Recalculate balance for affected accounts
+    await recalculate_balance(transaction.account_id, uow)
+    if old_account_id != transaction.account_id:
+        await recalculate_balance(old_account_id, uow)
+
     return TransactionOut.model_validate(transaction, from_attributes=True)
 
 
 @router.delete("/{transaction_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_transaction(transaction_id: int, uow: TenantableUnitOfWorkDependency):
     transaction = await uow.transactions.get_by_id(transaction_id)
+    account_id = transaction.account_id
     if transaction.recurrent_id:
         await delete_payment_by_transaction(transaction.id, uow)
     await uow.transactions.delete_by_id(transaction_id)
+
+    # Recalculate account balance
+    await recalculate_balance(account_id, uow)

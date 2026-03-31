@@ -6,6 +6,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { useCreateAccount, useUpdateAccount } from "@/hooks/use-accounts";
+import { CloseAccountDialog } from "@/components/accounts/close-account-dialog";
 import type { Account } from "@/types";
 
 interface AccountSheetProps {
@@ -50,8 +51,9 @@ function showErrorToast(t: (key: string) => string, message: string) {
 const CURRENCIES = ["USD ($)", "EUR (\u20AC)", "GBP (\u00A3)", "COP ($)"];
 
 export function AccountSheet({ open, onOpenChange, account }: AccountSheetProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const isEditing = !!account;
+  const isClosed = account?.status === "closed";
   const createAccount = useCreateAccount();
   const updateAccount = useUpdateAccount();
   const isSaving = createAccount.isPending || updateAccount.isPending;
@@ -69,8 +71,9 @@ export function AccountSheet({ open, onOpenChange, account }: AccountSheetProps)
   const [type, setType] = useState(account ? account.type.charAt(0).toUpperCase() + account.type.slice(1) : ACCOUNT_TYPES[0].value);
   const [balance, setBalance] = useState(account ? String(Math.abs(account.balance)) : "");
   const [currency, setCurrency] = useState("USD ($)");
-  const [status, setStatus] = useState<"active" | "closed">(account?.status ?? "active");
+  const [isDefault, setIsDefault] = useState(account?.isDefault ?? false);
   const [errors, setErrors] = useState<FormErrors>({});
+  const [closeDialogOpen, setCloseDialogOpen] = useState(false);
 
   function clearError(field: keyof FormErrors) {
     setErrors((prev) => ({ ...prev, [field]: undefined }));
@@ -91,13 +94,15 @@ export function AccountSheet({ open, onOpenChange, account }: AccountSheetProps)
 
   function handleSave() {
     if (!validate()) return;
-    const payload = {
+    const payload: Record<string, unknown> = {
       name: name.trim(),
       type: type.toLowerCase().replace(/ /g, "_"),
       balance: parseFloat(balance),
       currency: currency.slice(0, 3),
-      status,
     };
+    if (isEditing) {
+      payload.is_default = isDefault;
+    }
     const callbacks = {
       onSuccess: () => {
         onOpenChange(false);
@@ -115,139 +120,164 @@ export function AccountSheet({ open, onOpenChange, account }: AccountSheetProps)
   const inputClass = "w-full bg-surface-container-low border-none rounded-lg p-4 text-sm text-on-surface focus:ring-2 focus:ring-primary-container/10 outline-none transition-all";
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="right" showCloseButton={false} className="w-full max-w-md bg-surface-container-lowest p-0 flex flex-col border-l border-outline-variant/15">
-        {/* Header */}
-        <SheetHeader className="px-8 pt-10 pb-6 flex flex-row justify-between items-center space-y-0">
-          <SheetTitle className="text-2xl font-extrabold tracking-tight text-on-surface">
-            {isEditing ? t("accounts.sheet.editTitle") : t("accounts.sheet.createTitle")}
-          </SheetTitle>
-          <button
-            onClick={() => onOpenChange(false)}
-            className="p-2 hover:bg-surface-container-low rounded-lg transition-colors"
-          >
-            <span className="material-symbols-outlined text-on-surface-variant">close</span>
-          </button>
-        </SheetHeader>
+    <>
+      <Sheet open={open} onOpenChange={onOpenChange}>
+        <SheetContent side="right" showCloseButton={false} className="w-full max-w-md bg-surface-container-lowest p-0 flex flex-col border-l border-outline-variant/15">
+          {/* Header */}
+          <SheetHeader className="px-8 pt-10 pb-6 flex flex-row justify-between items-center space-y-0">
+            <SheetTitle className="text-2xl font-extrabold tracking-tight text-on-surface">
+              {isEditing ? t("accounts.sheet.editTitle") : t("accounts.sheet.createTitle")}
+            </SheetTitle>
+            <button
+              onClick={() => onOpenChange(false)}
+              className="p-2 hover:bg-surface-container-low rounded-lg transition-colors"
+            >
+              <span className="material-symbols-outlined text-on-surface-variant">close</span>
+            </button>
+          </SheetHeader>
 
-        {/* Form */}
-        <div className="flex-1 px-8 overflow-y-auto space-y-8 py-4">
-          <p className="text-sm text-on-surface-variant leading-relaxed">
-            {isEditing
-              ? t("accounts.sheet.editDescription")
-              : t("accounts.sheet.createDescription")}
-          </p>
+          {/* Form */}
+          <div className="flex-1 px-8 overflow-y-auto space-y-8 py-4">
+            <p className="text-sm text-on-surface-variant leading-relaxed">
+              {isEditing
+                ? t("accounts.sheet.editDescription")
+                : t("accounts.sheet.createDescription")}
+            </p>
 
-          <div className="space-y-6">
-            {/* Account Name */}
-            <div className="space-y-2">
-              <label className="text-xs font-bold text-on-surface-variant uppercase tracking-widest">{t("accounts.sheet.accountName")}</label>
-              <input
-                value={name}
-                onChange={(e) => { setName(e.target.value); clearError("name"); }}
-                className={cn(inputClass, errors.name && "ring-2 ring-error/30")}
-                placeholder={t("accounts.sheet.accountNamePlaceholder")}
-                type="text"
-              />
-              {errors.name && <p className="text-xs font-medium text-error">{errors.name}</p>}
-            </div>
-
-            {/* Account Type */}
-            <div className="space-y-2">
-              <label className="text-xs font-bold text-on-surface-variant uppercase tracking-widest">{t("accounts.sheet.accountType")}</label>
-              <div className="relative">
-                <select
-                  value={type}
-                  onChange={(e) => setType(e.target.value)}
-                  className={cn(inputClass, "appearance-none cursor-pointer")}
-                >
-                  {ACCOUNT_TYPES.map((at) => <option key={at.value} value={at.value}>{at.label}</option>)}
-                </select>
-                <span className="material-symbols-outlined absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-on-surface-variant text-sm">expand_more</span>
-              </div>
-            </div>
-
-            {/* Balance & Currency */}
-            <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-6">
+              {/* Account Name */}
               <div className="space-y-2">
-                <label className="text-xs font-bold text-on-surface-variant uppercase tracking-widest">
-                  {isEditing ? t("accounts.sheet.currentBalance") : t("accounts.sheet.initialBalance")}
-                </label>
+                <label className="text-xs font-bold text-on-surface-variant uppercase tracking-widest">{t("accounts.sheet.accountName")}</label>
                 <input
-                  value={balance}
-                  onChange={(e) => { setBalance(e.target.value.replace(/[^0-9.]/g, "")); clearError("balance"); }}
-                  className={cn(inputClass, errors.balance && "ring-2 ring-error/30")}
-                  placeholder="0.00"
+                  value={name}
+                  onChange={(e) => { setName(e.target.value); clearError("name"); }}
+                  className={cn(inputClass, errors.name && "ring-2 ring-error/30")}
+                  placeholder={t("accounts.sheet.accountNamePlaceholder")}
                   type="text"
-                  inputMode="decimal"
                 />
-                {errors.balance && <p className="text-xs font-medium text-error">{errors.balance}</p>}
+                {errors.name && <p className="text-xs font-medium text-error">{errors.name}</p>}
               </div>
+
+              {/* Account Type */}
               <div className="space-y-2">
-                <label className="text-xs font-bold text-on-surface-variant uppercase tracking-widest">{t("common.currency")}</label>
+                <label className="text-xs font-bold text-on-surface-variant uppercase tracking-widest">{t("accounts.sheet.accountType")}</label>
                 <div className="relative">
                   <select
-                    value={currency}
-                    onChange={(e) => setCurrency(e.target.value)}
+                    value={type}
+                    onChange={(e) => setType(e.target.value)}
                     className={cn(inputClass, "appearance-none cursor-pointer")}
                   >
-                    {CURRENCIES.map((c) => <option key={c}>{c}</option>)}
+                    {ACCOUNT_TYPES.map((at) => <option key={at.value} value={at.value}>{at.label}</option>)}
                   </select>
                   <span className="material-symbols-outlined absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-on-surface-variant text-sm">expand_more</span>
                 </div>
               </div>
-            </div>
 
-            {/* Account Status (edit only) */}
-            {isEditing && (
-              <div className="space-y-2">
-                <label className="text-xs font-bold text-on-surface-variant uppercase tracking-widest">{t("accounts.sheet.accountStatus")}</label>
-                <div className="flex gap-2">
-                  <button
-                    onClick={() => setStatus("active")}
-                    className={cn(
-                      "flex-1 py-3 px-4 rounded-lg text-sm font-bold transition-all",
-                      status === "active"
-                        ? "bg-primary-container text-on-primary"
-                        : "bg-surface-container-low text-on-surface-variant hover:bg-surface-container-high"
-                    )}
-                  >
-                    {t("common.active")}
-                  </button>
-                  <button
-                    onClick={() => setStatus("closed")}
-                    className={cn(
-                      "flex-1 py-3 px-4 rounded-lg text-sm font-bold transition-all",
-                      status === "closed"
-                        ? "bg-primary-container text-on-primary"
-                        : "bg-surface-container-low text-on-surface-variant hover:bg-surface-container-high"
-                    )}
-                  >
-                    {t("common.closed")}
-                  </button>
+              {/* Balance & Currency */}
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <label className="text-xs font-bold text-on-surface-variant uppercase tracking-widest">
+                    {isEditing ? t("accounts.sheet.currentBalance") : t("accounts.sheet.initialBalance")}
+                  </label>
+                  <input
+                    value={balance}
+                    onChange={(e) => { setBalance(e.target.value.replace(/[^0-9.]/g, "")); clearError("balance"); }}
+                    className={cn(inputClass, errors.balance && "ring-2 ring-error/30")}
+                    placeholder="0.00"
+                    type="text"
+                    inputMode="decimal"
+                  />
+                  {errors.balance && <p className="text-xs font-medium text-error">{errors.balance}</p>}
+                </div>
+                <div className="space-y-2">
+                  <label className="text-xs font-bold text-on-surface-variant uppercase tracking-widest">{t("common.currency")}</label>
+                  <div className="relative">
+                    <select
+                      value={currency}
+                      onChange={(e) => setCurrency(e.target.value)}
+                      className={cn(inputClass, "appearance-none cursor-pointer")}
+                    >
+                      {CURRENCIES.map((c) => <option key={c}>{c}</option>)}
+                    </select>
+                    <span className="material-symbols-outlined absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-on-surface-variant text-sm">expand_more</span>
+                  </div>
                 </div>
               </div>
-            )}
-          </div>
-        </div>
 
-        {/* Footer */}
-        <div className="px-8 py-8 border-t border-outline-variant/10 flex flex-col gap-3">
-          <button
-            onClick={handleSave}
-            disabled={isSaving}
-            className="w-full py-4 bg-primary-container text-on-primary font-bold text-sm rounded-lg hover:shadow-lg transition-all active:scale-[0.98] disabled:opacity-60"
-          >
-            {isSaving ? t("common.saving") : isEditing ? t("accounts.sheet.updateAccount") : t("accounts.sheet.saveAccount")}
-          </button>
-          <button
-            onClick={() => onOpenChange(false)}
-            className="w-full py-3 text-on-surface-variant font-bold text-sm rounded-lg hover:bg-surface-container-low transition-all"
-          >
-            {t("common.cancel")}
-          </button>
-        </div>
-      </SheetContent>
-    </Sheet>
+              {/* Default Account Toggle (edit only, active accounts) */}
+              {isEditing && !isClosed && (
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-bold text-on-surface-variant uppercase tracking-widest">{t("accounts.sheet.defaultAccount")}</label>
+                  <button
+                    type="button"
+                    onClick={() => setIsDefault(!isDefault)}
+                    className={cn(
+                      "w-12 h-6 rounded-full transition-colors duration-200 ease-in-out relative",
+                      isDefault ? "bg-primary-container" : "bg-surface-container-high"
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        "absolute top-0.5 left-0.5 w-5 h-5 bg-on-primary rounded-full transition-transform duration-200 ease-in-out",
+                        isDefault && "translate-x-6"
+                      )}
+                    />
+                  </button>
+                </div>
+              )}
+
+              {/* Account Status (edit only) */}
+              {isEditing && (
+                <div className="space-y-2">
+                  <label className="text-xs font-bold text-on-surface-variant uppercase tracking-widest">{t("accounts.sheet.accountStatus")}</label>
+                  {isClosed ? (
+                    <p className="text-sm text-on-surface-variant">
+                      {t("accounts.closedOn", { date: new Date(account!.closedAt!).toLocaleDateString(i18n.language, { month: "short", day: "numeric", year: "numeric" }) })}
+                    </p>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setCloseDialogOpen(true)}
+                      className="w-full py-3 px-4 rounded-lg text-sm font-bold border border-error/30 text-error hover:bg-error-container/20 transition-all"
+                    >
+                      {t("accounts.sheet.closeAccount")}
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Footer */}
+          <div className="px-8 py-8 border-t border-outline-variant/10 flex flex-col gap-3">
+            <button
+              onClick={handleSave}
+              disabled={isSaving}
+              className="w-full py-4 bg-primary-container text-on-primary font-bold text-sm rounded-lg hover:shadow-lg transition-all active:scale-[0.98] disabled:opacity-60"
+            >
+              {isSaving ? t("common.saving") : isEditing ? t("accounts.sheet.updateAccount") : t("accounts.sheet.saveAccount")}
+            </button>
+            <button
+              onClick={() => onOpenChange(false)}
+              className="w-full py-3 text-on-surface-variant font-bold text-sm rounded-lg hover:bg-surface-container-low transition-all"
+            >
+              {t("common.cancel")}
+            </button>
+          </div>
+        </SheetContent>
+      </Sheet>
+
+      {/* Close Account Dialog */}
+      {account && (
+        <CloseAccountDialog
+          open={closeDialogOpen}
+          onOpenChange={(v) => {
+            setCloseDialogOpen(v);
+            if (!v) onOpenChange(false);
+          }}
+          account={account}
+        />
+      )}
+    </>
   );
 }

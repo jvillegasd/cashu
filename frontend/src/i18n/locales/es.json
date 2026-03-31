@@ -192,12 +192,33 @@
       "validBalance": "Ingresa un saldo valido",
       "created": "Cuenta Creada",
       "updated": "Cuenta Actualizada",
-      "saveFailed": "Error al guardar la cuenta"
+      "saveFailed": "Error al guardar la cuenta",
+      "defaultAccount": "Cuenta Predeterminada",
+      "closeAccount": "Cerrar Cuenta"
+    },
+    "closedOn": "Cerrada {{date}}",
+    "closeDialog": {
+      "title": "Cerrar Cuenta?",
+      "selectDate": "Fecha efectiva de cierre",
+      "preview": "{{transactions}} transacciones y {{recurrent}} items recurrentes seran eliminados permanentemente.",
+      "noItems": "No se afectaran items.",
+      "confirm": "Cerrar Cuenta",
+      "success": "Cuenta Cerrada"
     },
     "deleteDialog": {
       "title": "Eliminar Cuenta?",
       "message": "Estas seguro de que deseas eliminar esta cuenta? Esta accion no se puede deshacer y afectara tus reportes.",
-      "deleted": "Cuenta Eliminada"
+      "deleted": "Cuenta Eliminada",
+      "selectMode": "Que deseas hacer con los items vinculados?",
+      "transferMode": "Transferir a otra cuenta",
+      "transferDescription": "Mover todas las transacciones e items recurrentes a otra cuenta",
+      "deleteMode": "Eliminar todo",
+      "deleteDescription": "Eliminar permanentemente todas las transacciones e items recurrentes vinculados",
+      "selectTarget": "Transferir a",
+      "itemCount": "Esta cuenta tiene {{transactions}} transacciones y {{recurrent}} items recurrentes.",
+      "deleteWarning": "Todos los items seran eliminados permanentemente. Esta accion no se puede deshacer.",
+      "confirmTransfer": "Transferir y Eliminar",
+      "confirmDelete": "Eliminar Todo"
     },
     "types": {
       "cash": "Efectivo",

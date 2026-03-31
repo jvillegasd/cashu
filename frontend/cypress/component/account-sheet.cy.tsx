@@ -16,6 +16,8 @@ const mockAccount: Account = {
   balance: 5200.50,
   currency: "USD",
   status: "active",
+  isDefault: false,
+  closedAt: null,
   lastUpdated: "2024-01-01",
 };
 

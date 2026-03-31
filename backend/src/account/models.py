@@ -1,6 +1,9 @@
 """Account domain database models."""
 
-from sqlalchemy import Numeric, String
+from datetime import datetime
+from typing import Optional
+
+from sqlalchemy import Boolean, DateTime, Numeric, String
 from sqlalchemy.orm import Mapped, mapped_column
 from src.tenant.models import TenantableBase
 
@@ -19,3 +22,7 @@ class Account(TenantableBase):
     status: Mapped[str] = mapped_column(
         String(20), nullable=False, default="active"
     )  # active, closed
+    is_default: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    closed_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True, default=None
+    )
