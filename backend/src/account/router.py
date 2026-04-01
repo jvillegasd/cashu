@@ -88,9 +88,7 @@ async def close_account_endpoint(
 
 
 @router.post("/{account_id}/reopen", response_model=AccountOut)
-async def reopen_account_endpoint(
-    account_id: int, uow: TenantableUnitOfWorkDependency
-):
+async def reopen_account_endpoint(account_id: int, uow: TenantableUnitOfWorkDependency):
     account = await reopen_account(account_id, uow)
     return AccountOut.model_validate(account, from_attributes=True)
 

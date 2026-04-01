@@ -62,9 +62,7 @@ async def reassign_default(current_account_id: int, uow: IUnitOfWork) -> None:
         await uow.accounts.update_by_id(other.id, is_default=True)
 
 
-async def close_account(
-    account_id: int, closed_at: date, uow: IUnitOfWork
-) -> Account:
+async def close_account(account_id: int, closed_at: date, uow: IUnitOfWork) -> Account:
     """Close an account. Nothing is deleted — just marks as read-only."""
     account = await uow.accounts.get_by_id(account_id)
     if account.status == "closed":
@@ -90,9 +88,7 @@ async def reopen_account(account_id: int, uow: IUnitOfWork) -> Account:
     if account.status != "closed":
         raise AccountNotClosed()
 
-    return await uow.accounts.update_by_id(
-        account_id, status="active", closed_at=None
-    )
+    return await uow.accounts.update_by_id(account_id, status="active", closed_at=None)
 
 
 async def delete_account_preview(account_id: int, uow: IUnitOfWork) -> dict:
