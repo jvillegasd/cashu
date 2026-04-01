@@ -166,6 +166,23 @@ class TransactionRepository(TenantableRepository[Transaction]):
         result = await self._session.execute(stmt)
         return list(result.scalars().all())
 
+    async def unlink_recurrent_ids(self, recurrent_ids: list[int]) -> int:
+        """Set recurrent_id to NULL on transactions referencing given recurrent IDs."""
+        if not recurrent_ids:
+            return 0
+        stmt = (
+            update(Transaction)
+            .where(
+                Transaction.recurrent_id.in_(recurrent_ids),
+                Transaction.tenant_id == self._tenant_id,
+                Transaction.deleted_at.is_(None),
+            )
+            .values(recurrent_id=None)
+        )
+        result = await self._session.execute(stmt)
+        await self._session.flush()
+        return result.rowcount
+
     @staticmethod
     def _month_range(month: date) -> tuple[date, date]:
         last_day = monthrange(month.year, month.month)[1]

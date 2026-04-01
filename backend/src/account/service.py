@@ -93,13 +93,16 @@ async def close_account(account_id: int, closed_at: date, uow: IUnitOfWork) -> d
         await uow.transactions.hard_delete_by_id(tx_id)
         deleted_tx += 1
 
-    # 4. Hard-delete recurrent items
+    # 4. Unlink recurrent references from surviving transactions
+    await uow.transactions.unlink_recurrent_ids(recurrent_ids)
+
+    # 5. Hard-delete recurrent items
     deleted_rec = 0
     for rec_id in recurrent_ids:
         await uow.recurrent_transactions.hard_delete_by_id(rec_id)
         deleted_rec += 1
 
-    # 5. Update account status and closed_at
+    # 6. Update account status and closed_at
     was_default = account.is_default
     updated = await uow.accounts.update_by_id(
         account_id, status="closed", closed_at=closed_at
