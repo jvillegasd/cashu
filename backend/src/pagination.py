@@ -98,7 +98,7 @@ class PaginationResponse(BaseModel, Generic[T]):
     page: int = Field(description="Current page number")
     page_size: int = Field(description="Number of items per page")
 
-    @computed_field
+    @computed_field  # type: ignore[prop-decorator]
     @property
     def total_pages(self) -> int:
         """
@@ -111,7 +111,7 @@ class PaginationResponse(BaseModel, Generic[T]):
             return 1
         return ceil(self.total / self.page_size) if self.total > 0 else 0
 
-    @computed_field
+    @computed_field  # type: ignore[prop-decorator]
     @property
     def has_next(self) -> bool:
         """
@@ -124,7 +124,7 @@ class PaginationResponse(BaseModel, Generic[T]):
             return False
         return self.page < self.total_pages
 
-    @computed_field
+    @computed_field  # type: ignore[prop-decorator]
     @property
     def has_prev(self) -> bool:
         """

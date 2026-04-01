@@ -1,10 +1,16 @@
 """Budget allocation domain database models."""
 
+from __future__ import annotations
+
 from datetime import date
+from typing import TYPE_CHECKING
 
 from sqlalchemy import Date, ForeignKey, Integer, Numeric, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from src.tenant.models import TenantableBase
+
+if TYPE_CHECKING:
+    from src.category.models import Category
 
 
 class Budget(TenantableBase):

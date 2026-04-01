@@ -15,7 +15,7 @@ class ResponseTimeMiddleware(BaseHTTPMiddleware):
         process_time = time.time() - start_time
         process_time_to_ms = process_time * 1000
         response.headers["X-Response-Time"] = f"{process_time_to_ms:.2f}ms"
-        return response
+        return response  # type: ignore[no-any-return]
 
 
 class SecurityHeadersMiddleware(BaseHTTPMiddleware):
@@ -56,4 +56,4 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
                 "max-age=31536000; includeSubDomains; preload"
             )
 
-        return response
+        return response  # type: ignore[no-any-return]

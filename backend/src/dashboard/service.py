@@ -10,7 +10,7 @@ from src.dashboard.schemas import (
 )
 from src.pagination import PaginationParams
 from src.schemas import QueryFilter
-from src.unit_of_work import IUnitOfWork
+from src.interfaces import IUnitOfWork
 
 eq = BRACKET_OPERATORS["[eq]"]
 ge = BRACKET_OPERATORS["[ge]"]

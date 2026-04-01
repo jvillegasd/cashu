@@ -1,11 +1,18 @@
 """Recurrent transaction domain database models."""
 
+from __future__ import annotations
+
 from datetime import date
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
 
 from sqlalchemy import Date, ForeignKey, Integer, Numeric, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from src.tenant.models import TenantableBase
+
+if TYPE_CHECKING:
+    from src.account.models import Account
+    from src.category.models import Category
+    from src.transaction.models import Transaction
 
 
 class RecurrentTransaction(TenantableBase):

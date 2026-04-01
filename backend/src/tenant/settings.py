@@ -19,4 +19,4 @@ class TenantSettings(BaseSettings):
     INVITATION_EXPIRATION_MINUTES: int = 10080
 
 
-tenant_settings = TenantSettings()  # type: ignore[call-arg]
+tenant_settings = TenantSettings()

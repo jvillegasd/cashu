@@ -237,7 +237,7 @@ class BaseRepository(Generic[T]):
         )
         result = await self._session.execute(stmt)
         await self._session.flush()
-        return result.rowcount
+        return result.rowcount  # type: ignore[attr-defined, no-any-return]
 
     async def bulk_create(self, values: List[dict[str, Any]]) -> List[T]:
         """
@@ -768,9 +768,9 @@ class BaseRepository(Generic[T]):
         """
         op_args_numbers: int = len(signature(raw_filter.operation).parameters)
         if op_args_numbers == 2 and raw_filter.value is not None:
-            return raw_filter.operation(column, raw_filter.value)
+            return raw_filter.operation(column, raw_filter.value)  # type: ignore[no-any-return]
 
-        return raw_filter.operation(column)
+        return raw_filter.operation(column)  # type: ignore[no-any-return]
 
     def _construct_join_condition(
         self, relation_model: type[Base]
@@ -795,13 +795,13 @@ class BaseRepository(Generic[T]):
 
         for fk in main_table.foreign_keys:
             if fk.column.table == relation_table:
-                return getattr(self.model_class, fk.parent.name) == getattr(
+                return getattr(self.model_class, fk.parent.name) == getattr(  # type: ignore[no-any-return]
                     relation_model, fk.column.name
                 )
 
         for fk in relation_table.foreign_keys:
             if fk.column.table == main_table:
-                return getattr(relation_model, fk.parent.name) == getattr(
+                return getattr(relation_model, fk.parent.name) == getattr(  # type: ignore[no-any-return]
                     self.model_class, fk.column.name
                 )
 

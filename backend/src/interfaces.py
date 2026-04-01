@@ -7,10 +7,17 @@ implementations, ensuring consistent behavior across the codebase.
 
 from abc import ABC, abstractmethod
 
+from src.account.repositories import AccountRepository
 from src.auth.repositories import (
     AuthRefreshTokenRepository,
     AuthUserRepository,
     UserSettingRepository,
+)
+from src.budget_allocation.repositories import BudgetRepository
+from src.category.repositories import CategoryGroupRepository, CategoryRepository
+from src.recurrent.repositories import (
+    RecurrentPaymentRepository,
+    RecurrentTransactionRepository,
 )
 from src.security.repositories import (
     SecurityPermissionRepository,
@@ -22,6 +29,7 @@ from src.tenant.repositories import (
     TenantInvitationRepository,
     TenantRepository,
 )
+from src.transaction.repositories import TransactionRepository
 
 
 class IUnitOfWork(ABC):
@@ -156,4 +164,46 @@ class IUnitOfWork(ABC):
     @abstractmethod
     def tenant_invitations(self) -> TenantInvitationRepository:
         """Lazy-loaded repository for tenant invitations."""
+        pass
+
+    @property
+    @abstractmethod
+    def accounts(self) -> AccountRepository:
+        """Lazy-loaded repository for accounts."""
+        pass
+
+    @property
+    @abstractmethod
+    def category_groups(self) -> CategoryGroupRepository:
+        """Lazy-loaded repository for category groups."""
+        pass
+
+    @property
+    @abstractmethod
+    def categories(self) -> CategoryRepository:
+        """Lazy-loaded repository for categories."""
+        pass
+
+    @property
+    @abstractmethod
+    def transactions(self) -> TransactionRepository:
+        """Lazy-loaded repository for transactions."""
+        pass
+
+    @property
+    @abstractmethod
+    def recurrent_transactions(self) -> RecurrentTransactionRepository:
+        """Lazy-loaded repository for recurrent transactions."""
+        pass
+
+    @property
+    @abstractmethod
+    def recurrent_payments(self) -> RecurrentPaymentRepository:
+        """Lazy-loaded repository for recurrent payments."""
+        pass
+
+    @property
+    @abstractmethod
+    def budgets(self) -> BudgetRepository:
+        """Lazy-loaded repository for budgets."""
         pass

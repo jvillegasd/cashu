@@ -2,6 +2,7 @@
 
 from datetime import date, timedelta
 from decimal import Decimal
+from typing import Any
 
 from sqlalchemy import case, delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -11,7 +12,7 @@ from src.tenant.repositories import TenantableRepository
 from src.transaction.models import Transaction
 
 
-def _not_hidden() -> list:
+def _not_hidden() -> list[Any]:
     """Conditions to exclude hidden categories and category groups."""
     return [
         or_(Category.hidden.is_(False), Category.hidden.is_(None)),
@@ -19,7 +20,7 @@ def _not_hidden() -> list:
     ]
 
 
-def _not_expired(today: date) -> list:
+def _not_expired(today: date) -> list[Any]:
     """Condition to exclude recurrent items past their end_date."""
     return [
         or_(
@@ -118,7 +119,7 @@ class RecurrentTransactionRepository(TenantableRepository[RecurrentTransaction])
             )
         )
         result = await self._session.execute(stmt)
-        return result.scalar_one()
+        return result.scalar_one()  # type: ignore[no-any-return]
 
     async def count_by_account(self, account_id: int) -> int:
         """Count non-deleted recurrent items for an account."""
@@ -145,7 +146,7 @@ class RecurrentTransactionRepository(TenantableRepository[RecurrentTransaction])
         )
         result = await self._session.execute(stmt)
         await self._session.flush()
-        return result.rowcount
+        return result.rowcount  # type: ignore[attr-defined, no-any-return]
 
     async def get_ids_by_account(self, account_id: int) -> list[int]:
         """Get all non-deleted recurrent transaction IDs for an account."""
@@ -211,7 +212,7 @@ class RecurrentPaymentRepository(TenantableRepository[RecurrentPayment]):
         )
         result = await self._session.execute(stmt)
         await self._session.flush()
-        return result.rowcount
+        return result.rowcount  # type: ignore[attr-defined, no-any-return]
 
     async def bulk_hard_delete_by_recurrent_ids(self, recurrent_ids: list[int]) -> int:
         """Hard-delete all payment records linked to given recurrent IDs."""
@@ -223,4 +224,4 @@ class RecurrentPaymentRepository(TenantableRepository[RecurrentPayment]):
         )
         result = await self._session.execute(stmt)
         await self._session.flush()
-        return result.rowcount
+        return result.rowcount  # type: ignore[attr-defined, no-any-return]

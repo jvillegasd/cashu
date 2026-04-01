@@ -1,8 +1,9 @@
 """Budget allocation domain business logic."""
 
 from datetime import date
-from typing import List
+from typing import Any, List
 
+from src.budget_allocation.models import Budget
 from src.budget_allocation.schemas import (
     BudgetCopyIn,
     BudgetSummaryCategory,
@@ -28,7 +29,7 @@ async def get_budget_summary(month: date, uow: IUnitOfWork) -> BudgetSummaryOut:
     # 1. Get visible categories with group info
     groups = await uow.category_groups.find_visible()
 
-    all_categories: list[dict] = []
+    all_categories: list[dict[str, Any]] = []
     for g in groups.items:
         for c in g.categories:
             if c.hidden:
@@ -119,7 +120,7 @@ async def get_budget_summary(month: date, uow: IUnitOfWork) -> BudgetSummaryOut:
     )
 
 
-async def copy_budget(data: BudgetCopyIn, uow: IUnitOfWork) -> List:
+async def copy_budget(data: BudgetCopyIn, uow: IUnitOfWork) -> List[Budget]:
     """Copy budget values from one month to another.
 
     If overwrite is False, skips categories that already have a budget in the target month.

@@ -106,4 +106,4 @@ class UserSetting(Base):
     user: Mapped["AuthUser"] = relationship("AuthUser")
 
     def __repr__(self) -> str:
-        return f"UserSetting(user_id={self.user_id!r}, timezone={self.timezone!r}, language={self.language!r})"
+        return f"UserSetting(user_id={self.user_id!r}, language={self.language!r})"
