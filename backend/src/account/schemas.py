@@ -39,20 +39,10 @@ class AccountOut(Schema):
 
 class AccountCloseIn(Schema):
     closed_at: date
-    mode: Literal["transfer", "delete"]
-    target_account_id: Optional[int] = None
-
-
-class AccountClosePreviewOut(Schema):
-    transactions_count: int
-    recurrent_count: int
 
 
 class AccountCloseOut(Schema):
     account: AccountOut
-    deleted_transactions: int
-    transferred_recurrent: int
-    deleted_recurrent: int
 
 
 class AccountDeleteIn(Schema):

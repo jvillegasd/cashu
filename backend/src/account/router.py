@@ -1,14 +1,12 @@
 """Account domain API endpoints."""
 
-from datetime import date
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, status
 from src.account.dependencies import AccountFilterSet
 from src.account.schemas import (
     AccountCloseIn,
     AccountCloseOut,
-    AccountClosePreviewOut,
     AccountCreateIn,
     AccountDeleteIn,
     AccountDeleteOut,
@@ -18,10 +16,10 @@ from src.account.schemas import (
 )
 from src.account.service import (
     close_account,
-    close_account_preview,
     create_account,
     delete_account,
     delete_account_preview,
+    reopen_account,
     update_account,
 )
 from src.dependencies import (
@@ -79,29 +77,22 @@ async def update_account_endpoint(
     return AccountOut.model_validate(account, from_attributes=True)
 
 
-@router.get("/{account_id}/close-preview", response_model=AccountClosePreviewOut)
-async def close_account_preview_endpoint(
-    account_id: int,
-    uow: TenantableUnitOfWorkDependency,
-    closed_at: date = Query(...),
-):
-    result = await close_account_preview(account_id, closed_at, uow)
-    return AccountClosePreviewOut(**result)
-
-
 @router.post("/{account_id}/close", response_model=AccountCloseOut)
 async def close_account_endpoint(
     account_id: int, data: AccountCloseIn, uow: TenantableUnitOfWorkDependency
 ):
-    result = await close_account(
-        account_id, data.closed_at, data.mode, data.target_account_id, uow
-    )
+    account = await close_account(account_id, data.closed_at, uow)
     return AccountCloseOut(
-        account=AccountOut.model_validate(result["account"], from_attributes=True),
-        deleted_transactions=result["deleted_transactions"],
-        transferred_recurrent=result["transferred_recurrent"],
-        deleted_recurrent=result["deleted_recurrent"],
+        account=AccountOut.model_validate(account, from_attributes=True),
     )
+
+
+@router.post("/{account_id}/reopen", response_model=AccountOut)
+async def reopen_account_endpoint(
+    account_id: int, uow: TenantableUnitOfWorkDependency
+):
+    account = await reopen_account(account_id, uow)
+    return AccountOut.model_validate(account, from_attributes=True)
 
 
 @router.get("/{account_id}/delete-preview", response_model=AccountDeletePreviewOut)

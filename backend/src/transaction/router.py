@@ -121,6 +121,14 @@ async def update_transaction(
     old_recurrent_id = old.recurrent_id
     old_account_id = old.account_id
 
+    # Validate new account is not closed (if account_id is changing)
+    update_data = data.model_dump(exclude_unset=True)
+    new_account_id = update_data.get("account_id")
+    if new_account_id and new_account_id != old_account_id:
+        new_account = await uow.accounts.get_by_id(new_account_id)
+        if new_account.status == "closed":
+            raise AccountClosed()
+
     transaction = await uow.transactions.update_by_id(
         transaction_id, **data.model_dump(exclude_unset=True)
     )

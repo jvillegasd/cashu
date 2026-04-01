@@ -194,21 +194,16 @@
       "updated": "Account Updated",
       "saveFailed": "Failed to save account",
       "defaultAccount": "Default Account",
-      "closeAccount": "Close Account"
+      "closeAccount": "Close Account",
+      "reopenAccount": "Reopen Account",
+      "reopened": "Account Reopened"
     },
     "closedOn": "Closed {{date}}",
     "closeDialog": {
       "title": "Close Account?",
       "selectDate": "Effective closure date",
       "preview": "{{transactions}} transactions after this date will be deleted. {{recurrent}} recurrent items are linked to this account.",
-      "noItems": "No items will be affected.",
-      "selectMode": "What would you like to do with affected items?",
-      "transferMode": "Transfer to another account",
-      "transferDescription": "Move recurrent items to another account",
-      "deleteMode": "Delete everything",
-      "deleteDescription": "Permanently remove all recurrent items linked to this account",
-      "selectTarget": "Transfer to",
-      "deleteWarning": "All affected items will be permanently deleted. This cannot be undone.",
+      "message": "This account will be marked as closed. All transactions and balance history will remain intact. The account will no longer appear when creating or editing transactions.",
       "confirm": "Close Account",
       "success": "Account Closed"
     },

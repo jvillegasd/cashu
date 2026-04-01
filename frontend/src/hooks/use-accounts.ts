@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import apiClient from "@/lib/api-client";
-import type { PaginatedResponse, ApiAccount, ApiClosePreview, ApiCloseResult, ApiDeletePreview, ApiDeleteResult } from "@/types/api";
+import type { PaginatedResponse, ApiAccount, ApiCloseResult, ApiDeletePreview, ApiDeleteResult } from "@/types/api";
 import type { Account, AccountGroup } from "@/types";
 
 interface AccountFilters {
@@ -107,33 +107,23 @@ export function useDeleteAccount() {
   });
 }
 
-/** Preview close account impact. */
-export function useCloseAccountPreview(id: number, closedAt: string | null) {
-  return useQuery({
-    queryKey: ["accounts", id, "close-preview", closedAt],
-    queryFn: () =>
-      apiClient.get<ApiClosePreview>(`/accounts/${id}/close-preview`, {
-        params: { closed_at: closedAt },
-      }),
-    enabled: !!id && !!closedAt,
-  });
-}
-
-/** Close an account. */
+/** Close an account (mark as read-only). */
 export function useCloseAccount() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, closedAt, mode, targetAccountId }: { id: number; closedAt: string; mode: "transfer" | "delete"; targetAccountId?: number }) =>
-      apiClient.post<ApiCloseResult>(`/accounts/${id}/close`, {
-        closed_at: closedAt,
-        mode,
-        target_account_id: targetAccountId,
-      }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["accounts"] });
-      qc.invalidateQueries({ queryKey: ["transactions"] });
-      qc.invalidateQueries({ queryKey: ["recurrent"] });
-    },
+    mutationFn: ({ id, closedAt }: { id: number; closedAt: string }) =>
+      apiClient.post<ApiCloseResult>(`/accounts/${id}/close`, { closed_at: closedAt }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["accounts"] }),
+  });
+}
+
+/** Reopen a closed account. */
+export function useReopenAccount() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) =>
+      apiClient.post<ApiAccount>(`/accounts/${id}/reopen`, {}),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["accounts"] }),
   });
 }
 

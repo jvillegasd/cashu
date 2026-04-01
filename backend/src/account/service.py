@@ -4,6 +4,7 @@ from datetime import date
 
 from src.account.exceptions import (
     AccountAlreadyClosed,
+    AccountNotClosed,
     CannotDeleteLastAccount,
     CannotTransferToSameAccount,
     CannotUnsetDefault,
@@ -61,90 +62,37 @@ async def reassign_default(current_account_id: int, uow: IUnitOfWork) -> None:
         await uow.accounts.update_by_id(other.id, is_default=True)
 
 
-async def close_account_preview(
-    account_id: int, closed_at: date, uow: IUnitOfWork
-) -> dict:
-    """Preview the impact of closing an account."""
-    await uow.accounts.get_by_id(account_id)
-    tx_count = await uow.transactions.count_by_account_after_date(account_id, closed_at)
-    rec_count = await uow.recurrent_transactions.count_by_account(account_id)
-    return {"transactions_count": tx_count, "recurrent_count": rec_count}
-
-
 async def close_account(
-    account_id: int,
-    closed_at: date,
-    mode: str,
-    target_account_id: int | None,
-    uow: IUnitOfWork,
-) -> dict:
-    """Close an account.
-
-    Post-date transactions are always hard-deleted.
-    Recurrent items are either transferred (mode=transfer) or hard-deleted (mode=delete).
-    """
+    account_id: int, closed_at: date, uow: IUnitOfWork
+) -> Account:
+    """Close an account. Nothing is deleted — just marks as read-only."""
     account = await uow.accounts.get_by_id(account_id)
     if account.status == "closed":
         raise AccountAlreadyClosed()
 
-    tx_ids_after = await uow.transactions.get_ids_by_account_after_date(
-        account_id, closed_at
-    )
-    recurrent_ids = await uow.recurrent_transactions.get_ids_by_account(account_id)
-
-    result = {
-        "transferred_recurrent": 0,
-        "deleted_transactions": 0,
-        "deleted_recurrent": 0,
-    }
-
-    # 1. Always hard-delete post-date transactions
-    # First clean up recurrent payments that reference these transactions
-    await uow.recurrent_payments.bulk_hard_delete_by_transaction_ids(tx_ids_after)
-    for tx_id in tx_ids_after:
-        await uow.transactions.hard_delete_by_id(tx_id)
-    result["deleted_transactions"] = len(tx_ids_after)
-
-    # 2. Handle recurrent items based on mode
-    if mode == "transfer" and recurrent_ids:
-        if not target_account_id:
-            raise TargetAccountNotFound()
-        if target_account_id == account_id:
-            raise CannotTransferToSameAccount()
-        target = await uow.accounts.get_by_id(target_account_id)
-        if target.status == "closed":
-            raise TargetAccountClosed()
-
-        result["transferred_recurrent"] = (
-            await uow.recurrent_transactions.bulk_update_account(
-                account_id, target_account_id
-            )
-        )
-
-    elif mode == "delete" and recurrent_ids:
-        # Clean up recurrent payments, unlink surviving transactions, then delete
-        await uow.recurrent_payments.bulk_hard_delete_by_recurrent_ids(recurrent_ids)
-        await uow.transactions.unlink_recurrent_ids(recurrent_ids)
-        for rec_id in recurrent_ids:
-            await uow.recurrent_transactions.hard_delete_by_id(rec_id)
-        result["deleted_recurrent"] = len(recurrent_ids)
-
-    # Update account status and closed_at
     was_default = account.is_default
-    await uow.accounts.update_by_id(account_id, status="closed", closed_at=closed_at)
+    updated = await uow.accounts.update_by_id(
+        account_id, status="closed", closed_at=closed_at
+    )
 
-    # Recalculate balance from remaining transactions
-    await recalculate_balance(account_id, uow)
-
-    # Reassign default if needed
     if was_default:
         await uow.accounts.update_by_id(account_id, is_default=False)
         other = await uow.accounts.find_oldest_active(exclude_id=account_id)
         if other:
             await uow.accounts.update_by_id(other.id, is_default=True)
 
-    updated = await uow.accounts.get_by_id(account_id)
-    return {"account": updated, **result}
+    return await uow.accounts.get_by_id(account_id)
+
+
+async def reopen_account(account_id: int, uow: IUnitOfWork) -> Account:
+    """Reopen a closed account."""
+    account = await uow.accounts.get_by_id(account_id)
+    if account.status != "closed":
+        raise AccountNotClosed()
+
+    return await uow.accounts.update_by_id(
+        account_id, status="active", closed_at=None
+    )
 
 
 async def delete_account_preview(account_id: int, uow: IUnitOfWork) -> dict:

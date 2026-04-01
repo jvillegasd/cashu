@@ -194,21 +194,16 @@
       "updated": "Cuenta Actualizada",
       "saveFailed": "Error al guardar la cuenta",
       "defaultAccount": "Cuenta Predeterminada",
-      "closeAccount": "Cerrar Cuenta"
+      "closeAccount": "Cerrar Cuenta",
+      "reopenAccount": "Reabrir Cuenta",
+      "reopened": "Cuenta Reabierta"
     },
     "closedOn": "Cerrada {{date}}",
     "closeDialog": {
       "title": "Cerrar Cuenta?",
       "selectDate": "Fecha efectiva de cierre",
       "preview": "{{transactions}} transacciones posteriores a esta fecha seran eliminadas. {{recurrent}} items recurrentes estan vinculados a esta cuenta.",
-      "noItems": "No se afectaran items.",
-      "selectMode": "Que deseas hacer con los items afectados?",
-      "transferMode": "Transferir a otra cuenta",
-      "transferDescription": "Mover items recurrentes a otra cuenta",
-      "deleteMode": "Eliminar todo",
-      "deleteDescription": "Eliminar permanentemente todos los items recurrentes vinculados a esta cuenta",
-      "selectTarget": "Transferir a",
-      "deleteWarning": "Todos los items afectados seran eliminados permanentemente. Esta accion no se puede deshacer.",
+      "message": "Esta cuenta sera marcada como cerrada. Todas las transacciones e historial de saldo permaneceran intactos. La cuenta ya no aparecera al crear o editar transacciones.",
       "confirm": "Cerrar Cuenta",
       "success": "Cuenta Cerrada"
     },

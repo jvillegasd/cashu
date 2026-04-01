@@ -23,11 +23,6 @@ export interface ApiAccount {
   updated_at: string | null;
 }
 
-export interface ApiClosePreview {
-  transactions_count: number;
-  recurrent_count: number;
-}
-
 export interface ApiDeletePreview {
   transactions_count: number;
   recurrent_count: number;
@@ -35,9 +30,6 @@ export interface ApiDeletePreview {
 
 export interface ApiCloseResult {
   account: ApiAccount;
-  deleted_transactions: number;
-  transferred_recurrent: number;
-  deleted_recurrent: number;
 }
 
 export interface ApiDeleteResult {

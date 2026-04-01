@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { useCreateAccount, useUpdateAccount } from "@/hooks/use-accounts";
+import { useCreateAccount, useUpdateAccount, useReopenAccount } from "@/hooks/use-accounts";
 import { CloseAccountDialog } from "@/components/accounts/close-account-dialog";
 import type { Account } from "@/types";
 
@@ -56,7 +56,8 @@ export function AccountSheet({ open, onOpenChange, account }: AccountSheetProps)
   const isClosed = account?.status === "closed";
   const createAccount = useCreateAccount();
   const updateAccount = useUpdateAccount();
-  const isSaving = createAccount.isPending || updateAccount.isPending;
+  const reopenAccountMutation = useReopenAccount();
+  const isSaving = createAccount.isPending || updateAccount.isPending || reopenAccountMutation.isPending;
 
   const ACCOUNT_TYPES = [
     { value: "Cash", label: t("accounts.types.cash") },
@@ -231,9 +232,25 @@ export function AccountSheet({ open, onOpenChange, account }: AccountSheetProps)
                 <div className="space-y-2">
                   <label className="text-xs font-bold text-on-surface-variant uppercase tracking-widest">{t("accounts.sheet.accountStatus")}</label>
                   {isClosed ? (
-                    <p className="text-sm text-on-surface-variant">
-                      {t("accounts.closedOn", { date: new Date(account!.closedAt!).toLocaleDateString(i18n.language, { month: "short", day: "numeric", year: "numeric" }) })}
-                    </p>
+                    <div className="space-y-2">
+                      <p className="text-sm text-on-surface-variant">
+                        {t("accounts.closedOn", { date: new Date(account!.closedAt!).toLocaleDateString(i18n.language, { month: "short", day: "numeric", year: "numeric" }) })}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          reopenAccountMutation.mutate(account!.id, {
+                            onSuccess: () => {
+                              onOpenChange(false);
+                              showSuccessToast(t, t("accounts.sheet.reopened"), account!.name);
+                            },
+                          });
+                        }}
+                        className="w-full py-3 px-4 rounded-lg text-sm font-bold border border-primary-container/30 text-primary hover:bg-primary-container/10 transition-all"
+                      >
+                        {t("accounts.sheet.reopenAccount")}
+                      </button>
+                    </div>
                   ) : (
                     <button
                       type="button"
