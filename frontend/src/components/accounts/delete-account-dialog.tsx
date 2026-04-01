@@ -33,8 +33,8 @@ export function DeleteAccountDialog({ open, onOpenChange, account }: DeleteAccou
     deleteAccount.mutate(
       {
         id: account.id,
-        mode,
-        targetAccountId: mode === "transfer" ? Number(targetId) : undefined,
+        mode: effectiveMode,
+        targetAccountId: effectiveMode === "transfer" ? Number(targetId) : undefined,
       },
       {
         onSuccess: () => {
@@ -57,8 +57,9 @@ export function DeleteAccountDialog({ open, onOpenChange, account }: DeleteAccou
 
   if (!account) return null;
 
-  const canConfirm = mode === "delete" || (mode === "transfer" && targetId);
   const hasItems = preview && (preview.transactions_count > 0 || preview.recurrent_count > 0);
+  const effectiveMode = hasItems ? mode : "delete";
+  const canConfirm = effectiveMode === "delete" || (effectiveMode === "transfer" && !!targetId);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -170,7 +171,7 @@ export function DeleteAccountDialog({ open, onOpenChange, account }: DeleteAccou
             >
               {deleteAccount.isPending
                 ? t("common.saving")
-                : mode === "transfer"
+                : effectiveMode === "transfer"
                   ? t("accounts.deleteDialog.confirmTransfer")
                   : t("accounts.deleteDialog.confirmDelete")}
             </button>
