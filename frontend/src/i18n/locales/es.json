@@ -202,6 +202,13 @@
       "selectDate": "Fecha efectiva de cierre",
       "preview": "{{transactions}} transacciones y {{recurrent}} items recurrentes seran eliminados permanentemente.",
       "noItems": "No se afectaran items.",
+      "selectMode": "Que deseas hacer con los items afectados?",
+      "transferMode": "Transferir a otra cuenta",
+      "transferDescription": "Mover transacciones posteriores e items recurrentes a otra cuenta",
+      "deleteMode": "Eliminar todo",
+      "deleteDescription": "Eliminar permanentemente todas las transacciones e items recurrentes afectados",
+      "selectTarget": "Transferir a",
+      "deleteWarning": "Todos los items afectados seran eliminados permanentemente. Esta accion no se puede deshacer.",
       "confirm": "Cerrar Cuenta",
       "success": "Cuenta Cerrada"
     },

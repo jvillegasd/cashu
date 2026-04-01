@@ -123,8 +123,12 @@ export function useCloseAccountPreview(id: number, closedAt: string | null) {
 export function useCloseAccount() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, closedAt }: { id: number; closedAt: string }) =>
-      apiClient.post<ApiCloseResult>(`/accounts/${id}/close`, { closed_at: closedAt }),
+    mutationFn: ({ id, closedAt, mode, targetAccountId }: { id: number; closedAt: string; mode: "transfer" | "delete"; targetAccountId?: number }) =>
+      apiClient.post<ApiCloseResult>(`/accounts/${id}/close`, {
+        closed_at: closedAt,
+        mode,
+        target_account_id: targetAccountId,
+      }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["accounts"] });
       qc.invalidateQueries({ queryKey: ["transactions"] });

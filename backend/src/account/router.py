@@ -93,9 +93,13 @@ async def close_account_preview_endpoint(
 async def close_account_endpoint(
     account_id: int, data: AccountCloseIn, uow: TenantableUnitOfWorkDependency
 ):
-    result = await close_account(account_id, data.closed_at, uow)
+    result = await close_account(
+        account_id, data.closed_at, data.mode, data.target_account_id, uow
+    )
     return AccountCloseOut(
         account=AccountOut.model_validate(result["account"], from_attributes=True),
+        transferred_transactions=result["transferred_transactions"],
+        transferred_recurrent=result["transferred_recurrent"],
         deleted_transactions=result["deleted_transactions"],
         deleted_recurrent=result["deleted_recurrent"],
     )

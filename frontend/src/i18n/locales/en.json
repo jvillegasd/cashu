@@ -202,6 +202,13 @@
       "selectDate": "Effective closure date",
       "preview": "{{transactions}} transactions and {{recurrent}} recurrent items will be permanently deleted.",
       "noItems": "No items will be affected.",
+      "selectMode": "What would you like to do with affected items?",
+      "transferMode": "Transfer to another account",
+      "transferDescription": "Move post-date transactions and recurrent items to another account",
+      "deleteMode": "Delete everything",
+      "deleteDescription": "Permanently remove all affected transactions and recurrent items",
+      "selectTarget": "Transfer to",
+      "deleteWarning": "All affected items will be permanently deleted. This cannot be undone.",
       "confirm": "Close Account",
       "success": "Account Closed"
     },

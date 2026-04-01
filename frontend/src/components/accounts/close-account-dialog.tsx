@@ -4,7 +4,8 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { toast } from "sonner";
-import { useCloseAccountPreview, useCloseAccount } from "@/hooks/use-accounts";
+import { cn } from "@/lib/utils";
+import { useAllAccounts, useCloseAccountPreview, useCloseAccount } from "@/hooks/use-accounts";
 import type { Account } from "@/types";
 
 interface CloseAccountDialogProps {
@@ -16,13 +17,28 @@ interface CloseAccountDialogProps {
 export function CloseAccountDialog({ open, onOpenChange, account }: CloseAccountDialogProps) {
   const { t } = useTranslation();
   const [closedAt, setClosedAt] = useState(new Date().toISOString().split("T")[0]);
+  const [mode, setMode] = useState<"transfer" | "delete">("transfer");
+  const [targetId, setTargetId] = useState<string>("");
   const closeAccount = useCloseAccount();
 
+  const { data: allAccounts = [] } = useAllAccounts();
   const { data: preview } = useCloseAccountPreview(account.id, closedAt);
+
+  const otherActiveAccounts = allAccounts.filter(
+    (a) => a.id !== account.id && a.status === "active"
+  );
+
+  const hasItems = preview && (preview.transactions_count > 0 || preview.recurrent_count > 0);
+  const canConfirm = !hasItems || mode === "delete" || (mode === "transfer" && targetId);
 
   function handleConfirm() {
     closeAccount.mutate(
-      { id: account.id, closedAt },
+      {
+        id: account.id,
+        closedAt,
+        mode,
+        targetAccountId: mode === "transfer" ? Number(targetId) : undefined,
+      },
       {
         onSuccess: () => {
           onOpenChange(false);
@@ -41,8 +57,6 @@ export function CloseAccountDialog({ open, onOpenChange, account }: CloseAccount
       }
     );
   }
-
-  const hasItems = preview && (preview.transactions_count > 0 || preview.recurrent_count > 0);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -84,6 +98,81 @@ export function CloseAccountDialog({ open, onOpenChange, account }: CloseAccount
             </div>
           )}
 
+          {/* Mode Selection — only show when there are items to handle */}
+          {hasItems && (
+            <div className="w-full space-y-3 mb-6">
+              <p className="text-xs font-bold text-on-surface-variant uppercase tracking-widest text-left">
+                {t("accounts.closeDialog.selectMode")}
+              </p>
+
+              {/* Transfer option */}
+              <button
+                onClick={() => setMode("transfer")}
+                className={cn(
+                  "w-full p-4 rounded-lg text-left transition-all",
+                  mode === "transfer"
+                    ? "ring-2 ring-primary-container bg-surface-container-low"
+                    : "bg-surface-container-lowest hover:bg-surface-container-low"
+                )}
+              >
+                <div className="flex items-center gap-3">
+                  <span className="material-symbols-outlined text-on-surface-variant">swap_horiz</span>
+                  <div>
+                    <p className="text-sm font-bold text-on-surface">{t("accounts.closeDialog.transferMode")}</p>
+                    <p className="text-xs text-on-surface-variant">{t("accounts.closeDialog.transferDescription")}</p>
+                  </div>
+                </div>
+              </button>
+
+              {/* Transfer target dropdown */}
+              {mode === "transfer" && (
+                <div className="pl-10">
+                  <label className="text-xs font-bold text-on-surface-variant uppercase tracking-widest block text-left mb-2">
+                    {t("accounts.closeDialog.selectTarget")}
+                  </label>
+                  <div className="relative">
+                    <select
+                      value={targetId}
+                      onChange={(e) => setTargetId(e.target.value)}
+                      className="w-full bg-surface-container-low border-none rounded-lg p-3 text-sm text-on-surface appearance-none cursor-pointer focus:ring-2 focus:ring-primary-container/10 outline-none"
+                    >
+                      <option value="">{t("common.select")}</option>
+                      {otherActiveAccounts.map((a) => (
+                        <option key={a.id} value={a.id}>{a.name}</option>
+                      ))}
+                    </select>
+                    <span className="material-symbols-outlined absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-on-surface-variant text-sm">expand_more</span>
+                  </div>
+                </div>
+              )}
+
+              {/* Delete option */}
+              <button
+                onClick={() => setMode("delete")}
+                className={cn(
+                  "w-full p-4 rounded-lg text-left transition-all",
+                  mode === "delete"
+                    ? "ring-2 ring-error bg-error-container/10"
+                    : "bg-surface-container-lowest hover:bg-surface-container-low"
+                )}
+              >
+                <div className="flex items-center gap-3">
+                  <span className="material-symbols-outlined text-error">delete_forever</span>
+                  <div>
+                    <p className="text-sm font-bold text-on-surface">{t("accounts.closeDialog.deleteMode")}</p>
+                    <p className="text-xs text-on-surface-variant">{t("accounts.closeDialog.deleteDescription")}</p>
+                  </div>
+                </div>
+              </button>
+
+              {mode === "delete" && (
+                <div className="p-3 bg-error-container/10 rounded-lg">
+                  <p className="text-xs text-error font-medium">{t("accounts.closeDialog.deleteWarning")}</p>
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Actions */}
           <div className="w-full grid grid-cols-2 gap-3">
             <button
@@ -94,7 +183,7 @@ export function CloseAccountDialog({ open, onOpenChange, account }: CloseAccount
             </button>
             <button
               onClick={handleConfirm}
-              disabled={closeAccount.isPending}
+              disabled={closeAccount.isPending || !canConfirm}
               className="w-full py-3 rounded-lg bg-error text-on-primary font-semibold hover:opacity-90 transition-opacity disabled:opacity-60"
             >
               {closeAccount.isPending ? t("common.saving") : t("accounts.closeDialog.confirm")}
