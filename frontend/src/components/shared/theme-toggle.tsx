@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { useTheme } from "next-themes";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
@@ -17,11 +18,16 @@ interface ThemeToggleProps {
 export function ThemeToggle({ onThemeChange }: ThemeToggleProps) {
   const { theme, setTheme } = useTheme();
   const { t } = useTranslation();
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => setMounted(true), []);
 
   function handleChange(value: string) {
     setTheme(value);
     onThemeChange?.(value);
   }
+
+  if (!mounted) return <div className="flex gap-2 h-[42px]" />;
 
   return (
     <div className="flex gap-2">
@@ -46,6 +52,10 @@ export function ThemeToggle({ onThemeChange }: ThemeToggleProps) {
 
 export function ThemeToggleCompact() {
   const { theme, setTheme } = useTheme();
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => setMounted(true), []);
+
   const cycle = { light: "dark", dark: "system", system: "light" } as const;
   const icons = { light: "light_mode", dark: "dark_mode", system: "contrast" } as const;
   const current = (theme ?? "system") as keyof typeof cycle;
@@ -55,7 +65,9 @@ export function ThemeToggleCompact() {
       onClick={() => setTheme(cycle[current])}
       className="p-2 rounded-lg text-on-surface-variant hover:text-on-surface transition-colors"
     >
-      <span className="material-symbols-outlined">{icons[current]}</span>
+      <span className="material-symbols-outlined">
+        {mounted ? icons[current] : "contrast"}
+      </span>
     </button>
   );
 }
