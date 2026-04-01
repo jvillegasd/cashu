@@ -1,6 +1,6 @@
 interface PageHeaderProps {
   title: React.ReactNode;
-  subtitle?: string;
+  subtitle?: React.ReactNode;
   actions?: React.ReactNode;
 }
 
@@ -12,9 +12,9 @@ export function PageHeader({ title, subtitle, actions }: PageHeaderProps) {
           {title}
         </h1>
         {subtitle && (
-          <p className="text-on-surface-variant font-medium text-sm uppercase tracking-widest mt-1">
+          <div className="text-on-surface-variant font-medium text-sm uppercase tracking-widest mt-1">
             {subtitle}
-          </p>
+          </div>
         )}
       </div>
       {actions && <div className="flex items-center gap-3">{actions}</div>}

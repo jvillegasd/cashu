@@ -8,10 +8,10 @@ import { usePeriodSummary } from "@/hooks/use-dashboard";
 import { TrendBadge } from "@/components/shared/trend-badge";
 import { formatCurrency } from "@/lib/currency";
 
-export function AccountsOverview() {
+export function AccountsOverview({ month }: { month?: string }) {
   const { t } = useTranslation();
   const { data: accountGroups, isLoading } = useAccountGroups();
-  const { data: summary } = usePeriodSummary();
+  const { data: summary } = usePeriodSummary(month);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
 
   const toggle = (label: string) => {

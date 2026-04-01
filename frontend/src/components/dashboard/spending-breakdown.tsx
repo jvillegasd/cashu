@@ -31,10 +31,10 @@ function BarSegment({ item, color, total }: { item: BreakdownItem; color: string
 }
 
 
-export function SpendingBreakdown() {
+export function SpendingBreakdown({ month }: { month?: string }) {
   const { t } = useTranslation();
-  const { data: summary } = usePeriodSummary();
-  const { data: breakdown, isLoading } = useSpendingBreakdown();
+  const { data: summary } = usePeriodSummary(month);
+  const { data: breakdown, isLoading } = useSpendingBreakdown(month);
 
   if (isLoading || !summary || !breakdown) {
     return (

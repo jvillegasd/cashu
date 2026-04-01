@@ -4,9 +4,9 @@ import { useTranslation } from "react-i18next";
 import { usePeriodSummary } from "@/hooks/use-dashboard";
 import { formatCurrency } from "@/lib/currency";
 
-export function PeriodSummaryCard() {
+export function PeriodSummaryCard({ month }: { month?: string }) {
   const { t } = useTranslation();
-  const { data, isLoading } = usePeriodSummary();
+  const { data, isLoading } = usePeriodSummary(month);
 
   const isEmpty = data && data.incomeEarned === 0 && data.incomeProjected === 0 &&
     data.expensesRecurring === 0 && data.expensesOther === 0 &&
