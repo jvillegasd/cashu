@@ -1,3 +1,6 @@
+import subprocess
+import sys
+from pathlib import Path
 from typing import Optional
 
 import pytest_asyncio
@@ -8,9 +11,20 @@ from src.auth.jwt_utils import parse_jwt_user_data
 from src.auth.schemas import JWTData
 from src.dependencies import get_tenantable_unit_of_work, get_unit_of_work
 from src.main import app
-from src.models import Base
 from src.settings import settings
 from src.unit_of_work import UnitOfWork
+
+BACKEND_DIR = Path(__file__).resolve().parent.parent
+
+
+def _alembic_upgrade_head() -> None:
+    """Ensure DB schema is up to date via Alembic migrations."""
+    subprocess.run(
+        [sys.executable, "-m", "alembic", "upgrade", "head"],
+        cwd=str(BACKEND_DIR),
+        check=True,
+        capture_output=True,
+    )
 
 
 class TestUnitOfWork(UnitOfWork):
@@ -43,26 +57,20 @@ class TestUnitOfWork(UnitOfWork):
 
 @pytest_asyncio.fixture(scope="session", autouse=False)
 async def sa_engine():
-    # Create engine with proper configuration for testing
+    # Ensure schema is up to date via Alembic (non-destructive, idempotent).
+    # Individual tests handle their own data cleanup via rollback.
+    _alembic_upgrade_head()
+
     engine = create_async_engine(
         str(settings.DATABASE_URL),
         echo=False,
-        # Add connection pool settings to handle concurrent operations
         pool_size=10,
         max_overflow=20,
         pool_pre_ping=True,
         pool_recycle=300,
     )
 
-    async with engine.begin() as conn:
-        # if your db is not freshly created
-        await conn.run_sync(Base.metadata.drop_all)
-        await conn.run_sync(Base.metadata.create_all)
-
     yield engine
-
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.drop_all)
 
     await engine.dispose()
 

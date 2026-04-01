@@ -101,9 +101,7 @@ class UserSetting(Base):
     base_income: Mapped[str] = mapped_column(
         String(20), nullable=False, default="expected"
     )
-    theme: Mapped[str] = mapped_column(
-        String(10), nullable=False, default="system"
-    )
+    theme: Mapped[str] = mapped_column(String(10), nullable=False, default="system")
 
     # Relationships
     user: Mapped["AuthUser"] = relationship("AuthUser")
