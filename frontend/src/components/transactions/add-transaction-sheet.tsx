@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { toast } from "sonner";
@@ -61,11 +61,19 @@ export function AddTransactionSheet({ open, onOpenChange }: AddTransactionSheetP
   const [date, setDate] = useState("");
   const [payee, setPayee] = useState("");
   const [category, setCategory] = useState("");
+  const defaultAccountId = accounts.find((a) => a.isDefault)?.id;
   const [account, setAccount] = useState("");
   const [notes, setNotes] = useState("");
   const [errors, setErrors] = useState<FormErrors>({});
 
+  const activeAccounts = accounts.filter((a) => a.status === "active");
   const allCategories = categoryGroups.flatMap((g: { categories: { id: number; name: string }[] }) => g.categories);
+
+  useEffect(() => {
+    if (!account && defaultAccountId) {
+      setAccount(String(defaultAccountId));
+    }
+  }, [defaultAccountId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function resetForm() {
     setAmount("");
@@ -290,7 +298,7 @@ export function AddTransactionSheet({ open, onOpenChange }: AddTransactionSheetP
                 )}
               >
                 <option value="">{t("common.select")}</option>
-                {accounts.map((a) => (
+                {activeAccounts.map((a) => (
                   <option key={a.id} value={a.id}>{a.name}</option>
                 ))}
               </select>

@@ -177,7 +177,7 @@ class TestRecurrentTransactionFilterSet:
 class TestAccountFilterSet:
     def test_fields_defined(self):
         fields = AccountFilterSet.get_filter_fields()
-        expected = {"name", "type", "status", "currency"}
+        expected = {"name", "type", "status", "currency", "is_default"}
         assert set(fields.keys()) == expected
 
     def test_type_allows_in(self):

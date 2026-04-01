@@ -17,8 +17,26 @@ export interface ApiAccount {
   balance: number;
   currency: string;
   status: string;
+  is_default: boolean;
+  closed_at: string | null;
   created_at: string;
   updated_at: string | null;
+}
+
+export interface ApiDeletePreview {
+  transactions_count: number;
+  recurrent_count: number;
+}
+
+export interface ApiCloseResult {
+  account: ApiAccount;
+}
+
+export interface ApiDeleteResult {
+  transferred_transactions: number;
+  transferred_recurrent: number;
+  deleted_transactions: number;
+  deleted_recurrent: number;
 }
 
 export interface ApiCategory {

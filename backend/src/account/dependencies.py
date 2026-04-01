@@ -18,3 +18,6 @@ class AccountFilterSet(BaseFilterSet):
     currency: ClassVar[FilterField] = FilterField(
         field_name="currency", allowed_operators=["[eq]"]
     )
+    is_default: ClassVar[FilterField] = FilterField(
+        field_name="is_default", allowed_operators=["[eq]"]
+    )

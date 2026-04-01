@@ -3,7 +3,7 @@
 from datetime import date, timedelta
 from decimal import Decimal
 
-from sqlalchemy import case, func, or_, select
+from sqlalchemy import case, delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from src.category.models import Category, CategoryGroup
 from src.recurrent.models import RecurrentPayment, RecurrentTransaction
@@ -120,6 +120,43 @@ class RecurrentTransactionRepository(TenantableRepository[RecurrentTransaction])
         result = await self._session.execute(stmt)
         return result.scalar_one()
 
+    async def count_by_account(self, account_id: int) -> int:
+        """Count non-deleted recurrent items for an account."""
+        stmt = select(func.count()).where(
+            RecurrentTransaction.account_id == account_id,
+            RecurrentTransaction.tenant_id == self._tenant_id,
+            RecurrentTransaction.deleted_at.is_(None),
+        )
+        result = await self._session.execute(stmt)
+        return result.scalar_one()
+
+    async def bulk_update_account(
+        self, old_account_id: int, new_account_id: int
+    ) -> int:
+        """Reassign all non-deleted recurrent items from one account to another."""
+        stmt = (
+            update(RecurrentTransaction)
+            .where(
+                RecurrentTransaction.account_id == old_account_id,
+                RecurrentTransaction.tenant_id == self._tenant_id,
+                RecurrentTransaction.deleted_at.is_(None),
+            )
+            .values(account_id=new_account_id)
+        )
+        result = await self._session.execute(stmt)
+        await self._session.flush()
+        return result.rowcount
+
+    async def get_ids_by_account(self, account_id: int) -> list[int]:
+        """Get all non-deleted recurrent transaction IDs for an account."""
+        stmt = select(RecurrentTransaction.id).where(
+            RecurrentTransaction.account_id == account_id,
+            RecurrentTransaction.tenant_id == self._tenant_id,
+            RecurrentTransaction.deleted_at.is_(None),
+        )
+        result = await self._session.execute(stmt)
+        return list(result.scalars().all())
+
 
 class RecurrentPaymentRepository(TenantableRepository[RecurrentPayment]):
     def __init__(self, session: AsyncSession, tenant_id: int):
@@ -161,3 +198,29 @@ class RecurrentPaymentRepository(TenantableRepository[RecurrentPayment]):
         payment = await self.find_by_transaction_id(transaction_id)
         if payment:
             await self.delete_by_id(payment.id)
+
+    async def bulk_hard_delete_by_transaction_ids(
+        self, transaction_ids: list[int]
+    ) -> int:
+        """Hard-delete all payment records linked to given transaction IDs."""
+        if not transaction_ids:
+            return 0
+        stmt = delete(RecurrentPayment).where(
+            RecurrentPayment.transaction_id.in_(transaction_ids),
+            RecurrentPayment.tenant_id == self._tenant_id,
+        )
+        result = await self._session.execute(stmt)
+        await self._session.flush()
+        return result.rowcount
+
+    async def bulk_hard_delete_by_recurrent_ids(self, recurrent_ids: list[int]) -> int:
+        """Hard-delete all payment records linked to given recurrent IDs."""
+        if not recurrent_ids:
+            return 0
+        stmt = delete(RecurrentPayment).where(
+            RecurrentPayment.recurrent_id.in_(recurrent_ids),
+            RecurrentPayment.tenant_id == self._tenant_id,
+        )
+        result = await self._session.execute(stmt)
+        await self._session.flush()
+        return result.rowcount

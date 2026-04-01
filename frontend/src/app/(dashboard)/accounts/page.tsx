@@ -35,6 +35,7 @@ export default function AccountsPage() {
     setExpandedGroups(next);
   };
 
+  const totalAccounts = accountGroups.reduce((sum, g) => sum + g.accounts.length, 0);
   const netWorth = accountGroups.reduce(
     (sum, group) => sum + group.accounts.reduce((s, a) => s + a.balance, 0),
     0
@@ -118,16 +119,28 @@ export default function AccountsPage() {
                           className="hover:bg-surface-container-high/30 transition-all cursor-pointer group"
                         >
                           <td className="py-5 pl-14 font-semibold text-on-surface">
-                            {account.name}
+                            <div className="flex items-center gap-2">
+                              {account.name}
+                              {account.isDefault && (
+                                <span
+                                  className="material-symbols-outlined text-tertiary-fixed"
+                                  style={{ fontSize: "14px", fontVariationSettings: "'FILL' 1" }}
+                                >
+                                  star
+                                </span>
+                              )}
+                            </div>
                           </td>
                           <td className={`py-5 text-right pr-6 font-bold ${account.balance < 0 ? "text-error" : ""}`}>
                             {formatCurrency(account.balance)}
                           </td>
                           <td className="py-5 text-on-surface-variant pl-4">
-                            {formatDistanceToNow(new Date(account.lastUpdated), {
-                              addSuffix: true,
-                              locale: i18n.language === "es" ? es : undefined,
-                            })}
+                            {account.closedAt
+                              ? t("accounts.closedOn", { date: new Date(account.closedAt).toLocaleDateString(i18n.language, { month: "short", day: "numeric", year: "numeric" }) })
+                              : formatDistanceToNow(new Date(account.lastUpdated), {
+                                  addSuffix: true,
+                                  locale: i18n.language === "es" ? es : undefined,
+                                })}
                           </td>
                           <td className="py-5 pr-6">
                             <div className="flex items-center">
@@ -142,12 +155,14 @@ export default function AccountsPage() {
                                   {account.status === "active" ? "check_circle" : "cancel"}
                                 </span>
                               </div>
-                              <button
-                                onClick={(e) => { e.stopPropagation(); setDeleteAccount(account); }}
-                                className="p-1.5 rounded-lg text-on-surface-variant opacity-0 group-hover:opacity-100 hover:bg-error-container/30 hover:text-error transition-all shrink-0"
-                              >
-                                <span className="material-symbols-outlined text-[18px]">delete</span>
-                              </button>
+                              {totalAccounts > 1 && (
+                                <button
+                                  onClick={(e) => { e.stopPropagation(); setDeleteAccount(account); }}
+                                  className="p-1.5 rounded-lg text-on-surface-variant opacity-0 group-hover:opacity-100 hover:bg-error-container/30 hover:text-error transition-all shrink-0"
+                                >
+                                  <span className="material-symbols-outlined text-[18px]">delete</span>
+                                </button>
+                              )}
                             </div>
                           </td>
                         </tr>

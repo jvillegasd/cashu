@@ -192,12 +192,35 @@
       "validBalance": "Enter a valid balance",
       "created": "Account Created",
       "updated": "Account Updated",
-      "saveFailed": "Failed to save account"
+      "saveFailed": "Failed to save account",
+      "defaultAccount": "Default Account",
+      "closeAccount": "Close Account",
+      "reopenAccount": "Reopen Account",
+      "reopened": "Account Reopened"
+    },
+    "closedOn": "Closed {{date}}",
+    "closeDialog": {
+      "title": "Close Account?",
+      "selectDate": "Effective closure date",
+      "preview": "{{transactions}} transactions after this date will be deleted. {{recurrent}} recurrent items are linked to this account.",
+      "message": "This account will be marked as closed. All transactions and balance history will remain intact. The account will no longer appear when creating or editing transactions.",
+      "confirm": "Close Account",
+      "success": "Account Closed"
     },
     "deleteDialog": {
       "title": "Delete Account?",
       "message": "Are you sure you want to delete this account? This action cannot be undone and will affect your reports.",
-      "deleted": "Account Deleted"
+      "deleted": "Account Deleted",
+      "selectMode": "What would you like to do with linked items?",
+      "transferMode": "Transfer to another account",
+      "transferDescription": "Move all transactions and recurrent items to another account",
+      "deleteMode": "Delete everything",
+      "deleteDescription": "Permanently remove all linked transactions and recurrent items",
+      "selectTarget": "Transfer to",
+      "itemCount": "This account has {{transactions}} transactions and {{recurrent}} recurrent items.",
+      "deleteWarning": "All items will be permanently deleted. This cannot be undone.",
+      "confirmTransfer": "Transfer & Delete",
+      "confirmDelete": "Delete Everything"
     },
     "types": {
       "cash": "Cash",

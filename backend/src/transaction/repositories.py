@@ -3,7 +3,7 @@
 from calendar import monthrange
 from datetime import date
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from src.tenant.repositories import TenantableRepository
 from src.transaction.models import Transaction
@@ -92,6 +92,96 @@ class TransactionRepository(TenantableRepository[Transaction]):
         }
         other = {row.category_id: float(row.total) for row in other_result.all()}
         return recurring, other
+
+    async def sum_by_account(self, account_id: int) -> float:
+        """Sum all non-deleted transaction amounts for an account."""
+        stmt = select(func.coalesce(func.sum(Transaction.amount), 0)).where(
+            Transaction.account_id == account_id,
+            Transaction.tenant_id == self._tenant_id,
+            Transaction.deleted_at.is_(None),
+        )
+        result = await self._session.execute(stmt)
+        return float(result.scalar_one())
+
+    async def count_by_account(self, account_id: int) -> int:
+        """Count non-deleted transactions for an account."""
+        stmt = select(func.count()).where(
+            Transaction.account_id == account_id,
+            Transaction.tenant_id == self._tenant_id,
+            Transaction.deleted_at.is_(None),
+        )
+        result = await self._session.execute(stmt)
+        return result.scalar_one()
+
+    async def count_by_account_after_date(
+        self, account_id: int, after_date: date
+    ) -> int:
+        """Count non-deleted transactions for an account after a date."""
+        stmt = select(func.count()).where(
+            Transaction.account_id == account_id,
+            Transaction.date > after_date,
+            Transaction.tenant_id == self._tenant_id,
+            Transaction.deleted_at.is_(None),
+        )
+        result = await self._session.execute(stmt)
+        return result.scalar_one()
+
+    async def bulk_update_account(
+        self, old_account_id: int, new_account_id: int
+    ) -> int:
+        """Reassign all non-deleted transactions from one account to another."""
+        stmt = (
+            update(Transaction)
+            .where(
+                Transaction.account_id == old_account_id,
+                Transaction.tenant_id == self._tenant_id,
+                Transaction.deleted_at.is_(None),
+            )
+            .values(account_id=new_account_id)
+        )
+        result = await self._session.execute(stmt)
+        await self._session.flush()
+        return result.rowcount
+
+    async def get_ids_by_account(self, account_id: int) -> list[int]:
+        """Get all non-deleted transaction IDs for an account."""
+        stmt = select(Transaction.id).where(
+            Transaction.account_id == account_id,
+            Transaction.tenant_id == self._tenant_id,
+            Transaction.deleted_at.is_(None),
+        )
+        result = await self._session.execute(stmt)
+        return list(result.scalars().all())
+
+    async def get_ids_by_account_after_date(
+        self, account_id: int, after_date: date
+    ) -> list[int]:
+        """Get non-deleted transaction IDs for an account after a date."""
+        stmt = select(Transaction.id).where(
+            Transaction.account_id == account_id,
+            Transaction.date > after_date,
+            Transaction.tenant_id == self._tenant_id,
+            Transaction.deleted_at.is_(None),
+        )
+        result = await self._session.execute(stmt)
+        return list(result.scalars().all())
+
+    async def unlink_recurrent_ids(self, recurrent_ids: list[int]) -> int:
+        """Set recurrent_id to NULL on transactions referencing given recurrent IDs."""
+        if not recurrent_ids:
+            return 0
+        stmt = (
+            update(Transaction)
+            .where(
+                Transaction.recurrent_id.in_(recurrent_ids),
+                Transaction.tenant_id == self._tenant_id,
+                Transaction.deleted_at.is_(None),
+            )
+            .values(recurrent_id=None)
+        )
+        result = await self._session.execute(stmt)
+        await self._session.flush()
+        return result.rowcount
 
     @staticmethod
     def _month_range(month: date) -> tuple[date, date]:

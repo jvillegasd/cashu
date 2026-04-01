@@ -4,7 +4,24 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, status
 from src.account.dependencies import AccountFilterSet
-from src.account.schemas import AccountCreateIn, AccountOut, AccountUpdateIn
+from src.account.schemas import (
+    AccountCloseIn,
+    AccountCloseOut,
+    AccountCreateIn,
+    AccountDeleteIn,
+    AccountDeleteOut,
+    AccountDeletePreviewOut,
+    AccountOut,
+    AccountUpdateIn,
+)
+from src.account.service import (
+    close_account,
+    create_account,
+    delete_account,
+    delete_account_preview,
+    reopen_account,
+    update_account,
+)
 from src.dependencies import (
     PaginationDependency,
     TenantableUnitOfWorkDependency,
@@ -39,8 +56,10 @@ async def list_accounts(
 
 
 @router.post("", status_code=status.HTTP_201_CREATED, response_model=AccountOut)
-async def create_account(data: AccountCreateIn, uow: TenantableUnitOfWorkDependency):
-    account = await uow.accounts.create(**data.model_dump())
+async def create_account_endpoint(
+    data: AccountCreateIn, uow: TenantableUnitOfWorkDependency
+):
+    account = await create_account(data, uow)
     return AccountOut.model_validate(account, from_attributes=True)
 
 
@@ -51,15 +70,40 @@ async def get_account(account_id: int, uow: TenantableUnitOfWorkDependency):
 
 
 @router.put("/{account_id}", response_model=AccountOut)
-async def update_account(
+async def update_account_endpoint(
     account_id: int, data: AccountUpdateIn, uow: TenantableUnitOfWorkDependency
 ):
-    account = await uow.accounts.update_by_id(
-        account_id, **data.model_dump(exclude_unset=True)
-    )
+    account = await update_account(account_id, data, uow)
     return AccountOut.model_validate(account, from_attributes=True)
 
 
-@router.delete("/{account_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_account(account_id: int, uow: TenantableUnitOfWorkDependency):
-    await uow.accounts.delete_by_id(account_id)
+@router.post("/{account_id}/close", response_model=AccountCloseOut)
+async def close_account_endpoint(
+    account_id: int, data: AccountCloseIn, uow: TenantableUnitOfWorkDependency
+):
+    account = await close_account(account_id, data.closed_at, uow)
+    return AccountCloseOut(
+        account=AccountOut.model_validate(account, from_attributes=True),
+    )
+
+
+@router.post("/{account_id}/reopen", response_model=AccountOut)
+async def reopen_account_endpoint(account_id: int, uow: TenantableUnitOfWorkDependency):
+    account = await reopen_account(account_id, uow)
+    return AccountOut.model_validate(account, from_attributes=True)
+
+
+@router.get("/{account_id}/delete-preview", response_model=AccountDeletePreviewOut)
+async def delete_account_preview_endpoint(
+    account_id: int, uow: TenantableUnitOfWorkDependency
+):
+    result = await delete_account_preview(account_id, uow)
+    return AccountDeletePreviewOut(**result)
+
+
+@router.post("/{account_id}/delete", response_model=AccountDeleteOut)
+async def delete_account_endpoint(
+    account_id: int, data: AccountDeleteIn, uow: TenantableUnitOfWorkDependency
+):
+    result = await delete_account(account_id, data.mode, data.target_account_id, uow)
+    return AccountDeleteOut(**result)

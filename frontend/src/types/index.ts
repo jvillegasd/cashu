@@ -23,6 +23,8 @@ export interface Account {
   balance: number;
   currency: string;
   status: "active" | "closed";
+  isDefault: boolean;
+  closedAt: string | null;
   lastUpdated: string;
 }
 

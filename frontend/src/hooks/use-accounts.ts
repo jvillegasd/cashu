@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import apiClient from "@/lib/api-client";
-import type { PaginatedResponse, ApiAccount } from "@/types/api";
+import type { PaginatedResponse, ApiAccount, ApiCloseResult, ApiDeletePreview, ApiDeleteResult } from "@/types/api";
 import type { Account, AccountGroup } from "@/types";
 
 interface AccountFilters {
@@ -20,6 +20,8 @@ function toAccount(a: ApiAccount): Account {
     balance: a.balance,
     currency: a.currency,
     status: a.status as Account["status"],
+    isDefault: a.is_default,
+    closedAt: a.closed_at,
     lastUpdated: a.updated_at ?? a.created_at,
   };
 }
@@ -102,5 +104,51 @@ export function useDeleteAccount() {
   return useMutation({
     mutationFn: (id: number) => apiClient.delete(`/accounts/${id}`),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["accounts"] }),
+  });
+}
+
+/** Close an account (mark as read-only). */
+export function useCloseAccount() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, closedAt }: { id: number; closedAt: string }) =>
+      apiClient.post<ApiCloseResult>(`/accounts/${id}/close`, { closed_at: closedAt }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["accounts"] }),
+  });
+}
+
+/** Reopen a closed account. */
+export function useReopenAccount() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) =>
+      apiClient.post<ApiAccount>(`/accounts/${id}/reopen`, {}),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["accounts"] }),
+  });
+}
+
+/** Preview delete account impact. */
+export function useDeleteAccountPreview(id: number | null) {
+  return useQuery({
+    queryKey: ["accounts", id, "delete-preview"],
+    queryFn: () => apiClient.get<ApiDeletePreview>(`/accounts/${id}/delete-preview`),
+    enabled: !!id,
+  });
+}
+
+/** Delete an account (transfer or hard-delete). */
+export function useDeleteAccountFull() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, mode, targetAccountId }: { id: number; mode: "transfer" | "delete"; targetAccountId?: number }) =>
+      apiClient.post<ApiDeleteResult>(`/accounts/${id}/delete`, {
+        mode,
+        target_account_id: targetAccountId,
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["accounts"] });
+      qc.invalidateQueries({ queryKey: ["transactions"] });
+      qc.invalidateQueries({ queryKey: ["recurrent"] });
+    },
   });
 }
