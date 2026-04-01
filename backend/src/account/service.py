@@ -69,7 +69,7 @@ async def close_account(account_id: int, closed_at: date, uow: IUnitOfWork) -> A
         raise AccountAlreadyClosed()
 
     was_default = account.is_default
-    updated = await uow.accounts.update_by_id(
+    await uow.accounts.update_by_id(
         account_id, status="closed", closed_at=closed_at
     )
 
@@ -109,13 +109,6 @@ async def delete_account(
     account = await uow.accounts.get_by_id(account_id)
 
     # Ensure not the last account
-    active_count = await uow.accounts.count_active()
-    # Count total non-deleted accounts (active + closed) minus this one
-    total_non_deleted = active_count
-    if account.status == "closed":
-        # If closing a closed account, still need at least 1 other
-        total_non_deleted = active_count  # active_count excludes closed
-    # Simpler check: count all non-deleted accounts
     all_accounts = await uow.accounts.find_all()
     if all_accounts.total <= 1:
         raise CannotDeleteLastAccount()
