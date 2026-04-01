@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/providers/auth-provider";
+import { useUpdateUserSettings } from "@/hooks/use-user-settings";
 import { ThemeToggleCompact } from "@/components/shared/theme-toggle";
 
 const navItems = [
@@ -144,6 +145,7 @@ export function TopNav() {
   const { t } = useTranslation();
   const pathname = usePathname();
   const { user } = useAuth();
+  const updateSettings = useUpdateUserSettings();
   const [notifOpen, setNotifOpen] = useState(false);
   const [userOpen, setUserOpen] = useState(false);
 
@@ -197,7 +199,7 @@ export function TopNav() {
         </div>
         <div className="flex items-center gap-3 md:gap-4">
           {/* Theme toggle */}
-          <ThemeToggleCompact />
+          <ThemeToggleCompact onThemeChange={(theme) => updateSettings.mutate({ theme: theme as "light" | "dark" | "system" })} />
 
           {/* Notifications */}
           <div className="relative">

@@ -50,7 +50,7 @@ export function ThemeToggle({ onThemeChange }: ThemeToggleProps) {
   );
 }
 
-export function ThemeToggleCompact() {
+export function ThemeToggleCompact({ onThemeChange }: { onThemeChange?: (theme: string) => void } = {}) {
   const { theme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
 
@@ -60,9 +60,15 @@ export function ThemeToggleCompact() {
   const icons = { light: "light_mode", dark: "dark_mode", system: "contrast" } as const;
   const current = (theme ?? "system") as keyof typeof cycle;
 
+  function handleClick() {
+    const next = cycle[current];
+    setTheme(next);
+    onThemeChange?.(next);
+  }
+
   return (
     <button
-      onClick={() => setTheme(cycle[current])}
+      onClick={handleClick}
       className="p-2 rounded-lg text-on-surface-variant hover:text-on-surface transition-colors"
     >
       <span className="material-symbols-outlined">
