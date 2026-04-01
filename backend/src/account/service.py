@@ -69,9 +69,7 @@ async def close_account(account_id: int, closed_at: date, uow: IUnitOfWork) -> A
         raise AccountAlreadyClosed()
 
     was_default = account.is_default
-    await uow.accounts.update_by_id(
-        account_id, status="closed", closed_at=closed_at
-    )
+    await uow.accounts.update_by_id(account_id, status="closed", closed_at=closed_at)
 
     if was_default:
         await uow.accounts.update_by_id(account_id, is_default=False)

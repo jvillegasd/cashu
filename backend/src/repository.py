@@ -6,7 +6,7 @@ standard CRUD operations and advanced querying capabilities for SQLAlchemy model
 """
 
 from inspect import signature
-from typing import Any, Generic, List, Optional, Type, TypeVar, Union
+from typing import Any, Generic, List, Optional, Type, TypeVar, Union, cast
 
 from sqlalchemy import (
     ColumnElement,
@@ -368,11 +368,14 @@ class BaseRepository(Generic[T]):
         if pagination is None:
             pagination = PaginationParams()
 
-        query = self._build_index_query(
-            filters,
-            sort_by=sort_by,
-            sort_order=sort_order,
-            include_deleted=include_deleted,
+        query = cast(
+            Select[tuple[Any, ...]],
+            self._build_index_query(
+                filters,
+                sort_by=sort_by,
+                sort_order=sort_order,
+                include_deleted=include_deleted,
+            ),
         )
 
         return await self._paginate_query(query, pagination)
@@ -418,12 +421,15 @@ class BaseRepository(Generic[T]):
         if pagination is None:
             pagination = PaginationParams()
 
-        query = self._build_index_query(
-            filters,
-            sort_by=sort_by,
-            sort_order=sort_order,
-            is_search=True,
-            include_deleted=include_deleted,
+        query = cast(
+            Select[tuple[Any, ...]],
+            self._build_index_query(
+                filters,
+                sort_by=sort_by,
+                sort_order=sort_order,
+                is_search=True,
+                include_deleted=include_deleted,
+            ),
         )
 
         return await self._paginate_query(query, pagination)
@@ -455,7 +461,10 @@ class BaseRepository(Generic[T]):
         if filters is None:
             filters = []
 
-        query = self._build_index_query(filters, include_deleted=include_deleted)
+        query = cast(
+            Select[tuple[Any, ...]],
+            self._build_index_query(filters, include_deleted=include_deleted),
+        )
         count_query = select(func.count()).select_from(query.subquery())
         count_result = await self._session.execute(count_query)
         return count_result.scalar_one()
@@ -538,12 +547,15 @@ class BaseRepository(Generic[T]):
         if filters is None:
             filters = []
 
-        return self._build_index_query(
-            filters,
-            is_search=is_search,
-            sort_by=sort_by,
-            sort_order=sort_order,
-            include_deleted=include_deleted,
+        return cast(
+            Select[tuple[Any, ...]],
+            self._build_index_query(
+                filters,
+                is_search=is_search,
+                sort_by=sort_by,
+                sort_order=sort_order,
+                include_deleted=include_deleted,
+            ),
         )
 
     async def execute_query(
@@ -613,7 +625,7 @@ class BaseRepository(Generic[T]):
         crafted_filters: list[OperatorExpression[Any]] = []
 
         if query is not None and not is_delete:
-            joins = self._get_joined_models(query)
+            joins = self._get_joined_models(cast(Select[tuple[Any, ...]], query))
         elif query is None:
             query = select(self.model_class)
 
@@ -649,7 +661,9 @@ class BaseRepository(Generic[T]):
 
                     aliased_table = aliased(relation_model_class)
                     joins[raw_filter.relation_table_name] = aliased_table
-                    query = query.join(aliased_table, join_condition)
+                    query = cast(Select[tuple[Any, ...]], query).join(
+                        aliased_table, join_condition
+                    )
 
                 column = relation_column
             else:
@@ -665,7 +679,9 @@ class BaseRepository(Generic[T]):
                 crafted_filters.append(new_filter)
 
         if not is_delete:
-            query = self._apply_sorting(query, joins, sort_by, sort_order)
+            query = self._apply_sorting(
+                cast(Select[tuple[Any, ...]], query), joins, sort_by, sort_order
+            )
 
         return (
             query.where(or_(*crafted_filters))
