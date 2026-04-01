@@ -12,6 +12,7 @@ from src.dependencies import (
 from src.pagination import PaginationResponse
 from src.recurrent.dependencies import RecurrentTransactionFilterSet
 from src.recurrent.schemas import (
+    CycleOut,
     RecurrentBurnOut,
     RecurrentTransactionCreateIn,
     RecurrentTransactionOut,
@@ -49,7 +50,7 @@ async def list_recurrent_transactions(
     ref = date.fromisoformat(cycle_date_str) if cycle_date_str else date.today()
 
     # Generate cycles for each item (skip expired)
-    cycles_map: dict[int, list] = {}
+    cycles_map: dict[int, list[CycleOut]] = {}
     for item in result.items:
         if item.end_date and item.end_date < ref.replace(day=1):
             cycles_map[item.id] = []
@@ -83,7 +84,8 @@ async def get_monthly_burn(uow: TenantableUnitOfWorkDependency):
         prev_month
     )
     return RecurrentBurnOut(
-        **result,
+        total_income=float(result["total_income"]),
+        total_expenses=float(result["total_expenses"]),
         current_month_paid=float(current_paid),
         previous_month_paid=float(previous_paid),
     )

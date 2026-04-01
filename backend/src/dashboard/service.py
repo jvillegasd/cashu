@@ -8,9 +8,9 @@ from src.dashboard.schemas import (
     PeriodSummaryOut,
     UpcomingPaymentOut,
 )
+from src.interfaces import IUnitOfWork
 from src.pagination import PaginationParams
 from src.schemas import QueryFilter
-from src.unit_of_work import IUnitOfWork
 
 eq = BRACKET_OPERATORS["[eq]"]
 ge = BRACKET_OPERATORS["[ge]"]

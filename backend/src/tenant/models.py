@@ -49,7 +49,7 @@ class TenantInvitation(TenantableBase):
         default=lambda: (
             datetime.now(UTC)
             + timedelta(minutes=tenant_settings.INVITATION_EXPIRATION_MINUTES)
-        ),  # type: ignore[assignment]
+        ),
     )
 
     # Relationships
@@ -70,5 +70,5 @@ class TenantInvitation(TenantableBase):
 
     def accept(self) -> None:
         """Accept the invitation by setting accepted_at timestamp."""
-        self.accepted_at = datetime.now(UTC)  # type: ignore[assignment]
+        self.accepted_at = datetime.now(UTC)
         self.is_used = True

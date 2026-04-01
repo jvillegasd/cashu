@@ -141,7 +141,7 @@ class TransactionRepository(TenantableRepository[Transaction]):
         )
         result = await self._session.execute(stmt)
         await self._session.flush()
-        return result.rowcount
+        return result.rowcount  # type: ignore[attr-defined, no-any-return]
 
     async def get_ids_by_account(self, account_id: int) -> list[int]:
         """Get all non-deleted transaction IDs for an account."""
@@ -181,7 +181,7 @@ class TransactionRepository(TenantableRepository[Transaction]):
         )
         result = await self._session.execute(stmt)
         await self._session.flush()
-        return result.rowcount
+        return result.rowcount  # type: ignore[attr-defined, no-any-return]
 
     @staticmethod
     def _month_range(month: date) -> tuple[date, date]:

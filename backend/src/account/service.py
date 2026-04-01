@@ -89,7 +89,7 @@ async def reopen_account(account_id: int, uow: IUnitOfWork) -> Account:
     return await uow.accounts.update_by_id(account_id, status="active", closed_at=None)
 
 
-async def delete_account_preview(account_id: int, uow: IUnitOfWork) -> dict:
+async def delete_account_preview(account_id: int, uow: IUnitOfWork) -> dict[str, int]:
     """Preview the impact of deleting an account."""
     await uow.accounts.get_by_id(account_id)
     tx_count = await uow.transactions.count_by_account(account_id)
@@ -102,7 +102,7 @@ async def delete_account(
     mode: str,
     target_account_id: int | None,
     uow: IUnitOfWork,
-) -> dict:
+) -> dict[str, int]:
     """Delete an account with transfer or hard-delete of linked items."""
     account = await uow.accounts.get_by_id(account_id)
 

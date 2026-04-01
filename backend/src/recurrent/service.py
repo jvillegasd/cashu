@@ -2,8 +2,9 @@
 
 from datetime import date, timedelta
 
+from src.interfaces import IUnitOfWork
+from src.recurrent.models import RecurrentTransaction
 from src.recurrent.schemas import CycleOut
-from src.unit_of_work import IUnitOfWork
 
 
 def _last_day_of_month(year: int, month: int) -> int:
@@ -140,7 +141,7 @@ def generate_cycles_for_month(
 
 
 async def enrich_cycles_with_payments(
-    recurrent_items: list,
+    recurrent_items: list[RecurrentTransaction],
     cycles_map: dict[int, list[CycleOut]],
     uow: IUnitOfWork,
 ) -> None:
