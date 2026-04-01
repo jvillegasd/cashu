@@ -9,11 +9,13 @@ import { cn } from "@/lib/utils";
 import { useAuth } from "@/providers/auth-provider";
 import { useSettings } from "@/providers/user-settings-provider";
 import { useUpdateUserSettings } from "@/hooks/use-user-settings";
+import { ThemeToggle } from "@/components/shared/theme-toggle";
 
 const tabs = [
   { id: "profile", label: "settings.tabs.profile", icon: "person" },
   { id: "security", label: "settings.tabs.security", icon: "lock" },
   { id: "language", label: "settings.tabs.language", icon: "language" },
+  { id: "appearance", label: "settings.tabs.appearance", icon: "palette" },
   { id: "budget", label: "settings.tabs.budget", icon: "account_balance_wallet" },
 ] as const;
 
@@ -130,6 +132,32 @@ function LanguageSection() {
           </select>
           <span className="material-symbols-outlined absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-on-surface-variant">expand_more</span>
         </div>
+      </div>
+    </div>
+  );
+}
+
+function AppearanceSection() {
+  const { t } = useTranslation();
+  const updateSettings = useUpdateUserSettings();
+
+  function handleThemeChange(theme: string) {
+    updateSettings.mutate(
+      { theme: theme as "light" | "dark" | "system" },
+      { onSuccess: () => showSaveToast(t("settings.saved.appearance")) }
+    );
+  }
+
+  return (
+    <div className="space-y-8">
+      <div className="space-y-3">
+        <label className="block text-[10px] font-bold text-on-surface-variant uppercase tracking-widest">
+          {t("settings.appearance.theme")}
+        </label>
+        <ThemeToggle onThemeChange={handleThemeChange} />
+        <p className="text-xs text-on-surface-variant mt-2">
+          {t("settings.appearance.themeDescription")}
+        </p>
       </div>
     </div>
   );
@@ -280,6 +308,7 @@ function SettingsContent() {
     profile: t("settings.saved.profile"),
     security: t("settings.saved.security"),
     language: t("settings.saved.language"),
+    appearance: t("settings.saved.appearance"),
     budget: t("settings.saved.budget"),
   };
 
@@ -326,10 +355,11 @@ function SettingsContent() {
             {activeTab === "profile" && <ProfileSection />}
             {activeTab === "security" && <SecuritySection />}
             {activeTab === "language" && <LanguageSection />}
+            {activeTab === "appearance" && <AppearanceSection />}
             {activeTab === "budget" && <BudgetSection />}
 
-            {/* Save — hidden for language/budget tabs since they auto-save */}
-            {activeTab !== "language" && activeTab !== "budget" && (
+            {/* Save — hidden for auto-save tabs */}
+            {activeTab !== "language" && activeTab !== "budget" && activeTab !== "appearance" && (
               <div className="mt-10 pt-6 border-t border-outline-variant/15 flex gap-4">
                 <button
                   onClick={() => showSaveToast(saveMessages[activeTab])}

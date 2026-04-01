@@ -7,6 +7,9 @@ class BaseIncome(str, Enum):
     LARGER = "larger"
 
 
+VALID_THEMES = ("light", "dark", "system")
+
+
 class ErrorCode:
     AUTHENTICATION_REQUIRED = "Se requiere autenticación."
     INVALID_TOKEN = "Token inválido o expirado."  # nosec: B105

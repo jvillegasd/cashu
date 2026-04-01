@@ -122,6 +122,8 @@ export interface UpcomingPayment {
 
 export type BaseIncome = "expected" | "current" | "larger";
 
+export type Theme = "light" | "dark" | "system";
+
 export interface UserSettings {
   language: string;
   budgetName: string;
@@ -129,6 +131,7 @@ export interface UserSettings {
   supportedCurrencies: string[];
   currencyLocale: string;
   baseIncome: BaseIncome;
+  theme: Theme;
 }
 
 export interface SpendingBreakdown {

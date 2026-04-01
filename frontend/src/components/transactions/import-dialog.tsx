@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useCallback } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Dialog,
@@ -32,19 +32,14 @@ export function ImportDialog({ open, onOpenChange }: ImportDialogProps) {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [isDragging, setIsDragging] = useState(false);
 
-  function validateFile(file: File): string | null {
+  function handleFile(file: File) {
     const ext = "." + file.name.split(".").pop()?.toLowerCase();
+    let error: string | null = null;
     if (!ACCEPTED_TYPES.includes(ext)) {
-      return t("transactions.importDialog.unsupportedFormat");
+      error = t("transactions.importDialog.unsupportedFormat");
+    } else if (file.size > MAX_SIZE) {
+      error = t("transactions.importDialog.fileTooLarge");
     }
-    if (file.size > MAX_SIZE) {
-      return t("transactions.importDialog.fileTooLarge");
-    }
-    return null;
-  }
-
-  const handleFile = useCallback((file: File) => {
-    const error = validateFile(file);
     if (error) {
       toast.custom(() => (
         <div className="flex items-center gap-4 bg-surface-container-lowest shadow-ambient p-4 pr-6 rounded-xl border-l-4 border-error">
@@ -60,24 +55,24 @@ export function ImportDialog({ open, onOpenChange }: ImportDialogProps) {
       return;
     }
     setSelectedFile(file);
-  }, [t]);
+  }
 
-  const handleDragOver = useCallback((e: React.DragEvent) => {
+  function handleDragOver(e: React.DragEvent) {
     e.preventDefault();
     setIsDragging(true);
-  }, []);
+  }
 
-  const handleDragLeave = useCallback((e: React.DragEvent) => {
+  function handleDragLeave(e: React.DragEvent) {
     e.preventDefault();
     setIsDragging(false);
-  }, []);
+  }
 
-  const handleDrop = useCallback((e: React.DragEvent) => {
+  function handleDrop(e: React.DragEvent) {
     e.preventDefault();
     setIsDragging(false);
     const file = e.dataTransfer.files[0];
     if (file) handleFile(file);
-  }, [handleFile]);
+  }
 
   function handleInputChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];

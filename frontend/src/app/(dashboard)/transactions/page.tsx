@@ -159,6 +159,7 @@ function TransactionTable({
   onPageChange: (p: number) => void;
   onPageSizeChange: (s: number) => void;
 }) {
+  const { t } = useTranslation();
   const total = pagination?.total ?? 0;
   const totalPages = pagination?.totalPages ?? 0;
   const start = (page - 1) * pageSize;
@@ -167,7 +168,6 @@ function TransactionTable({
   const hasNext = pagination?.hasNext ?? false;
 
   if (isLoading) return <div><TableControls onAdd={onAdd} onImport={onImport} onFilter={onFilter} onExport={onExport} hasActiveFilters={hasActiveFilters} /><TableSkeleton rows={pageSize} /></div>;
-  const { t } = useTranslation();
 
   if (isError) return <div><TableControls onAdd={onAdd} onImport={onImport} onFilter={onFilter} onExport={onExport} hasActiveFilters={hasActiveFilters} /><QueryError message={t("transactions.failedToLoad")} onRetry={onRetry} /></div>;
 

@@ -166,7 +166,6 @@ function BudgetGroupRow({
   editable?: boolean;
   month: string;
 }) {
-  const { t } = useTranslation();
   const createBudget = useCreateBudget();
   const updateBudget = useUpdateBudget();
 

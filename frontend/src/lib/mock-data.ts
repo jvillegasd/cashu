@@ -1,16 +1,4 @@
-import type {
-  Transaction,
-  AccountGroup,
-  BudgetGroup,
-  RecurrentTransaction,
-  Category,
-  CategoryGroup,
-  PeriodSummary,
-  UpcomingPayment,
-  SpendingBreakdown,
-} from "@/types";
-
-export const periodSummary: PeriodSummary = {
+export const periodSummary = {
   incomeEarned: 8450,
   incomeProjected: 12000,
   incomeRemaining: 3550,
@@ -18,22 +6,23 @@ export const periodSummary: PeriodSummary = {
   expensesOther: 1450,
   currentNet: 3800,
   projectedNet: 7350,
+  expensesByGroup: [],
 };
 
-export const upcomingPayments: UpcomingPayment[] = [
+export const upcomingPayments = [
   { id: 1, name: "Rent Payment", date: "2023-10-24", amount: 2400, isIncome: false, label: "Auto-Pay" },
   { id: 2, name: "Cloud Subscription", date: "2023-10-27", amount: 15.99, isIncome: false, label: "Card...4242" },
   { id: 3, name: "Salary Deposit", date: "2023-11-01", amount: 6200, isIncome: true, label: "Direct Dep." },
 ];
 
-export const incomeBreakdown: SpendingBreakdown[] = [
+export const incomeBreakdown = [
   { category: "Salary", actual: 8450, budgeted: 9500, percentTotal: 58 },
   { category: "Freelance", actual: 2250, budgeted: 3000, percentTotal: 21 },
   { category: "Passive Income", actual: 850, budgeted: 2500, percentTotal: 14 },
   { category: "Dividends", actual: 450, budgeted: 500, percentTotal: 7 },
 ];
 
-export const expenseBreakdown: SpendingBreakdown[] = [
+export const expenseBreakdown = [
   { category: "Housing", actual: 2550, budgeted: 2550, percentTotal: 55 },
   { category: "Lifestyle", actual: 1162, budgeted: 1200, percentTotal: 25 },
   { category: "Subscriptions", actual: 538, budgeted: 600, percentTotal: 12 },
@@ -47,7 +36,7 @@ function d(day: number): string {
   return date.toISOString().split("T")[0];
 }
 
-export const transactions: Transaction[] = [
+export const transactions = [
   // Day 1
   { id: 1, date: d(1), category: "Salary", categoryGroup: "Income", payee: "Employer Inc.", amount: 6200, currency: "USD", account: "Checking", notes: "Monthly salary", isIncome: true, isTrackable: true, categoryId: null, accountId: 1, recurrentId: 18 },
   { id: 2, date: d(1), category: "Internet", categoryGroup: "Housing", payee: "Comcast", amount: -79.99, currency: "USD", account: "Checking", notes: "Monthly internet", isIncome: false, isTrackable: true, categoryId: null, accountId: 1, recurrentId: 4 },
@@ -95,7 +84,7 @@ export const transactions: Transaction[] = [
   { id: 28, date: d(27), category: "Cloud", categoryGroup: "Subscriptions", payee: "AWS", amount: -49.00, currency: "USD", account: "Checking", notes: "Hosting", isIncome: false, isTrackable: true, categoryId: null, accountId: 1 },
 ];
 
-export const accountGroups: AccountGroup[] = [
+export const accountGroups = [
   {
     label: "Cash & Banking",
     type: "cash",
@@ -128,7 +117,7 @@ export const accountGroups: AccountGroup[] = [
   },
 ];
 
-export const budgetInflow: BudgetGroup[] = [
+export const budgetInflow = [
   {
     label: "Income",
     rows: [
@@ -138,7 +127,7 @@ export const budgetInflow: BudgetGroup[] = [
   },
 ];
 
-export const budgetOutflow: BudgetGroup[] = [
+export const budgetOutflow = [
   {
     label: "Fixed Expenses",
     rows: [
@@ -164,7 +153,7 @@ export const budgetOutflow: BudgetGroup[] = [
   },
 ];
 
-export const recurrentTransactions: RecurrentTransaction[] = [
+export const recurrentTransactions = [
   // Housing
   { id: 1, merchant: "Landlord", cadence: "monthly", nextBillingDate: "2023-11-01", amount: 2400, currency: "USD", status: "active", category: "Rent", categoryGroup: "Housing", account: "Checking" },
   { id: 2, merchant: "Power Co.", cadence: "monthly", nextBillingDate: "2023-11-08", amount: 150, currency: "USD", status: "active", category: "Electricity", categoryGroup: "Housing", account: "Checking" },
@@ -192,7 +181,7 @@ export const recurrentTransactions: RecurrentTransaction[] = [
   { id: 20, merchant: "Rental Property", cadence: "monthly", nextBillingDate: "2023-11-01", amount: -850, currency: "USD", status: "active", category: "Rental Income", categoryGroup: "Income", account: "Savings" },
 ];
 
-export const categoryGroups: CategoryGroup[] = [
+export const categoryGroups = [
   {
     id: 1,
     name: "Housing",
@@ -243,7 +232,7 @@ export const categoryGroups: CategoryGroup[] = [
   },
 ];
 
-export const standaloneCategories: Category[] = [
+export const standaloneCategories = [
   { id: 100, name: "Gifts", description: "Birthday, holiday, and special occasion gifts", treatAsIncome: false, hidden: false },
   { id: 101, name: "Education", description: "Courses, books, and learning materials", treatAsIncome: false, hidden: false },
   { id: 102, name: "Donations", description: "Charitable contributions", treatAsIncome: false, hidden: true },

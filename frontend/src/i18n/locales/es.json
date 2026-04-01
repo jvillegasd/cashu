@@ -26,6 +26,7 @@
       "profile": "Perfil",
       "security": "Seguridad",
       "language": "Idioma",
+      "appearance": "Apariencia",
       "budget": "Presupuesto"
     },
     "save": "Guardar Cambios",
@@ -34,6 +35,7 @@
       "profile": "Perfil actualizado exitosamente",
       "security": "Contrasena cambiada exitosamente",
       "language": "Preferencias de idioma actualizadas",
+      "appearance": "Apariencia actualizada",
       "budget": "Configuracion de presupuesto actualizada"
     },
     "profile": {
@@ -52,6 +54,10 @@
     },
     "language": {
       "appLanguage": "Idioma de la App"
+    },
+    "appearance": {
+      "theme": "Tema",
+      "themeDescription": "Elige como se ve Cashu. Sistema usa la preferencia de tu dispositivo."
     },
     "budget": {
       "budgetName": "Nombre del Presupuesto",
@@ -515,5 +521,51 @@
     "mustBeGte": "Debe ser ≥",
     "sumOfCategories": "(suma de categorias)",
     "groupBudgetTooltip": "El presupuesto del grupo debe ser ≥ suma de categorias"
+  },
+  "theme": {
+    "light": "Claro",
+    "dark": "Oscuro",
+    "system": "Sistema"
+  },
+  "landing": {
+    "nav": {
+      "login": "Iniciar Sesion",
+      "getStarted": "Comenzar"
+    },
+    "hero": {
+      "badge": "Finanzas Personales, Simplificadas",
+      "title": "Claridad sobre tu dinero",
+      "subtitle": "Rastrea gastos, gestiona presupuestos y monitorea pagos recurrentes. Cashu te da una vista clara y estructurada de a donde va tu dinero.",
+      "cta": "Comienza Gratis",
+      "login": "Ya tengo una cuenta"
+    },
+    "features": {
+      "label": "Todo lo que necesitas",
+      "title": "Construido para la claridad financiera",
+      "budgets": {
+        "title": "Presupuestos Inteligentes",
+        "description": "Asigna fondos a categorias cada mes. Mira lo que has gastado vs lo que planeaste — en tiempo real."
+      },
+      "transactions": {
+        "title": "Seguimiento de Transacciones",
+        "description": "Registra cada gasto e ingreso. Filtra, busca y exporta tu historial financiero con facilidad."
+      },
+      "recurrent": {
+        "title": "Pagos Recurrentes",
+        "description": "Nunca pierdas una suscripcion o factura. Rastrea compromisos recurrentes y ve los proximos pagos de un vistazo."
+      },
+      "insights": {
+        "title": "Panel de Analisis",
+        "description": "Obtiene un resumen del periodo, desglose de gastos por categoria, vision general del patrimonio y calendario de pagos."
+      }
+    },
+    "cta": {
+      "title": "Toma el control hoy",
+      "subtitle": "Unete a Cashu y comienza a construir una imagen mas clara de tus finanzas. Gratis para comenzar.",
+      "button": "Crea tu cuenta"
+    },
+    "footer": {
+      "copy": "© {{year}} Cashu. Todos los derechos reservados."
+    }
   }
 }

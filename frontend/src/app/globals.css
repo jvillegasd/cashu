@@ -132,6 +132,66 @@
   --sidebar-ring: #0F172A;
 }
 
+/* Dark mode — Inverted Architectural Ledger */
+.dark {
+  --background: #0b1c30;
+  --foreground: #dce4f0;
+  --card: #131b2e;
+  --card-foreground: #dce4f0;
+  --popover: #131b2e;
+  --popover-foreground: #dce4f0;
+  --primary: #d5e3fd;
+  --primary-foreground: #0b1c30;
+  --secondary: #1e2a3e;
+  --secondary-foreground: #c4d0e4;
+  --muted: #162236;
+  --muted-foreground: #8b99ad;
+  --accent: #1a2840;
+  --accent-foreground: #dce4f0;
+  --destructive: #ff6b6b;
+  --border: #2a3a5280;
+  --input: #162236;
+  --ring: #d5e3fd;
+
+  --chart-1: #d5e3fd;
+  --chart-2: #8b99ad;
+  --chart-3: #6ffbbe;
+  --chart-4: #1e2a3e;
+  --chart-5: #ff6b6b;
+
+  --sidebar: #0b1c30;
+  --sidebar-foreground: #dce4f0;
+  --sidebar-primary: #d5e3fd;
+  --sidebar-primary-foreground: #0b1c30;
+  --sidebar-accent: #1a2840;
+  --sidebar-accent-foreground: #dce4f0;
+  --sidebar-border: #2a3a52;
+  --sidebar-ring: #d5e3fd;
+
+  /* Cashu custom tokens — dark overrides */
+  --color-surface: #0b1c30;
+  --color-surface-container: #162236;
+  --color-surface-container-low: #111d2f;
+  --color-surface-container-lowest: #131b2e;
+  --color-surface-container-high: #1a2840;
+  --color-surface-dim: #0a1625;
+  --color-on-surface: #dce4f0;
+  --color-on-surface-variant: #8b99ad;
+  --color-on-primary: #0b1c30;
+  --color-primary-container: #d5e3fd;
+  --color-on-primary-container: #0b1c30;
+  --color-secondary-container: #1e2a3e;
+  --color-on-secondary-container: #8b99ad;
+  --color-outline: #5a6a80;
+  --color-outline-variant: #2a3a52;
+  --color-error: #ff6b6b;
+  --color-error-container: #93000a;
+  --color-on-error-container: #ffdad6;
+  --color-tertiary-fixed: #6ffbbe;
+  --color-on-tertiary-fixed: #002113;
+  --color-on-tertiary-fixed-variant: #6ffbbe;
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
@@ -154,10 +214,16 @@
 .shadow-ambient {
   box-shadow: 0px 12px 32px rgba(11, 28, 48, 0.06);
 }
+.dark .shadow-ambient {
+  box-shadow: 0px 12px 32px rgba(0, 0, 0, 0.3);
+}
 
 /* Glass nav from DESIGN.md */
 .glass-nav {
   background: rgba(248, 249, 255, 0.8);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
+}
+.dark .glass-nav {
+  background: rgba(11, 28, 48, 0.8);
 }
