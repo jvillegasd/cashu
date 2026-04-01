@@ -98,9 +98,8 @@ async def close_account_endpoint(
     )
     return AccountCloseOut(
         account=AccountOut.model_validate(result["account"], from_attributes=True),
-        transferred_transactions=result["transferred_transactions"],
-        transferred_recurrent=result["transferred_recurrent"],
         deleted_transactions=result["deleted_transactions"],
+        transferred_recurrent=result["transferred_recurrent"],
         deleted_recurrent=result["deleted_recurrent"],
     )
 

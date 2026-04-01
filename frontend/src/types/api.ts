@@ -35,9 +35,8 @@ export interface ApiDeletePreview {
 
 export interface ApiCloseResult {
   account: ApiAccount;
-  transferred_transactions: number;
-  transferred_recurrent: number;
   deleted_transactions: number;
+  transferred_recurrent: number;
   deleted_recurrent: number;
 }
 

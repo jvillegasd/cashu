@@ -50,9 +50,8 @@ class AccountClosePreviewOut(Schema):
 
 class AccountCloseOut(Schema):
     account: AccountOut
-    transferred_transactions: int
-    transferred_recurrent: int
     deleted_transactions: int
+    transferred_recurrent: int
     deleted_recurrent: int
 
 

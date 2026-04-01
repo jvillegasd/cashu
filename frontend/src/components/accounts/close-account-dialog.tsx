@@ -28,8 +28,10 @@ export function CloseAccountDialog({ open, onOpenChange, account }: CloseAccount
     (a) => a.id !== account.id && a.status === "active"
   );
 
-  const hasItems = preview && (preview.transactions_count > 0 || preview.recurrent_count > 0);
-  const canConfirm = !hasItems || mode === "delete" || (mode === "transfer" && targetId);
+  const hasRecurrent = preview && preview.recurrent_count > 0;
+  const hasTransactions = preview && preview.transactions_count > 0;
+  const hasItems = hasTransactions || hasRecurrent;
+  const canConfirm = !hasRecurrent || mode === "delete" || (mode === "transfer" && targetId);
 
   function handleConfirm() {
     closeAccount.mutate(
@@ -98,8 +100,8 @@ export function CloseAccountDialog({ open, onOpenChange, account }: CloseAccount
             </div>
           )}
 
-          {/* Mode Selection — only show when there are items to handle */}
-          {hasItems && (
+          {/* Mode Selection — only show when there are recurrent items */}
+          {hasRecurrent && (
             <div className="w-full space-y-3 mb-6">
               <p className="text-xs font-bold text-on-surface-variant uppercase tracking-widest text-left">
                 {t("accounts.closeDialog.selectMode")}
