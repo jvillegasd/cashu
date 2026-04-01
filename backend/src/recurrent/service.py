@@ -2,9 +2,9 @@
 
 from datetime import date, timedelta
 
+from src.interfaces import IUnitOfWork
 from src.recurrent.models import RecurrentTransaction
 from src.recurrent.schemas import CycleOut
-from src.interfaces import IUnitOfWork
 
 
 def _last_day_of_month(year: int, month: int) -> int:
