@@ -1,0 +1,89 @@
+from datetime import UTC, datetime, timedelta
+from typing import List, Optional
+
+from sqlalchemy import and_, func, select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+from src.notification.models import Notification
+from src.schemas import QueryFilter
+from src.tenant.repositories import TenantableRepository
+
+
+class NotificationRepository(TenantableRepository[Notification]):
+    def __init__(self, session: AsyncSession, tenant_id: int):
+        super().__init__(Notification, session, tenant_id)
+
+    async def count_unread(self) -> int:
+        result = await self._session.execute(
+            select(func.count())
+            .select_from(Notification)
+            .where(
+                and_(
+                    Notification.tenant_id == self._tenant_id,
+                    Notification.is_read.is_(False),
+                    Notification.deleted_at.is_(None),
+                )
+            )
+        )
+        return result.scalar_one()
+
+    async def mark_as_read(self, ids: List[int]) -> int:
+        now = datetime.now(UTC)
+        result = await self._session.execute(
+            update(Notification)
+            .where(
+                and_(
+                    Notification.id.in_(ids),
+                    Notification.tenant_id == self._tenant_id,
+                    Notification.is_read.is_(False),
+                    Notification.deleted_at.is_(None),
+                )
+            )
+            .values(is_read=True, read_at=now)
+        )
+        await self._session.flush()
+        return result.rowcount  # type: ignore[return-value]
+
+    async def mark_all_as_read(self) -> int:
+        now = datetime.now(UTC)
+        result = await self._session.execute(
+            update(Notification)
+            .where(
+                and_(
+                    Notification.tenant_id == self._tenant_id,
+                    Notification.is_read.is_(False),
+                    Notification.deleted_at.is_(None),
+                )
+            )
+            .values(is_read=True, read_at=now)
+        )
+        await self._session.flush()
+        return result.rowcount  # type: ignore[return-value]
+
+    async def find_by_dedup_key(self, key: str) -> Optional[Notification]:
+        result = await self._session.execute(
+            select(Notification).where(
+                and_(
+                    Notification.tenant_id == self._tenant_id,
+                    Notification.dedup_key == key,
+                    Notification.deleted_at.is_(None),
+                )
+            )
+        )
+        return result.scalar_one_or_none()
+
+    async def delete_older_than(self, days: int) -> int:
+        cutoff = datetime.now(UTC) - timedelta(days=days)
+        now = datetime.now(UTC)
+        result = await self._session.execute(
+            update(Notification)
+            .where(
+                and_(
+                    Notification.tenant_id == self._tenant_id,
+                    Notification.created_at < cutoff,
+                    Notification.deleted_at.is_(None),
+                )
+            )
+            .values(deleted_at=now)
+        )
+        await self._session.flush()
+        return result.rowcount  # type: ignore[return-value]

@@ -19,6 +19,10 @@ const DEFAULTS: UserSettings = {
   currencyLocale: "en-US",
   baseIncome: "expected",
   theme: "system",
+  notifyPaymentReminders: true,
+  notifyTransactionEvents: true,
+  notifyBudgetAlerts: true,
+  notifyAccountEvents: true,
 };
 
 const UserSettingsContext = createContext<UserSettingsContextType>({

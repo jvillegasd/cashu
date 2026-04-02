@@ -1,0 +1,56 @@
+"""Notification domain business logic."""
+
+from typing import Optional
+
+from src.interfaces import IUnitOfWork
+from src.notification.constants import (
+    CATEGORY_PREF_MAP,
+    NOTIFICATION_ICONS,
+)
+from src.notification.models import Notification
+
+
+async def create_notification(
+    uow: IUnitOfWork,
+    *,
+    tenant_id: int,
+    category: str,
+    type: str,
+    title: str,
+    message: Optional[str] = None,
+    reference_type: Optional[str] = None,
+    reference_id: Optional[int] = None,
+    dedup_key: Optional[str] = None,
+) -> Optional[Notification]:
+    """Create a notification if the user has the category enabled.
+
+    Checks the user_setting for the corresponding notify_* preference.
+    Uses dedup_key to prevent duplicate scheduled notifications.
+    Returns None if suppressed by preference or deduplication.
+    """
+    # Check user preference
+    pref_column = CATEGORY_PREF_MAP.get(category)
+    if pref_column:
+        settings = await uow.user_settings.get_by_tenant_id(tenant_id)
+        if settings and not getattr(settings, pref_column, True):
+            return None
+
+    # Deduplication check
+    if dedup_key:
+        existing = await uow.notifications.find_by_dedup_key(dedup_key)
+        if existing:
+            return None
+
+    icon, icon_color = NOTIFICATION_ICONS.get(type, ("info", "text-on-surface-variant"))
+
+    return await uow.notifications.create(
+        category=category,
+        type=type,
+        title=title,
+        message=message,
+        icon=icon,
+        icon_color=icon_color,
+        reference_type=reference_type,
+        reference_id=reference_id,
+        dedup_key=dedup_key,
+    )

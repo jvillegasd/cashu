@@ -182,6 +182,19 @@ class RecurrentPaymentRepository(TenantableRepository[RecurrentPayment]):
         result = await self._session.execute(stmt)
         return list(result.scalars().all())
 
+    async def find_one_by_cycle(
+        self, recurrent_id: int, cycle_start: date
+    ) -> RecurrentPayment | None:
+        """Find a single payment record for a recurrent item in a specific cycle."""
+        stmt = select(RecurrentPayment).where(
+            RecurrentPayment.recurrent_id == recurrent_id,
+            RecurrentPayment.cycle_start == cycle_start,
+            RecurrentPayment.deleted_at.is_(None),
+            RecurrentPayment.tenant_id == self._tenant_id,
+        )
+        result = await self._session.execute(stmt)
+        return result.scalars().first()
+
     async def find_by_transaction_id(
         self, transaction_id: int
     ) -> RecurrentPayment | None:

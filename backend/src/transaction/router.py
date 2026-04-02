@@ -104,6 +104,9 @@ async def create_transaction(
     # Recalculate account balance
     await recalculate_balance(data.account_id, uow)
 
+    # Notifications
+    await _notify_transaction(transaction, uow)
+
     return TransactionOut.model_validate(transaction, from_attributes=True)
 
 
@@ -167,3 +170,65 @@ async def delete_transaction(transaction_id: int, uow: TenantableUnitOfWorkDepen
 
     # Recalculate account balance
     await recalculate_balance(account_id, uow)
+
+
+async def _notify_transaction(
+    transaction: "Transaction", uow: TenantableUnitOfWorkDependency
+) -> None:
+    """Fire notifications for a newly created transaction."""
+    from src.notification.constants import (
+        LARGE_EXPENSE_THRESHOLD,
+        NotificationCategory,
+        NotificationType,
+    )
+    from src.notification.service import create_notification
+    from src.transaction.models import Transaction
+
+    tid: int = uow._tenant_id  # type: ignore[assignment]
+
+    # Income received
+    if transaction.amount > 0 and transaction.category:
+        is_income = transaction.category.treat_as_income or (
+            transaction.category.category_group
+            and transaction.category.category_group.treat_as_income
+        )
+        if is_income:
+            await create_notification(
+                uow,
+                tenant_id=tid,
+                category=NotificationCategory.TRANSACTION_EVENT,
+                type=NotificationType.INCOME_RECEIVED,
+                title=f"Income received — ${abs(transaction.amount):,.2f}",
+                reference_type="transaction",
+                reference_id=transaction.id,
+            )
+
+    # Recurrent fulfilled
+    if transaction.recurrent_id:
+        try:
+            recurrent = await uow.recurrent_transactions.get_by_id(
+                transaction.recurrent_id
+            )
+            await create_notification(
+                uow,
+                tenant_id=tid,
+                category=NotificationCategory.TRANSACTION_EVENT,
+                type=NotificationType.RECURRENT_FULFILLED,
+                title=f"{recurrent.merchant} payment fulfilled",
+                reference_type="transaction",
+                reference_id=transaction.id,
+            )
+        except Exception:
+            pass
+
+    # Large expense
+    if transaction.amount < -LARGE_EXPENSE_THRESHOLD:
+        await create_notification(
+            uow,
+            tenant_id=tid,
+            category=NotificationCategory.TRANSACTION_EVENT,
+            type=NotificationType.LARGE_EXPENSE,
+            title=f"Large expense: ${abs(transaction.amount):,.2f} at {transaction.payee}",
+            reference_type="transaction",
+            reference_id=transaction.id,
+        )

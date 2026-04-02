@@ -71,6 +71,7 @@ class UnitOfWork(IUnitOfWork):
         self._recurrent_transactions: RecurrentTransactionRepository | None = None
         self._recurrent_payments: RecurrentPaymentRepository | None = None
         self._budgets: BudgetRepository | None = None
+        self._notifications: "NotificationRepository | None" = None
 
     @property
     def session(self) -> AsyncSession:
@@ -174,6 +175,18 @@ class UnitOfWork(IUnitOfWork):
         if self._budgets is None:
             self._budgets = BudgetRepository(self.session, self._tenant_id)
         return self._budgets
+
+    @property
+    def notifications(self) -> "NotificationRepository":
+        if self._tenant_id is None:
+            raise TenantNotFound()
+        if self._notifications is None:
+            from src.notification.repositories import NotificationRepository
+
+            self._notifications = NotificationRepository(
+                self.session, self._tenant_id
+            )
+        return self._notifications
 
     async def begin(self):
         """

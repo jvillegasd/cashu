@@ -60,6 +60,7 @@ async def create_account_endpoint(
     data: AccountCreateIn, uow: TenantableUnitOfWorkDependency
 ):
     account = await create_account(data, uow)
+    await _notify_account(uow, account.id, account.name, "account_created")
     return AccountOut.model_validate(account, from_attributes=True)
 
 
@@ -82,6 +83,7 @@ async def close_account_endpoint(
     account_id: int, data: AccountCloseIn, uow: TenantableUnitOfWorkDependency
 ):
     account = await close_account(account_id, data.closed_at, uow)
+    await _notify_account(uow, account.id, account.name, "account_closed")
     return AccountCloseOut(
         account=AccountOut.model_validate(account, from_attributes=True),
     )
@@ -90,6 +92,7 @@ async def close_account_endpoint(
 @router.post("/{account_id}/reopen", response_model=AccountOut)
 async def reopen_account_endpoint(account_id: int, uow: TenantableUnitOfWorkDependency):
     account = await reopen_account(account_id, uow)
+    await _notify_account(uow, account.id, account.name, "account_reopened")
     return AccountOut.model_validate(account, from_attributes=True)
 
 
@@ -107,3 +110,32 @@ async def delete_account_endpoint(
 ):
     result = await delete_account(account_id, data.mode, data.target_account_id, uow)
     return AccountDeleteOut(**result)
+
+
+async def _notify_account(
+    uow: TenantableUnitOfWorkDependency,
+    account_id: int,
+    account_name: str,
+    notification_type: str,
+) -> None:
+    from src.notification.constants import NotificationCategory, NotificationType
+    from src.notification.service import create_notification
+
+    tid: int = uow._tenant_id  # type: ignore[assignment]
+    type_enum = NotificationType(notification_type)
+
+    titles = {
+        NotificationType.ACCOUNT_CREATED: f"Account '{account_name}' created",
+        NotificationType.ACCOUNT_CLOSED: f"Account '{account_name}' closed",
+        NotificationType.ACCOUNT_REOPENED: f"Account '{account_name}' reopened",
+    }
+
+    await create_notification(
+        uow,
+        tenant_id=tid,
+        category=NotificationCategory.ACCOUNT_EVENT,
+        type=type_enum,
+        title=titles[type_enum],
+        reference_type="account",
+        reference_id=account_id,
+    )

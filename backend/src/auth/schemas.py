@@ -239,6 +239,18 @@ class UserSettingOut(Schema):
         default=BaseIncome.EXPECTED, description="How budgetable income is calculated"
     )
     theme: str = Field(default="system", description="UI theme (light, dark, system)")
+    notify_payment_reminders: bool = Field(
+        default=True, description="Enable payment reminder notifications"
+    )
+    notify_transaction_events: bool = Field(
+        default=True, description="Enable transaction event notifications"
+    )
+    notify_budget_alerts: bool = Field(
+        default=True, description="Enable budget alert notifications"
+    )
+    notify_account_events: bool = Field(
+        default=True, description="Enable account event notifications"
+    )
 
 
 class UserSettingUpdateIn(Schema):
@@ -262,6 +274,18 @@ class UserSettingUpdateIn(Schema):
     )
     theme: str | None = Field(
         default=None, description="UI theme (light, dark, system)"
+    )
+    notify_payment_reminders: bool | None = Field(
+        default=None, description="Enable payment reminder notifications"
+    )
+    notify_transaction_events: bool | None = Field(
+        default=None, description="Enable transaction event notifications"
+    )
+    notify_budget_alerts: bool | None = Field(
+        default=None, description="Enable budget alert notifications"
+    )
+    notify_account_events: bool | None = Field(
+        default=None, description="Enable account event notifications"
     )
 
     @field_validator("language", mode="after")

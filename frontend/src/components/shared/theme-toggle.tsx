@@ -1,9 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 import { useTheme } from "next-themes";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
+
+const emptySubscribe = () => () => {};
+function useMounted() {
+  return useSyncExternalStore(emptySubscribe, () => true, () => false);
+}
 
 const options = [
   { value: "light", icon: "light_mode", labelKey: "theme.light" },
@@ -18,9 +23,7 @@ interface ThemeToggleProps {
 export function ThemeToggle({ onThemeChange }: ThemeToggleProps) {
   const { theme, setTheme } = useTheme();
   const { t } = useTranslation();
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => setMounted(true), []);
+  const mounted = useMounted();
 
   function handleChange(value: string) {
     setTheme(value);
@@ -52,9 +55,7 @@ export function ThemeToggle({ onThemeChange }: ThemeToggleProps) {
 
 export function ThemeToggleCompact({ onThemeChange }: { onThemeChange?: (theme: string) => void } = {}) {
   const { theme, setTheme } = useTheme();
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => setMounted(true), []);
+  const mounted = useMounted();
 
   const cycle = { light: "dark", dark: "system", system: "light" } as const;
   const icons = { light: "light_mode", dark: "dark_mode", system: "contrast" } as const;

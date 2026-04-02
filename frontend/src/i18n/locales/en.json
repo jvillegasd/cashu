@@ -17,7 +17,9 @@
   "notifications": {
     "title": "Notifications",
     "new_one": "{{count}} new",
-    "viewAll": "View all notifications"
+    "viewAll": "View all notifications",
+    "markAllRead": "Mark all as read",
+    "empty": "No notifications yet"
   },
   "settings": {
     "title": "Settings",
@@ -27,6 +29,7 @@
       "security": "Security",
       "language": "Language",
       "appearance": "Appearance",
+      "notifications": "Notifications",
       "budget": "Budget"
     },
     "save": "Save Changes",
@@ -36,6 +39,7 @@
       "security": "Password changed successfully",
       "language": "Language preferences updated",
       "appearance": "Appearance updated",
+      "notifications": "Notification preferences updated",
       "budget": "Budget settings updated"
     },
     "profile": {
@@ -58,6 +62,16 @@
     "appearance": {
       "theme": "Theme",
       "themeDescription": "Choose how Cashu looks. System uses your device preference."
+    },
+    "notifications": {
+      "paymentReminders": "Payment Reminders",
+      "paymentRemindersDesc": "Upcoming payments and overdue alerts",
+      "transactionEvents": "Transaction Events",
+      "transactionEventsDesc": "Income received, large expenses, recurring payments",
+      "budgetAlerts": "Budget Alerts",
+      "budgetAlertsDesc": "Category overspending and utilization warnings",
+      "accountEvents": "Account Events",
+      "accountEventsDesc": "Account creation, closure, and reopening"
     },
     "budget": {
       "budgetName": "Budget's Name",

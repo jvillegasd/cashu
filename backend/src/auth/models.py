@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import TYPE_CHECKING, List, Optional
 
-from sqlalchemy import BigInteger, DateTime, ForeignKey, LargeBinary, String
+from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, LargeBinary, String
 from sqlalchemy.dialects.postgresql import ARRAY, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from src.auth.security import check_password
@@ -102,6 +102,18 @@ class UserSetting(Base):
         String(20), nullable=False, default="expected"
     )
     theme: Mapped[str] = mapped_column(String(10), nullable=False, default="system")
+    notify_payment_reminders: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True
+    )
+    notify_transaction_events: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True
+    )
+    notify_budget_alerts: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True
+    )
+    notify_account_events: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True
+    )
 
     # Relationships
     user: Mapped["AuthUser"] = relationship("AuthUser")
