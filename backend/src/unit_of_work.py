@@ -5,8 +5,13 @@ This module provides a Unit of Work pattern that manages database sessions
 and provides transaction management capabilities similar to C#'s DbContext.
 """
 
+from __future__ import annotations
+
 from collections.abc import AsyncGenerator
-from typing import Annotated, Optional, TypeVar
+from typing import TYPE_CHECKING, Annotated, Optional, TypeVar
+
+if TYPE_CHECKING:
+    from src.notification.repositories import NotificationRepository
 
 from fastapi import Depends
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
@@ -71,7 +76,7 @@ class UnitOfWork(IUnitOfWork):
         self._recurrent_transactions: RecurrentTransactionRepository | None = None
         self._recurrent_payments: RecurrentPaymentRepository | None = None
         self._budgets: BudgetRepository | None = None
-        self._notifications: "NotificationRepository | None" = None
+        self._notifications: NotificationRepository | None = None
 
     @property
     def session(self) -> AsyncSession:
@@ -177,7 +182,7 @@ class UnitOfWork(IUnitOfWork):
         return self._budgets
 
     @property
-    def notifications(self) -> "NotificationRepository":
+    def notifications(self) -> NotificationRepository:
         if self._tenant_id is None:
             raise TenantNotFound()
         if self._notifications is None:

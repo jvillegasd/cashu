@@ -1,10 +1,16 @@
 """Transaction domain API endpoints."""
 
+from __future__ import annotations
+
 import csv
 import io
 from datetime import date
+from typing import TYPE_CHECKING
 
 from fastapi import APIRouter, status
+
+if TYPE_CHECKING:
+    from src.transaction.models import Transaction
 from fastapi.responses import StreamingResponse
 from src.account.exceptions import AccountClosed
 from src.account.service import recalculate_balance
@@ -173,7 +179,7 @@ async def delete_transaction(transaction_id: int, uow: TenantableUnitOfWorkDepen
 
 
 async def _notify_transaction(
-    transaction: "Transaction", uow: TenantableUnitOfWorkDependency
+    transaction: Transaction, uow: TenantableUnitOfWorkDependency
 ) -> None:
     """Fire notifications for a newly created transaction."""
     from src.notification.constants import (
@@ -217,7 +223,7 @@ async def _notify_transaction(
                 reference_type="transaction",
                 reference_id=transaction.id,
             )
-        except Exception:
+        except Exception:  # nosec: B110 — notification is best-effort
             pass
 
     # Large expense
