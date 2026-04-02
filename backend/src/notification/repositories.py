@@ -4,7 +4,6 @@ from typing import List, Optional
 from sqlalchemy import and_, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from src.notification.models import Notification
-from src.schemas import QueryFilter
 from src.tenant.repositories import TenantableRepository
 
 

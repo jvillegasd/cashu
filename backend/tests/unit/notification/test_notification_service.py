@@ -1,10 +1,9 @@
 """Unit tests for notification service — create_notification function."""
 
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import MagicMock
 
 import pytest
 from src.notification.constants import (
-    CATEGORY_PREF_MAP,
     NOTIFICATION_ICONS,
     NotificationCategory,
     NotificationType,
@@ -15,7 +14,9 @@ from src.notification.service import create_notification
 class TestCreateNotificationSuccess:
     """Tests for successful notification creation."""
 
-    async def test_creates_notification_with_all_fields(self, mock_uow, settings_all_enabled):
+    async def test_creates_notification_with_all_fields(
+        self, mock_uow, settings_all_enabled
+    ):
         mock_uow.user_settings.get_by_tenant_id.return_value = settings_all_enabled
         mock_uow.notifications.find_by_dedup_key.return_value = None
         created = MagicMock(id=1)
@@ -42,7 +43,9 @@ class TestCreateNotificationSuccess:
         assert call_kwargs["reference_id"] == 42
         assert call_kwargs["dedup_key"] == "payment_upcoming:42:2026-04-15"
 
-    async def test_creates_notification_with_minimal_fields(self, mock_uow, settings_all_enabled):
+    async def test_creates_notification_with_minimal_fields(
+        self, mock_uow, settings_all_enabled
+    ):
         mock_uow.user_settings.get_by_tenant_id.return_value = settings_all_enabled
         created = MagicMock(id=2)
         mock_uow.notifications.create.return_value = created
@@ -137,7 +140,9 @@ class TestCreateNotificationPreferences:
 class TestCreateNotificationDedup:
     """Tests for deduplication logic."""
 
-    async def test_dedup_returns_none_when_key_exists(self, mock_uow, settings_all_enabled):
+    async def test_dedup_returns_none_when_key_exists(
+        self, mock_uow, settings_all_enabled
+    ):
         mock_uow.user_settings.get_by_tenant_id.return_value = settings_all_enabled
         mock_uow.notifications.find_by_dedup_key.return_value = MagicMock(id=99)
 
@@ -169,7 +174,9 @@ class TestCreateNotificationDedup:
         assert result is not None
         mock_uow.notifications.find_by_dedup_key.assert_not_called()
 
-    async def test_dedup_allows_when_key_not_found(self, mock_uow, settings_all_enabled):
+    async def test_dedup_allows_when_key_not_found(
+        self, mock_uow, settings_all_enabled
+    ):
         mock_uow.user_settings.get_by_tenant_id.return_value = settings_all_enabled
         mock_uow.notifications.find_by_dedup_key.return_value = None
         mock_uow.notifications.create.return_value = MagicMock(id=1)
@@ -190,7 +197,9 @@ class TestCreateNotificationIconMapping:
     """Tests for icon/color mapping from notification type."""
 
     @pytest.mark.parametrize("ntype", list(NotificationType))
-    async def test_icon_mapped_for_all_types(self, mock_uow, settings_all_enabled, ntype):
+    async def test_icon_mapped_for_all_types(
+        self, mock_uow, settings_all_enabled, ntype
+    ):
         mock_uow.user_settings.get_by_tenant_id.return_value = settings_all_enabled
         mock_uow.notifications.create.return_value = MagicMock(id=1)
 

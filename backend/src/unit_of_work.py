@@ -183,9 +183,7 @@ class UnitOfWork(IUnitOfWork):
         if self._notifications is None:
             from src.notification.repositories import NotificationRepository
 
-            self._notifications = NotificationRepository(
-                self.session, self._tenant_id
-            )
+            self._notifications = NotificationRepository(self.session, self._tenant_id)
         return self._notifications
 
     async def begin(self):

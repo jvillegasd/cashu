@@ -7,11 +7,11 @@ from src.auth.router import router as auth_router
 from src.budget_allocation.router import router as budget_router
 from src.category.router import category_group_router, category_router
 from src.dashboard.router import router as dashboard_router
-from src.notification.router import router as notification_router
 from src.middlewares import (
     ResponseTimeMiddleware,
     SecurityHeadersMiddleware,
 )
+from src.notification.router import router as notification_router
 from src.recurrent.router import router as recurrent_router
 from src.settings import app_configs, settings
 from src.tenant.router import router as tenant_router

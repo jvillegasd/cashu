@@ -2,7 +2,6 @@ from datetime import date
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
-from src.notification.constants import NotificationCategory, NotificationType
 
 
 @pytest.fixture
@@ -72,7 +71,9 @@ def mock_transaction_income():
 @pytest.fixture
 def mock_transaction_large_expense():
     """Large expense transaction."""
-    cat = MagicMock(treat_as_income=False, category_group=MagicMock(treat_as_income=False))
+    cat = MagicMock(
+        treat_as_income=False, category_group=MagicMock(treat_as_income=False)
+    )
     return MagicMock(
         id=2,
         amount=-750.0,
@@ -86,7 +87,9 @@ def mock_transaction_large_expense():
 @pytest.fixture
 def mock_transaction_recurrent():
     """Transaction linked to a recurrent item."""
-    cat = MagicMock(treat_as_income=False, category_group=MagicMock(treat_as_income=False))
+    cat = MagicMock(
+        treat_as_income=False, category_group=MagicMock(treat_as_income=False)
+    )
     return MagicMock(
         id=3,
         amount=-15.99,

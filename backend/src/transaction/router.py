@@ -182,7 +182,6 @@ async def _notify_transaction(
         NotificationType,
     )
     from src.notification.service import create_notification
-    from src.transaction.models import Transaction
 
     tid: int = uow._tenant_id  # type: ignore[assignment]
 

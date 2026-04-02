@@ -1,11 +1,10 @@
 """Unit tests for notification scheduler — payment reminders and budget alerts."""
 
-from datetime import date, timedelta
+from datetime import date
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
-import pytest
-from src.notification.constants import NotificationCategory, NotificationType
+from src.notification.constants import NotificationType
 from src.notification.scheduler import _check_budget_alerts, _check_payment_reminders
 
 
@@ -15,9 +14,13 @@ class TestCheckPaymentReminders:
     async def test_creates_upcoming_notification_tomorrow(self, mock_uow):
         today = date(2026, 4, 14)
         rec = MagicMock(
-            id=1, merchant="Netflix", cadence="monthly",
-            anchor_date=date(2026, 4, 15), status="active",
-            end_date=None, expected_amount=-15.99,
+            id=1,
+            merchant="Netflix",
+            cadence="monthly",
+            anchor_date=date(2026, 4, 15),
+            status="active",
+            end_date=None,
+            expected_amount=-15.99,
         )
         mock_uow.recurrent_transactions.find_all.return_value = MagicMock(items=[rec])
         mock_uow.user_settings.get_by_tenant_id.return_value = MagicMock(
@@ -39,9 +42,13 @@ class TestCheckPaymentReminders:
     async def test_creates_upcoming_notification_in_3_days(self, mock_uow):
         today = date(2026, 4, 12)
         rec = MagicMock(
-            id=2, merchant="Spotify", cadence="monthly",
-            anchor_date=date(2026, 4, 15), status="active",
-            end_date=None, expected_amount=-10.99,
+            id=2,
+            merchant="Spotify",
+            cadence="monthly",
+            anchor_date=date(2026, 4, 15),
+            status="active",
+            end_date=None,
+            expected_amount=-10.99,
         )
         mock_uow.recurrent_transactions.find_all.return_value = MagicMock(items=[rec])
         mock_uow.user_settings.get_by_tenant_id.return_value = MagicMock(
@@ -61,9 +68,13 @@ class TestCheckPaymentReminders:
     async def test_creates_overdue_notification_when_unpaid(self, mock_uow):
         today = date(2026, 4, 17)
         rec = MagicMock(
-            id=3, merchant="Rent", cadence="monthly",
-            anchor_date=date(2026, 4, 15), status="active",
-            end_date=None, expected_amount=-1500.0,
+            id=3,
+            merchant="Rent",
+            cadence="monthly",
+            anchor_date=date(2026, 4, 15),
+            status="active",
+            end_date=None,
+            expected_amount=-1500.0,
         )
         mock_uow.recurrent_transactions.find_all.return_value = MagicMock(items=[rec])
         mock_uow.recurrent_payments.find_one_by_cycle.return_value = None
@@ -85,9 +96,13 @@ class TestCheckPaymentReminders:
     async def test_skips_overdue_when_already_paid(self, mock_uow):
         today = date(2026, 4, 17)
         rec = MagicMock(
-            id=4, merchant="Netflix", cadence="monthly",
-            anchor_date=date(2026, 4, 15), status="active",
-            end_date=None, expected_amount=-15.99,
+            id=4,
+            merchant="Netflix",
+            cadence="monthly",
+            anchor_date=date(2026, 4, 15),
+            status="active",
+            end_date=None,
+            expected_amount=-15.99,
         )
         mock_uow.recurrent_transactions.find_all.return_value = MagicMock(items=[rec])
         mock_uow.recurrent_payments.find_one_by_cycle.return_value = MagicMock(id=99)
@@ -112,8 +127,10 @@ class TestCheckPaymentReminders:
 
     async def test_skips_expired_recurrent(self, mock_uow):
         rec = MagicMock(
-            status="active", end_date=date(2026, 3, 31),
-            cadence="monthly", anchor_date=date(2026, 3, 15),
+            status="active",
+            end_date=date(2026, 3, 31),
+            cadence="monthly",
+            anchor_date=date(2026, 3, 15),
         )
         mock_uow.recurrent_transactions.find_all.return_value = MagicMock(items=[rec])
 
@@ -136,15 +153,23 @@ class TestCheckPaymentReminders:
 
 
 def _make_budget_category(
-    cat_id: int, name: str, is_income: bool,
-    budgeted: float, activity: float, budget_id: int | None = 1,
+    cat_id: int,
+    name: str,
+    is_income: bool,
+    budgeted: float,
+    activity: float,
+    budget_id: int | None = 1,
 ) -> SimpleNamespace:
     available = budgeted + activity
     return SimpleNamespace(
         category=SimpleNamespace(id=cat_id, name=name, is_income=is_income),
         totals=SimpleNamespace(
-            budget_id=budget_id, budgeted=budgeted, activity=activity,
-            available=available, recurring_activity=0, other_activity=activity,
+            budget_id=budget_id,
+            budgeted=budgeted,
+            activity=activity,
+            available=available,
+            recurring_activity=0,
+            other_activity=activity,
         ),
     )
 
@@ -191,7 +216,9 @@ class TestCheckBudgetAlerts:
         assert "fully used" in call_kwargs["title"]
 
     async def test_creates_utilization_80_notification(self, mock_uow):
-        cat = _make_budget_category(7, "Entertainment", False, budgeted=100, activity=-85)
+        cat = _make_budget_category(
+            7, "Entertainment", False, budgeted=100, activity=-85
+        )
         await self._run_with_categories(mock_uow, [cat])
 
         call_kwargs = mock_uow.notifications.create.call_args.kwargs
