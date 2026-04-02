@@ -320,10 +320,12 @@ class DataSeeder:
                 if table.name in self.exclude_list:
                     continue
                 if "id" in table.c:
-                    conn.execute(text(
-                        f"SELECT setval(pg_get_serial_sequence('{table.name}', 'id'), "
-                        f"COALESCE((SELECT max(id) FROM \"{table.name}\"), 0) + 1, false)"
-                    ))
+                    conn.execute(
+                        text(
+                            f"SELECT setval(pg_get_serial_sequence('{table.name}', 'id'), "
+                            f'COALESCE((SELECT max(id) FROM "{table.name}"), 0) + 1, false)'
+                        )
+                    )
         logger.info("Reset all identity sequences after seeding.")
 
     def seed(self):

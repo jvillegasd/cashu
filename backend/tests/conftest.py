@@ -77,7 +77,9 @@ async def sa_engine():
     if table_names:
         async with engine.begin() as conn:
             await conn.execute(
-                text(f"TRUNCATE TABLE {', '.join(table_names)} RESTART IDENTITY CASCADE")
+                text(
+                    f"TRUNCATE TABLE {', '.join(table_names)} RESTART IDENTITY CASCADE"
+                )
             )
 
     yield engine
