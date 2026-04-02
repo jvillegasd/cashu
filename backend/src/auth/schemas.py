@@ -4,7 +4,7 @@ import re
 from uuid import UUID
 
 from pydantic import ConfigDict, EmailStr, Field, field_validator, model_validator
-from src.auth.constants import BaseIncome
+from src.auth.constants import VALID_THEMES, BaseIncome
 from src.schemas import Schema, UTCDatetime, sanitize_input
 from src.security.schemas import RoleBasicInfo
 
@@ -238,6 +238,7 @@ class UserSettingOut(Schema):
     base_income: BaseIncome = Field(
         default=BaseIncome.EXPECTED, description="How budgetable income is calculated"
     )
+    theme: str = Field(default="system", description="UI theme (light, dark, system)")
 
 
 class UserSettingUpdateIn(Schema):
@@ -259,10 +260,20 @@ class UserSettingUpdateIn(Schema):
     base_income: BaseIncome | None = Field(
         default=None, description="How budgetable income is calculated"
     )
+    theme: str | None = Field(
+        default=None, description="UI theme (light, dark, system)"
+    )
 
     @field_validator("language", mode="after")
     @classmethod
     def valid_language(cls, v: str | None) -> str | None:
         if v is not None and v not in ("en", "es"):
             raise ValueError("Language must be 'en' or 'es'")
+        return v
+
+    @field_validator("theme", mode="after")
+    @classmethod
+    def valid_theme(cls, v: str | None) -> str | None:
+        if v is not None and v not in VALID_THEMES:
+            raise ValueError(f"Theme must be one of {VALID_THEMES}")
         return v

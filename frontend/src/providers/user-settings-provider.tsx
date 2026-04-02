@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect } from "react";
 import { useTranslation } from "react-i18next";
+import { useTheme } from "next-themes";
 import { useUserSettings } from "@/hooks/use-user-settings";
 import type { UserSettings } from "@/types";
 
@@ -17,6 +18,7 @@ const DEFAULTS: UserSettings = {
   supportedCurrencies: [],
   currencyLocale: "en-US",
   baseIncome: "expected",
+  theme: "system",
 };
 
 const UserSettingsContext = createContext<UserSettingsContextType>({
@@ -35,6 +37,7 @@ export function UserSettingsProvider({
 }) {
   const { data, isLoading } = useUserSettings();
   const { i18n } = useTranslation();
+  const { setTheme } = useTheme();
 
   const settings = data ?? DEFAULTS;
 
@@ -44,6 +47,13 @@ export function UserSettingsProvider({
       i18n.changeLanguage(settings.language);
     }
   }, [settings.language, i18n]);
+
+  // Sync theme to next-themes when settings change
+  useEffect(() => {
+    if (settings.theme) {
+      setTheme(settings.theme);
+    }
+  }, [settings.theme, setTheme]);
 
   return (
     <UserSettingsContext.Provider value={{ settings, isLoading }}>

@@ -159,6 +159,7 @@ function TransactionTable({
   onPageChange: (p: number) => void;
   onPageSizeChange: (s: number) => void;
 }) {
+  const { t } = useTranslation();
   const total = pagination?.total ?? 0;
   const totalPages = pagination?.totalPages ?? 0;
   const start = (page - 1) * pageSize;
@@ -167,7 +168,6 @@ function TransactionTable({
   const hasNext = pagination?.hasNext ?? false;
 
   if (isLoading) return <div><TableControls onAdd={onAdd} onImport={onImport} onFilter={onFilter} onExport={onExport} hasActiveFilters={hasActiveFilters} /><TableSkeleton rows={pageSize} /></div>;
-  const { t } = useTranslation();
 
   if (isError) return <div><TableControls onAdd={onAdd} onImport={onImport} onFilter={onFilter} onExport={onExport} hasActiveFilters={hasActiveFilters} /><QueryError message={t("transactions.failedToLoad")} onRetry={onRetry} /></div>;
 
@@ -310,12 +310,12 @@ function TableSidebarSkeleton({ month, onPrev, onNext, onSelect }: { month: Date
     <div className="flex flex-col gap-4">
       <MonthNavigator month={month} onPrev={onPrev} onNext={onNext} onSelect={onSelect} />
       <div className="bg-surface-container-lowest rounded-lg flex flex-col overflow-hidden shadow-ambient animate-pulse">
-        <div className="bg-primary p-6">
-          <div className="h-3 bg-on-primary/20 rounded w-24 mb-4" />
-          <div className="h-7 bg-on-primary/20 rounded w-32 mb-6" />
-          <div className="pt-6 border-t border-on-primary/10 space-y-2">
-            <div className="h-3 bg-on-primary/20 rounded w-12" />
-            <div className="h-5 bg-on-primary/20 rounded w-24" />
+        <div className="bg-primary-container p-6">
+          <div className="h-3 bg-on-primary-container/20 rounded w-24 mb-4" />
+          <div className="h-7 bg-on-primary-container/20 rounded w-32 mb-6" />
+          <div className="pt-6 border-t border-on-primary-container/10 space-y-2">
+            <div className="h-3 bg-on-primary-container/20 rounded w-12" />
+            <div className="h-5 bg-on-primary-container/20 rounded w-24" />
           </div>
         </div>
         <div className="p-6 space-y-4">
@@ -349,17 +349,17 @@ function TableSidebar({ month, monthStr, onPrev, onNext, onSelect }: { month: Da
       {/* Financial Overview Card */}
       <div className="bg-surface-container-lowest rounded-lg flex flex-col overflow-hidden shadow-ambient">
         {/* Monthly Income (dark section) */}
-        <div className="bg-primary p-6 text-on-primary">
-          <span className="text-[10px] font-bold text-on-primary/50 uppercase tracking-widest">
+        <div className="bg-primary-container p-6 text-on-primary-container">
+          <span className="text-[10px] font-bold text-on-primary-container/50 uppercase tracking-widest">
             {t("transactions.monthlyIncome")}
           </span>
           <h2 className="text-2xl font-bold tracking-tighter mt-1">
             {formatCurrency(summary.incomeEarned)}
           </h2>
           {/* Net */}
-          <div className="mt-6 pt-6 border-t border-on-primary/10 flex justify-between items-center">
+          <div className="mt-6 pt-6 border-t border-on-primary-container/10 flex justify-between items-center">
             <div>
-              <span className="text-[10px] font-bold text-on-primary/40 uppercase tracking-widest">
+              <span className="text-[10px] font-bold text-on-primary-container/40 uppercase tracking-widest">
                 {t("transactions.net")}
               </span>
               <p className={`text-lg font-semibold ${summary.currentNet >= 0 ? "text-[#34d399]" : "text-error"}`}>

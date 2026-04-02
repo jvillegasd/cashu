@@ -12,11 +12,22 @@ export default function proxy(request: NextRequest) {
     return NextResponse.redirect(new URL("/login", request.url));
   }
 
-  // Public paths
-  const publicPaths = ENABLE_REGISTRATION ? ["/login", "/register"] : ["/login"];
+  // Public paths — landing page, login, register
+  const publicPaths = ENABLE_REGISTRATION
+    ? ["/login", "/register"]
+    : ["/login"];
+
   if (publicPaths.some((p) => pathname.startsWith(p))) {
     if (hasSession) {
-      return NextResponse.redirect(new URL("/", request.url));
+      return NextResponse.redirect(new URL("/dashboard", request.url));
+    }
+    return NextResponse.next();
+  }
+
+  // Landing page: public for visitors, redirect authenticated users to dashboard
+  if (pathname === "/") {
+    if (hasSession) {
+      return NextResponse.redirect(new URL("/dashboard", request.url));
     }
     return NextResponse.next();
   }

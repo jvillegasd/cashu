@@ -8,10 +8,10 @@ import { usePeriodSummary } from "@/hooks/use-dashboard";
 import { TrendBadge } from "@/components/shared/trend-badge";
 import { formatCurrency } from "@/lib/currency";
 
-export function AccountsOverview() {
+export function AccountsOverview({ month }: { month?: string }) {
   const { t } = useTranslation();
   const { data: accountGroups, isLoading } = useAccountGroups();
-  const { data: summary } = usePeriodSummary();
+  const { data: summary } = usePeriodSummary(month);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
 
   const toggle = (label: string) => {
@@ -58,15 +58,15 @@ export function AccountsOverview() {
             </p>
           </div>
         </div>
-        <div className="bg-primary p-6 text-on-primary">
-          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-on-primary/60 mb-1">
+        <div className="bg-primary-container p-6 text-on-primary-container">
+          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-on-primary-container/60 mb-1">
             {t("dashboard.accountsOverview.estNetWorth")}
           </p>
           <div className="flex items-center justify-between">
             <span className="text-2xl font-black tracking-tight">
               {formatCurrency(0)}
             </span>
-            <div className="bg-on-primary/10 text-on-primary/40 px-2 py-1 text-[10px] font-bold flex items-center gap-1 rounded">
+            <div className="bg-on-primary-container/10 text-on-primary-container/40 px-2 py-1 text-[10px] font-bold flex items-center gap-1 rounded">
               <span className="material-symbols-outlined text-xs">trending_flat</span>
               --%
             </div>
@@ -159,8 +159,8 @@ export function AccountsOverview() {
         </div>
       </div>
       {/* Net Worth footer */}
-      <div className="bg-primary p-6 text-on-primary">
-        <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-on-primary/60 mb-1">
+      <div className="bg-primary-container p-6 text-on-primary-container">
+        <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-on-primary-container/60 mb-1">
           {t("dashboard.accountsOverview.estNetWorth")}
         </p>
         <div className="flex items-center justify-between">

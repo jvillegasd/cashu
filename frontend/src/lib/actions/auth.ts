@@ -48,7 +48,7 @@ export async function login(
     return { error: "Something went wrong. Please try again." };
   }
 
-  redirect("/");
+  redirect("/dashboard");
 }
 
 export async function logout(): Promise<void> {

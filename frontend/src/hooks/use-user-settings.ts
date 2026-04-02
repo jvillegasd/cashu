@@ -11,6 +11,7 @@ function toUserSettings(data: ApiUserSettings): UserSettings {
     supportedCurrencies: data.supported_currencies,
     currencyLocale: data.currency_locale,
     baseIncome: data.base_income,
+    theme: data.theme,
   };
 }
 
@@ -24,6 +25,7 @@ function toApiPayload(
   if (data.supportedCurrencies !== undefined) payload.supported_currencies = data.supportedCurrencies;
   if (data.currencyLocale !== undefined) payload.currency_locale = data.currencyLocale;
   if (data.baseIncome !== undefined) payload.base_income = data.baseIncome;
+  if (data.theme !== undefined) payload.theme = data.theme;
   return payload as Partial<ApiUserSettings>;
 }
 

@@ -22,6 +22,7 @@ from sqlalchemy import (
     create_engine,
     insert,
     select,
+    text,
 )
 from src.auth.security import hash_password
 from src.models import Base
@@ -309,6 +310,23 @@ class DataSeeder:
 
                 self.save_record(table.name, row)
             logger.info(f"Inserted data from JSON into '{table.name}' table.")
+
+        self._reset_sequences()
+
+    def _reset_sequences(self) -> None:
+        """Reset all identity sequences to max(id) + 1 after seeding with explicit IDs."""
+        with self.engine.begin() as conn:
+            for table in self.local_metadata.sorted_tables:
+                if table.name in self.exclude_list:
+                    continue
+                if "id" in table.c:
+                    conn.execute(
+                        text(
+                            f"SELECT setval(pg_get_serial_sequence('{table.name}', 'id'), "  # nosec: B608
+                            f'COALESCE((SELECT max(id) FROM "{table.name}"), 0) + 1, false)'
+                        )
+                    )
+        logger.info("Reset all identity sequences after seeding.")
 
     def seed(self):
         """Seed the database using JSON files if available."""

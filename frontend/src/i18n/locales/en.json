@@ -26,6 +26,7 @@
       "profile": "Profile",
       "security": "Security",
       "language": "Language",
+      "appearance": "Appearance",
       "budget": "Budget"
     },
     "save": "Save Changes",
@@ -34,6 +35,7 @@
       "profile": "Profile updated successfully",
       "security": "Password changed successfully",
       "language": "Language preferences updated",
+      "appearance": "Appearance updated",
       "budget": "Budget settings updated"
     },
     "profile": {
@@ -52,6 +54,10 @@
     },
     "language": {
       "appLanguage": "App Language"
+    },
+    "appearance": {
+      "theme": "Theme",
+      "themeDescription": "Choose how Cashu looks. System uses your device preference."
     },
     "budget": {
       "budgetName": "Budget's Name",
@@ -515,5 +521,51 @@
     "mustBeGte": "Must be ≥",
     "sumOfCategories": "(sum of categories)",
     "groupBudgetTooltip": "Group budget must be ≥ sum of categories"
+  },
+  "theme": {
+    "light": "Light",
+    "dark": "Dark",
+    "system": "System"
+  },
+  "landing": {
+    "nav": {
+      "login": "Log in",
+      "getStarted": "Get Started"
+    },
+    "hero": {
+      "badge": "Personal Finance, Simplified",
+      "title": "Clarity over your money",
+      "subtitle": "Track expenses, manage budgets, and monitor recurring payments. Cashu gives you a clear, structured view of where your money goes.",
+      "cta": "Start for Free",
+      "login": "I already have an account"
+    },
+    "features": {
+      "label": "Everything you need",
+      "title": "Built for financial clarity",
+      "budgets": {
+        "title": "Smart Budgets",
+        "description": "Allocate funds to categories each month. See what you've spent versus what you planned — in real time."
+      },
+      "transactions": {
+        "title": "Transaction Tracking",
+        "description": "Record every expense and income entry. Filter, search, and export your financial history with ease."
+      },
+      "recurrent": {
+        "title": "Recurring Payments",
+        "description": "Never miss a subscription or bill. Track recurring commitments and see upcoming payments at a glance."
+      },
+      "insights": {
+        "title": "Dashboard Insights",
+        "description": "Get a period summary, spending breakdown by category, net worth overview, and upcoming payment schedule."
+      }
+    },
+    "cta": {
+      "title": "Take control today",
+      "subtitle": "Join Cashu and start building a clearer picture of your finances. Free to get started.",
+      "button": "Create your account"
+    },
+    "footer": {
+      "copy": "© {{year}} Cashu. All rights reserved."
+    }
   }
 }

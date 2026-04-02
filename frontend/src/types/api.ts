@@ -112,6 +112,7 @@ export interface ApiUserSettings {
   supported_currencies: string[];
   currency_locale: string;
   base_income: "expected" | "current" | "larger";
+  theme: "light" | "dark" | "system";
 }
 
 export interface ApiBudget {

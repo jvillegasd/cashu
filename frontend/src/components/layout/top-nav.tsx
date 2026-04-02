@@ -6,9 +6,11 @@ import { usePathname } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/providers/auth-provider";
+import { useUpdateUserSettings } from "@/hooks/use-user-settings";
+import { ThemeToggleCompact } from "@/components/shared/theme-toggle";
 
 const navItems = [
-  { labelKey: "nav.dashboard", href: "/" },
+  { labelKey: "nav.dashboard", href: "/dashboard" },
   { labelKey: "nav.transactions", href: "/transactions" },
   { labelKey: "nav.recurrent", href: "/recurrent" },
   { labelKey: "nav.budgets", href: "/budgets" },
@@ -143,6 +145,7 @@ export function TopNav() {
   const { t } = useTranslation();
   const pathname = usePathname();
   const { user } = useAuth();
+  const updateSettings = useUpdateUserSettings();
   const [notifOpen, setNotifOpen] = useState(false);
   const [userOpen, setUserOpen] = useState(false);
 
@@ -165,7 +168,7 @@ export function TopNav() {
             <span className="material-symbols-outlined">menu</span>
           </button>
           <Link
-            href="/"
+            href="/dashboard"
             className="text-xl font-bold tracking-tighter text-on-surface"
           >
             Cashu
@@ -173,8 +176,8 @@ export function TopNav() {
           <div className="hidden md:flex items-center gap-6 h-full">
             {navItems.map((item) => {
               const isActive =
-                item.href === "/"
-                  ? pathname === "/"
+                item.href === "/dashboard"
+                  ? pathname === "/dashboard"
                   : pathname.startsWith(item.href);
 
               return (
@@ -195,6 +198,9 @@ export function TopNav() {
           </div>
         </div>
         <div className="flex items-center gap-3 md:gap-4">
+          {/* Theme toggle */}
+          <ThemeToggleCompact onThemeChange={(theme) => updateSettings.mutate({ theme: theme as "light" | "dark" | "system" })} />
+
           {/* Notifications */}
           <div className="relative">
             <button
