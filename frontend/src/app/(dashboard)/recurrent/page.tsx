@@ -48,7 +48,7 @@ function BurnIndicator({ monthlyBurn, totalRecurrentIncome, currentMonthPaid, pr
                 <div className="w-7 h-7 rounded-lg bg-error-container flex items-center justify-center">
                   <span className="material-symbols-outlined text-on-error-container text-sm">local_fire_department</span>
                 </div>
-                <span className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">{t("recurrent.monthlyBurn")}</span>
+                <span className="text-xs font-bold uppercase tracking-widest text-on-surface">{t("recurrent.monthlyBurn")}</span>
               </div>
 
               <div className="space-y-3">
