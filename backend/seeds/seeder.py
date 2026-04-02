@@ -321,7 +321,7 @@ class DataSeeder:
                     continue
                 if "id" in table.c:
                     conn.execute(
-                        text(
+                        text(  # nosec: B608 — table.name from SQLAlchemy metadata, not user input
                             f"SELECT setval(pg_get_serial_sequence('{table.name}', 'id'), "
                             f'COALESCE((SELECT max(id) FROM "{table.name}"), 0) + 1, false)'
                         )
