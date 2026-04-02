@@ -60,11 +60,25 @@ async def get_budget_summary(month: date, uow: IUnitOfWork) -> BudgetSummaryOut:
     category_ids = [c["category_id"] for c in all_categories]
 
     # 2. Get budgets for this month
-    budgets = await uow.budgets.find_all(sort_by="category_id")
+    from src.constants import BRACKET_OPERATORS
+    from src.pagination import PaginationParams
+    from src.schemas import QueryFilter
+
+    month_filter = [
+        QueryFilter(
+            field_name="month",
+            operation=BRACKET_OPERATORS["[eq]"],
+            value=month,
+        )
+    ]
+    budgets = await uow.budgets.find_all(
+        filters=month_filter,
+        sort_by="category_id",
+        pagination=PaginationParams(page=1, page_size=100),
+    )
     budget_by_cat: dict[int, tuple[int, float]] = {}
     for b in budgets.items:
-        if b.month == month:
-            budget_by_cat[b.category_id] = (b.id, float(b.budgeted))
+        budget_by_cat[b.category_id] = (b.id, float(b.budgeted))
 
     # 3. Get activity split by recurring vs other
     recurring_map, other_map = await uow.transactions.sum_by_categories_in_month_split(

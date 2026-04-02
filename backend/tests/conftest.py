@@ -5,12 +5,14 @@ from typing import Optional
 
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 from src.auth.jwt_utils import parse_jwt_user_data
 from src.auth.schemas import JWTData
 from src.dependencies import get_tenantable_unit_of_work, get_unit_of_work
 from src.main import app
+from src.models import Base
 from src.settings import settings
 from src.unit_of_work import UnitOfWork
 
@@ -58,7 +60,6 @@ class TestUnitOfWork(UnitOfWork):
 @pytest_asyncio.fixture(scope="session", autouse=False)
 async def sa_engine():
     # Ensure schema is up to date via Alembic (non-destructive, idempotent).
-    # Individual tests handle their own data cleanup via rollback.
     _alembic_upgrade_head()
 
     engine = create_async_engine(
@@ -69,6 +70,15 @@ async def sa_engine():
         pool_pre_ping=True,
         pool_recycle=300,
     )
+
+    # Truncate all data so integration tests start with a clean slate.
+    # Schema stays intact; only rows are removed.
+    table_names = [t.name for t in reversed(Base.metadata.sorted_tables)]
+    if table_names:
+        async with engine.begin() as conn:
+            await conn.execute(
+                text(f"TRUNCATE TABLE {', '.join(table_names)} RESTART IDENTITY CASCADE")
+            )
 
     yield engine
 
