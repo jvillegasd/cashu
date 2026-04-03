@@ -566,19 +566,73 @@
       "title": "Built for financial clarity",
       "budgets": {
         "title": "Smart Budgets",
-        "description": "Allocate funds to categories each month. See what you've spent versus what you planned — in real time."
+        "description": "Allocate funds to categories each month. See what you've spent versus what you planned — in real time.",
+        "detail": "Set monthly allocations per category and watch your progress in real time. Know exactly how much you have left before the month ends."
       },
       "transactions": {
         "title": "Transaction Tracking",
-        "description": "Record every expense and income entry. Filter, search, and export your financial history with ease."
+        "description": "Record every expense and income entry. Filter, search, and export your financial history with ease.",
+        "detail": "Every expense and income entry in one place. Filter by date, category, or account. Import CSV/OFX files or export your full history."
       },
       "recurrent": {
         "title": "Recurring Payments",
-        "description": "Never miss a subscription or bill. Track recurring commitments and see upcoming payments at a glance."
+        "description": "Never miss a subscription or bill. Track recurring commitments and see upcoming payments at a glance.",
+        "detail": "Track subscriptions, bills, and recurring income automatically. See what's paid, what's upcoming, and your total monthly commitments."
       },
       "insights": {
         "title": "Dashboard Insights",
-        "description": "Get a period summary, spending breakdown by category, net worth overview, and upcoming payment schedule."
+        "description": "Get a period summary, spending breakdown by category, net worth overview, and upcoming payment schedule.",
+        "detail": "Period summaries, spending breakdowns by category, account balances, and net worth tracking — all in one clear dashboard view."
+      }
+    },
+    "trust": {
+      "unlimitedBudgets": "Unlimited Budgets",
+      "multiCurrency": "Multi-Currency",
+      "importExport": "Import & Export",
+      "private": "100% Private"
+    },
+    "howItWorks": {
+      "label": "How it works",
+      "title": "Up and running in minutes",
+      "step1": {
+        "title": "Create your account",
+        "description": "Sign up in seconds. No credit card, no complex setup."
+      },
+      "step2": {
+        "title": "Set up your budget",
+        "description": "Add accounts, define categories, and set monthly allocations."
+      },
+      "step3": {
+        "title": "Track and grow",
+        "description": "Record transactions, monitor spending, and build financial clarity over time."
+      }
+    },
+    "capabilities": {
+      "label": "More features",
+      "title": "Everything else you need",
+      "calendar": {
+        "title": "Financial Calendar",
+        "description": "View transactions on a calendar to spot patterns and plan ahead."
+      },
+      "import": {
+        "title": "CSV & OFX Import",
+        "description": "Bulk-import from your bank with one click."
+      },
+      "multiCurrency": {
+        "title": "Multi-Currency",
+        "description": "Track accounts and transactions in multiple currencies."
+      },
+      "alerts": {
+        "title": "Smart Alerts",
+        "description": "Get notified about upcoming payments and budget thresholds."
+      },
+      "categories": {
+        "title": "Custom Categories",
+        "description": "Organize with category groups that match your life."
+      },
+      "security": {
+        "title": "Private & Secure",
+        "description": "Your financial data stays yours. No ads, no tracking."
       }
     },
     "cta": {
@@ -587,7 +641,27 @@
       "button": "Create your account"
     },
     "footer": {
-      "copy": "© {{year}} Cashu. All rights reserved."
+      "copy": "© {{year}} Cashu. All rights reserved.",
+      "tagline": "Financial clarity through structured design."
+    }
+  },
+  "auth": {
+    "tagline": "Clarity over your money",
+    "feature1": "Track every transaction",
+    "feature2": "Smart budget allocations",
+    "feature3": "Real-time financial insights",
+    "backToHome": "Back to home",
+    "login": {
+      "title": "Welcome back",
+      "subtitle": "Sign in to your Cashu account",
+      "email": "Email",
+      "emailPlaceholder": "you@example.com",
+      "password": "Password",
+      "passwordPlaceholder": "Enter your password",
+      "submit": "Sign In",
+      "submitting": "Signing in...",
+      "noAccount": "Don't have an account?",
+      "createAccount": "Create one"
     }
   }
 }

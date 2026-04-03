@@ -566,19 +566,73 @@
       "title": "Construido para la claridad financiera",
       "budgets": {
         "title": "Presupuestos Inteligentes",
-        "description": "Asigna fondos a categorias cada mes. Mira lo que has gastado vs lo que planeaste — en tiempo real."
+        "description": "Asigna fondos a categorias cada mes. Mira lo que has gastado vs lo que planeaste — en tiempo real.",
+        "detail": "Establece asignaciones mensuales por categoria y observa tu progreso en tiempo real. Sabe exactamente cuanto te queda antes de fin de mes."
       },
       "transactions": {
         "title": "Seguimiento de Transacciones",
-        "description": "Registra cada gasto e ingreso. Filtra, busca y exporta tu historial financiero con facilidad."
+        "description": "Registra cada gasto e ingreso. Filtra, busca y exporta tu historial financiero con facilidad.",
+        "detail": "Cada gasto e ingreso en un solo lugar. Filtra por fecha, categoria o cuenta. Importa archivos CSV/OFX o exporta tu historial completo."
       },
       "recurrent": {
         "title": "Pagos Recurrentes",
-        "description": "Nunca pierdas una suscripcion o factura. Rastrea compromisos recurrentes y ve los proximos pagos de un vistazo."
+        "description": "Nunca pierdas una suscripcion o factura. Rastrea compromisos recurrentes y ve los proximos pagos de un vistazo.",
+        "detail": "Rastrea suscripciones, facturas e ingresos recurrentes automaticamente. Ve lo pagado, lo pendiente y tus compromisos mensuales totales."
       },
       "insights": {
         "title": "Panel de Analisis",
-        "description": "Obtiene un resumen del periodo, desglose de gastos por categoria, vision general del patrimonio y calendario de pagos."
+        "description": "Obtiene un resumen del periodo, desglose de gastos por categoria, vision general del patrimonio y calendario de pagos.",
+        "detail": "Resumenes de periodo, desgloses de gastos por categoria, saldos de cuentas y seguimiento de patrimonio — todo en una vista clara."
+      }
+    },
+    "trust": {
+      "unlimitedBudgets": "Presupuestos Ilimitados",
+      "multiCurrency": "Multi-Moneda",
+      "importExport": "Importar y Exportar",
+      "private": "100% Privado"
+    },
+    "howItWorks": {
+      "label": "Como funciona",
+      "title": "Listo en minutos",
+      "step1": {
+        "title": "Crea tu cuenta",
+        "description": "Registrate en segundos. Sin tarjeta de credito, sin configuracion compleja."
+      },
+      "step2": {
+        "title": "Configura tu presupuesto",
+        "description": "Agrega cuentas, define categorias y establece asignaciones mensuales."
+      },
+      "step3": {
+        "title": "Rastrea y crece",
+        "description": "Registra transacciones, monitorea gastos y construye claridad financiera con el tiempo."
+      }
+    },
+    "capabilities": {
+      "label": "Mas funciones",
+      "title": "Todo lo demas que necesitas",
+      "calendar": {
+        "title": "Calendario Financiero",
+        "description": "Ve transacciones en un calendario para detectar patrones y planificar."
+      },
+      "import": {
+        "title": "Importar CSV y OFX",
+        "description": "Importa masivamente desde tu banco con un solo clic."
+      },
+      "multiCurrency": {
+        "title": "Multi-Moneda",
+        "description": "Rastrea cuentas y transacciones en multiples monedas."
+      },
+      "alerts": {
+        "title": "Alertas Inteligentes",
+        "description": "Recibe notificaciones sobre pagos proximos y limites de presupuesto."
+      },
+      "categories": {
+        "title": "Categorias Personalizadas",
+        "description": "Organiza con grupos de categorias que se adapten a tu vida."
+      },
+      "security": {
+        "title": "Privado y Seguro",
+        "description": "Tus datos financieros son tuyos. Sin anuncios, sin rastreo."
       }
     },
     "cta": {
@@ -587,7 +641,27 @@
       "button": "Crea tu cuenta"
     },
     "footer": {
-      "copy": "© {{year}} Cashu. Todos los derechos reservados."
+      "copy": "© {{year}} Cashu. Todos los derechos reservados.",
+      "tagline": "Claridad financiera a través de un diseño estructurado."
+    }
+  },
+  "auth": {
+    "tagline": "Claridad sobre tu dinero",
+    "feature1": "Rastrea cada transaccion",
+    "feature2": "Asignaciones de presupuesto inteligentes",
+    "feature3": "Analisis financiero en tiempo real",
+    "backToHome": "Volver al inicio",
+    "login": {
+      "title": "Bienvenido de vuelta",
+      "subtitle": "Inicia sesion en tu cuenta de Cashu",
+      "email": "Correo electronico",
+      "emailPlaceholder": "tu@ejemplo.com",
+      "password": "Contrasena",
+      "passwordPlaceholder": "Ingresa tu contrasena",
+      "submit": "Iniciar Sesion",
+      "submitting": "Iniciando sesion...",
+      "noAccount": "No tienes una cuenta?",
+      "createAccount": "Crea una"
     }
   }
 }

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
+import { LANGUAGE_STORAGE_KEY } from "@/i18n/config";
 
 const LANGUAGES = [
   { code: "en", label: "EN" },
@@ -15,6 +16,7 @@ export function LanguageSwitcher() {
 
   function handleChange(code: string) {
     i18n.changeLanguage(code);
+    localStorage.setItem(LANGUAGE_STORAGE_KEY, code);
     setOpen(false);
   }
 
@@ -44,7 +46,7 @@ export function LanguageSwitcher() {
                     : "text-on-surface-variant hover:bg-surface-container-high/30"
                 )}
               >
-                {lang.label === "EN" ? "English" : "Espanol"}
+                {lang.label === "EN" ? "English" : "Español"}
               </button>
             ))}
           </div>
