@@ -23,6 +23,8 @@ const DEFAULTS: UserSettings = {
   notifyTransactionEvents: true,
   notifyBudgetAlerts: true,
   notifyAccountEvents: true,
+  budgetAlertThresholdWarning: 80,
+  budgetAlertThresholdCritical: 100,
 };
 
 const UserSettingsContext = createContext<UserSettingsContextType>({

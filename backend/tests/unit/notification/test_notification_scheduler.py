@@ -181,7 +181,9 @@ def _make_budget_category(
 class TestCheckBudgetAlerts:
     """Tests for _check_budget_alerts scheduled job."""
 
-    async def _run_with_categories(self, mock_uow, categories):
+    async def _run_with_categories(
+        self, mock_uow, categories, *, warning_pct=80, critical_pct=100
+    ):
         summary = SimpleNamespace(categories=categories)
         with patch(
             "src.budget_allocation.service.get_budget_summary",
@@ -189,7 +191,9 @@ class TestCheckBudgetAlerts:
             return_value=summary,
         ):
             mock_uow.user_settings.get_by_user_id.return_value = MagicMock(
-                notify_budget_alerts=True
+                notify_budget_alerts=True,
+                budget_alert_threshold_warning=warning_pct,
+                budget_alert_threshold_critical=critical_pct,
             )
             mock_uow.notifications.find_by_dedup_key.return_value = None
             mock_uow.notifications.create.return_value = MagicMock(id=1)
@@ -262,3 +266,45 @@ class TestCheckBudgetAlerts:
 
         call_kwargs = mock_uow.notifications.create.call_args.kwargs
         assert call_kwargs["type"] == NotificationType.CATEGORY_OVERSPENT
+
+    async def test_custom_warning_threshold(self, mock_uow):
+        """Custom warning at 50% — 60% utilization should trigger warning."""
+        cat = _make_budget_category(12, "Food", False, budgeted=200, activity=-120)
+        await self._run_with_categories(mock_uow, [cat], warning_pct=50, critical_pct=90)
+
+        call_kwargs = mock_uow.notifications.create.call_args.kwargs
+        assert call_kwargs["type"] == NotificationType.UTILIZATION_80
+        assert "60%" in call_kwargs["title"]
+
+    async def test_custom_critical_threshold(self, mock_uow):
+        """Custom critical at 90% — 95% utilization should trigger critical."""
+        cat = _make_budget_category(13, "Transport", False, budgeted=100, activity=-95)
+        await self._run_with_categories(mock_uow, [cat], warning_pct=50, critical_pct=90)
+
+        call_kwargs = mock_uow.notifications.create.call_args.kwargs
+        assert call_kwargs["type"] == NotificationType.UTILIZATION_100
+
+    async def test_custom_thresholds_below_warning_no_notification(self, mock_uow):
+        """At 40% with warning set to 50%, should not trigger."""
+        cat = _make_budget_category(14, "Misc", False, budgeted=100, activity=-40)
+        await self._run_with_categories(mock_uow, [cat], warning_pct=50, critical_pct=90)
+
+        mock_uow.notifications.create.assert_not_called()
+
+    async def test_defaults_when_no_settings(self, mock_uow):
+        """When user has no settings, use defaults (80/100)."""
+        cat = _make_budget_category(15, "Groceries", False, budgeted=500, activity=-425)
+        summary = SimpleNamespace(categories=[cat])
+        with patch(
+            "src.budget_allocation.service.get_budget_summary",
+            new_callable=AsyncMock,
+            return_value=summary,
+        ):
+            mock_uow.user_settings.get_by_user_id.return_value = None
+            mock_uow.notifications.find_by_dedup_key.return_value = None
+            mock_uow.notifications.create.return_value = MagicMock(id=1)
+            await _check_budget_alerts(mock_uow, 1)
+
+        call_kwargs = mock_uow.notifications.create.call_args.kwargs
+        assert call_kwargs["type"] == NotificationType.UTILIZATION_80
+        assert "85%" in call_kwargs["title"]

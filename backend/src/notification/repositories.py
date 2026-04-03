@@ -99,9 +99,7 @@ class NotificationRepository(TenantableRepository[Notification]):
         return result.rowcount  # type: ignore[return-value]
 
     @staticmethod
-    async def bulk_soft_delete_older_than(
-        session: AsyncSession, days: int
-    ) -> int:
+    async def bulk_soft_delete_older_than(session: AsyncSession, days: int) -> int:
         """Soft-delete all notifications older than N days across all tenants/users."""
         cutoff = datetime.now(UTC) - timedelta(days=days)
         now = datetime.now(UTC)

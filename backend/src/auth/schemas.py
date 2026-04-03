@@ -251,6 +251,12 @@ class UserSettingOut(Schema):
     notify_account_events: bool = Field(
         default=True, description="Enable account event notifications"
     )
+    budget_alert_threshold_warning: int = Field(
+        default=80, description="Budget utilization warning threshold (%)"
+    )
+    budget_alert_threshold_critical: int = Field(
+        default=100, description="Budget utilization critical threshold (%)"
+    )
 
 
 class UserSettingUpdateIn(Schema):
@@ -286,6 +292,12 @@ class UserSettingUpdateIn(Schema):
     )
     notify_account_events: bool | None = Field(
         default=None, description="Enable account event notifications"
+    )
+    budget_alert_threshold_warning: int | None = Field(
+        default=None, ge=1, le=200, description="Budget utilization warning threshold (%)"
+    )
+    budget_alert_threshold_critical: int | None = Field(
+        default=None, ge=1, le=200, description="Budget utilization critical threshold (%)"
     )
 
     @field_validator("language", mode="after")

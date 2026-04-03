@@ -117,6 +117,8 @@ export interface ApiUserSettings {
   notify_transaction_events: boolean;
   notify_budget_alerts: boolean;
   notify_account_events: boolean;
+  budget_alert_threshold_warning: number;
+  budget_alert_threshold_critical: number;
 }
 
 export interface ApiNotification {

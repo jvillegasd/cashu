@@ -113,6 +113,10 @@ async def _check_budget_alerts(uow: "UnitOfWork", user_id: int) -> None:
     month = today.replace(day=1)
     summary = await get_budget_summary(month, uow)
 
+    settings = await uow.user_settings.get_by_user_id(user_id)
+    warning_pct = (settings.budget_alert_threshold_warning if settings else 80) / 100
+    critical_pct = (settings.budget_alert_threshold_critical if settings else 100) / 100
+
     for cat in summary.categories:
         budgeted = cat.totals.budgeted
         activity = abs(cat.totals.activity)
@@ -137,7 +141,7 @@ async def _check_budget_alerts(uow: "UnitOfWork", user_id: int) -> None:
             )
         elif budgeted > 0:
             utilization = activity / budgeted
-            if utilization >= 1.0:
+            if utilization >= critical_pct:
                 await create_notification(
                     uow,
                     user_id=user_id,
@@ -148,7 +152,7 @@ async def _check_budget_alerts(uow: "UnitOfWork", user_id: int) -> None:
                     reference_id=cat.totals.budget_id,
                     dedup_key=f"utilization_100:{cat_id}:{month}",
                 )
-            elif utilization >= 0.8:
+            elif utilization >= warning_pct:
                 await create_notification(
                     uow,
                     user_id=user_id,

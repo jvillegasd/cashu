@@ -16,6 +16,8 @@ function toUserSettings(data: ApiUserSettings): UserSettings {
     notifyTransactionEvents: data.notify_transaction_events,
     notifyBudgetAlerts: data.notify_budget_alerts,
     notifyAccountEvents: data.notify_account_events,
+    budgetAlertThresholdWarning: data.budget_alert_threshold_warning,
+    budgetAlertThresholdCritical: data.budget_alert_threshold_critical,
   };
 }
 
@@ -34,6 +36,8 @@ function toApiPayload(
   if (data.notifyTransactionEvents !== undefined) payload.notify_transaction_events = data.notifyTransactionEvents;
   if (data.notifyBudgetAlerts !== undefined) payload.notify_budget_alerts = data.notifyBudgetAlerts;
   if (data.notifyAccountEvents !== undefined) payload.notify_account_events = data.notifyAccountEvents;
+  if (data.budgetAlertThresholdWarning !== undefined) payload.budget_alert_threshold_warning = data.budgetAlertThresholdWarning;
+  if (data.budgetAlertThresholdCritical !== undefined) payload.budget_alert_threshold_critical = data.budgetAlertThresholdCritical;
   return payload as Partial<ApiUserSettings>;
 }
 

@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import TYPE_CHECKING, List, Optional
 
-from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, LargeBinary, String
+from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Integer, LargeBinary, String
 from sqlalchemy.dialects.postgresql import ARRAY, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from src.auth.security import check_password
@@ -113,6 +113,12 @@ class UserSetting(Base):
     )
     notify_account_events: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=True
+    )
+    budget_alert_threshold_warning: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=80
+    )
+    budget_alert_threshold_critical: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=100
     )
 
     # Relationships

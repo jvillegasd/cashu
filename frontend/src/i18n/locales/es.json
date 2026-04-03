@@ -71,7 +71,11 @@
       "budgetAlerts": "Alertas de Presupuesto",
       "budgetAlertsDesc": "Sobregasto en categorias y alertas de utilizacion",
       "accountEvents": "Eventos de Cuenta",
-      "accountEventsDesc": "Creacion, cierre y reapertura de cuentas"
+      "accountEventsDesc": "Creacion, cierre y reapertura de cuentas",
+      "budgetThresholds": "Umbrales de Alerta de Presupuesto",
+      "budgetThresholdsDesc": "Configura cuando recibes alertas de utilizacion de presupuesto",
+      "warningAt": "Advertencia al",
+      "criticalAt": "Critico al"
     },
     "budget": {
       "budgetName": "Nombre del Presupuesto",

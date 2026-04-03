@@ -71,7 +71,11 @@
       "budgetAlerts": "Budget Alerts",
       "budgetAlertsDesc": "Category overspending and utilization warnings",
       "accountEvents": "Account Events",
-      "accountEventsDesc": "Account creation, closure, and reopening"
+      "accountEventsDesc": "Account creation, closure, and reopening",
+      "budgetThresholds": "Budget Alert Thresholds",
+      "budgetThresholdsDesc": "Set when you get warned about budget utilization",
+      "warningAt": "Warning at",
+      "criticalAt": "Critical at"
     },
     "budget": {
       "budgetName": "Budget's Name",

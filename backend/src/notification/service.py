@@ -67,6 +67,4 @@ async def bulk_cleanup_notifications(uow: IUnitOfWork, days: int) -> int:
     Delegates to the repository static method since this is a global
     operation not scoped to any tenant or user.
     """
-    return await NotificationRepository.bulk_soft_delete_older_than(
-        uow.session, days
-    )
+    return await NotificationRepository.bulk_soft_delete_older_than(uow.session, days)

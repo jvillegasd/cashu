@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, Suspense } from "react";
+import { useState, useEffect, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import { PageHeader } from "@/components/layout/page-header";
@@ -175,12 +175,29 @@ function NotificationsSection() {
   const { t } = useTranslation();
   const { settings } = useSettings();
   const updateSettings = useUpdateUserSettings();
+  const [warningThreshold, setWarningThreshold] = useState(settings.budgetAlertThresholdWarning);
+  const [criticalThreshold, setCriticalThreshold] = useState(settings.budgetAlertThresholdCritical);
+
+  useEffect(() => {
+    setWarningThreshold(settings.budgetAlertThresholdWarning);
+    setCriticalThreshold(settings.budgetAlertThresholdCritical);
+  }, [settings.budgetAlertThresholdWarning, settings.budgetAlertThresholdCritical]);
 
   function handleToggle(key: string, value: boolean) {
     updateSettings.mutate(
       { [key]: value },
       { onSuccess: () => showSaveToast(t("settings.saved.notifications")) }
     );
+  }
+
+  function handleThresholdBlur(key: "budgetAlertThresholdWarning" | "budgetAlertThresholdCritical", value: number) {
+    const clamped = Math.max(1, Math.min(200, value));
+    if (clamped !== settings[key]) {
+      updateSettings.mutate(
+        { [key]: clamped },
+        { onSuccess: () => showSaveToast(t("settings.saved.notifications")) }
+      );
+    }
   }
 
   return (
@@ -207,6 +224,47 @@ function NotificationsSection() {
           </button>
         </div>
       ))}
+
+      <div className="pt-4 border-t border-outline-variant/15">
+        <p className="text-sm font-semibold text-on-surface mb-1">{t("settings.notifications.budgetThresholds")}</p>
+        <p className="text-xs text-on-surface-variant mb-4">{t("settings.notifications.budgetThresholdsDesc")}</p>
+        <div className="grid grid-cols-2 gap-4">
+          <div>
+            <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant mb-1.5 block">
+              {t("settings.notifications.warningAt")}
+            </label>
+            <div className="relative">
+              <input
+                type="number"
+                min={1}
+                max={200}
+                value={warningThreshold}
+                onChange={(e) => setWarningThreshold(Number(e.target.value))}
+                onBlur={() => handleThresholdBlur("budgetAlertThresholdWarning", warningThreshold)}
+                className="w-full bg-surface-container-low border-none rounded-lg py-2.5 px-3 pr-8 text-sm text-on-surface focus:ring-2 focus:ring-primary-container/10 outline-none"
+              />
+              <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-on-surface-variant">%</span>
+            </div>
+          </div>
+          <div>
+            <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant mb-1.5 block">
+              {t("settings.notifications.criticalAt")}
+            </label>
+            <div className="relative">
+              <input
+                type="number"
+                min={1}
+                max={200}
+                value={criticalThreshold}
+                onChange={(e) => setCriticalThreshold(Number(e.target.value))}
+                onBlur={() => handleThresholdBlur("budgetAlertThresholdCritical", criticalThreshold)}
+                className="w-full bg-surface-container-low border-none rounded-lg py-2.5 px-3 pr-8 text-sm text-on-surface focus:ring-2 focus:ring-primary-container/10 outline-none"
+              />
+              <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-on-surface-variant">%</span>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

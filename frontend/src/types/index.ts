@@ -136,6 +136,8 @@ export interface UserSettings {
   notifyTransactionEvents: boolean;
   notifyBudgetAlerts: boolean;
   notifyAccountEvents: boolean;
+  budgetAlertThresholdWarning: number;
+  budgetAlertThresholdCritical: number;
 }
 
 export interface Notification {
