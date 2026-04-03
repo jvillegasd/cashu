@@ -36,15 +36,11 @@ async def run_daily_notification_checks() -> None:
 
 async def run_notification_cleanup() -> None:
     """Soft-delete notifications older than retention period in a single query."""
-    from src.notification.repositories import NotificationRepository
-    from src.unit_of_work import AsyncSessionLocal
+    from src.notification.service import bulk_cleanup_notifications
 
     try:
-        async with AsyncSessionLocal() as session:
-            deleted = await NotificationRepository.bulk_cleanup(
-                session, NOTIFICATION_RETENTION_DAYS
-            )
-            await session.commit()
+        async with UnitOfWork() as uow:
+            deleted = await bulk_cleanup_notifications(uow, NOTIFICATION_RETENTION_DAYS)
             if deleted:
                 logger.info("Cleaned up %d old notifications.", deleted)
     except Exception:

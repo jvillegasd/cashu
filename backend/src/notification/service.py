@@ -1,7 +1,9 @@
 """Notification domain business logic."""
 
+from datetime import UTC, datetime, timedelta
 from typing import Optional
 
+from sqlalchemy import and_, update
 from src.interfaces import IUnitOfWork
 from src.notification.constants import (
     CATEGORY_PREF_MAP,
@@ -54,3 +56,24 @@ async def create_notification(
         reference_id=reference_id,
         dedup_key=dedup_key,
     )
+
+
+async def bulk_cleanup_notifications(uow: IUnitOfWork, days: int) -> int:
+    """Soft-delete all notifications older than N days across all users.
+
+    Uses the UoW session directly since this is a global operation
+    not scoped to any tenant or user.
+    """
+    cutoff = datetime.now(UTC) - timedelta(days=days)
+    now = datetime.now(UTC)
+    result = await uow.session.execute(
+        update(Notification)
+        .where(
+            and_(
+                Notification.created_at < cutoff,
+                Notification.deleted_at.is_(None),
+            )
+        )
+        .values(deleted_at=now)
+    )
+    return result.rowcount  # type: ignore[return-value]
