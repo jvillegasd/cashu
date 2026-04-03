@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <!-- Background: rounded square with primary-container color -->
+  <rect width="512" height="512" rx="112" fill="#0F172A"/>
+
+  <!-- Stylized "C" letterform that doubles as a chart/progress arc -->
+  <!-- Outer arc (the C shape) -->
+  <path d="M310 128a148 148 0 1 0 0 256" stroke="#6ffbbe" stroke-width="56" stroke-linecap="round" fill="none"/>
+
+  <!-- Inner accent: small upward-trending line suggesting growth -->
+  <path d="M240 310 L290 250 L340 270 L400 190" stroke="white" stroke-width="36" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity="0.9"/>
+</svg>

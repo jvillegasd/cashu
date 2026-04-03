@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useTranslation } from "react-i18next";
 import { ThemeToggleCompact } from "@/components/shared/theme-toggle";
 import { LanguageSwitcher } from "@/components/landing/language-switcher";
+import { CashuLogo } from "@/components/shared/cashu-logo";
 
 export default function AuthLayout({
   children,
@@ -18,8 +19,9 @@ export default function AuthLayout({
       <div className="md:hidden bg-gradient-to-br from-primary-container to-[#0b1c30] dark:to-[#0a1220] px-6 py-5 flex items-center justify-between">
         <Link
           href="/"
-          className="text-xl font-bold tracking-tighter text-on-primary-container"
+          className="flex items-center gap-2 text-xl font-bold tracking-tighter text-on-primary-container"
         >
+          <CashuLogo size={28} />
           Cashu
         </Link>
         <div className="flex items-center gap-2">
@@ -32,8 +34,9 @@ export default function AuthLayout({
       <div className="hidden md:flex md:w-5/12 bg-gradient-to-br from-primary-container to-[#0b1c30] dark:to-[#0a1220] p-12 flex-col justify-between relative overflow-hidden">
         <Link
           href="/"
-          className="text-xl font-bold tracking-tighter text-on-primary-container"
+          className="flex items-center gap-2 text-xl font-bold tracking-tighter text-on-primary-container"
         >
+          <CashuLogo size={28} />
           Cashu
         </Link>
 

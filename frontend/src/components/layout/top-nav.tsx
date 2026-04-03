@@ -10,6 +10,7 @@ import { useAuth } from "@/providers/auth-provider";
 import { useUpdateUserSettings } from "@/hooks/use-user-settings";
 import { useNotifications, useUnreadCount, useMarkAllNotificationsRead, useDeleteNotification, useDeleteAllNotifications } from "@/hooks/use-notifications";
 import { ThemeToggleCompact } from "@/components/shared/theme-toggle";
+import { CashuLogo } from "@/components/shared/cashu-logo";
 
 const navItems = [
   { labelKey: "nav.dashboard", href: "/dashboard" },
@@ -213,8 +214,9 @@ export function TopNav() {
           </button>
           <Link
             href="/dashboard"
-            className="text-xl font-bold tracking-tighter text-on-surface"
+            className="flex items-center gap-2 text-xl font-bold tracking-tighter text-on-surface"
           >
+            <CashuLogo size={28} />
             Cashu
           </Link>
           <div className="hidden md:flex items-center gap-6 h-full">
@@ -285,7 +287,7 @@ export function TopNav() {
           <div className="fixed inset-y-0 left-0 z-50 w-72 bg-surface-container-lowest shadow-[4px_0_24px_rgba(11,28,48,0.12)] flex flex-col md:hidden animate-in slide-in-from-left duration-200">
             {/* Drawer header */}
             <div className="flex items-center justify-between px-6 h-14 border-b border-outline-variant/15">
-              <span className="text-lg font-bold tracking-tighter text-on-surface">Cashu</span>
+              <span className="flex items-center gap-2 text-lg font-bold tracking-tighter text-on-surface"><CashuLogo size={24} />Cashu</span>
               <button onClick={() => setMobileOpen(false)} className="p-1.5 text-on-surface-variant hover:text-on-surface">
                 <span className="material-symbols-outlined">close</span>
               </button>

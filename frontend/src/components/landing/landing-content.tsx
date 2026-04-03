@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { ThemeToggleCompact } from "@/components/shared/theme-toggle";
 import { LanguageSwitcher } from "@/components/landing/language-switcher";
 import { HeroPreview } from "@/components/landing/hero-preview";
+import { CashuLogo } from "@/components/shared/cashu-logo";
 
 /* ─── Feature deep-dives config ─── */
 const features = [
@@ -209,7 +210,8 @@ export function LandingContent() {
     <div className="min-h-screen bg-background flex flex-col">
       {/* ─── Nav ─── */}
       <nav className="glass-nav shadow-ambient sticky top-0 z-50 flex items-center justify-between px-6 md:px-12 h-16">
-        <span className="text-xl font-bold tracking-tighter text-on-surface">
+        <span className="flex items-center gap-2 text-xl font-bold tracking-tighter text-on-surface">
+          <CashuLogo size={28} />
           Cashu
         </span>
 
@@ -476,7 +478,8 @@ export function LandingContent() {
       <footer className="bg-surface-container-low px-6 md:px-12 pt-12 pb-8">
         <div className="max-w-5xl mx-auto">
           <div className="mb-8">
-            <span className="text-xl font-bold tracking-tighter text-on-surface">
+            <span className="flex items-center gap-2 text-xl font-bold tracking-tighter text-on-surface">
+              <CashuLogo size={28} />
               Cashu
             </span>
             <p className="text-xs text-on-surface-variant mt-1 max-w-xs">
