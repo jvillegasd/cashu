@@ -43,7 +43,7 @@ export function UserSettingsProvider({
 }) {
   const { data, isLoading } = useUserSettings();
   const { i18n } = useTranslation();
-  const { setTheme } = useTheme();
+  const { theme: currentTheme, setTheme } = useTheme();
 
   const settings = data ?? DEFAULTS;
 
@@ -54,11 +54,13 @@ export function UserSettingsProvider({
     }
   }, [settings.language, i18n]);
 
-  // Sync theme to next-themes when settings change
+  // Sync theme to next-themes when settings change (skip if already set)
   useEffect(() => {
-    if (settings.theme) {
+    if (settings.theme && settings.theme !== currentTheme) {
       setTheme(settings.theme);
     }
+    // Only react to settings.theme changes, not currentTheme
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [settings.theme, setTheme]);
 
   return (
