@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, Suspense } from "react";
+import { useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import { PageHeader } from "@/components/layout/page-header";
@@ -175,13 +175,11 @@ function NotificationsSection() {
   const { t } = useTranslation();
   const { settings } = useSettings();
   const updateSettings = useUpdateUserSettings();
-  const [warningThreshold, setWarningThreshold] = useState(settings.budgetAlertThresholdWarning);
-  const [criticalThreshold, setCriticalThreshold] = useState(settings.budgetAlertThresholdCritical);
+  const [localWarning, setLocalWarning] = useState<number | null>(null);
+  const [localCritical, setLocalCritical] = useState<number | null>(null);
 
-  useEffect(() => {
-    setWarningThreshold(settings.budgetAlertThresholdWarning);
-    setCriticalThreshold(settings.budgetAlertThresholdCritical);
-  }, [settings.budgetAlertThresholdWarning, settings.budgetAlertThresholdCritical]);
+  const warningThreshold = localWarning ?? settings.budgetAlertThresholdWarning;
+  const criticalThreshold = localCritical ?? settings.budgetAlertThresholdCritical;
 
   function handleToggle(key: string, value: boolean) {
     updateSettings.mutate(
@@ -239,8 +237,8 @@ function NotificationsSection() {
                 min={1}
                 max={200}
                 value={warningThreshold}
-                onChange={(e) => setWarningThreshold(Number(e.target.value))}
-                onBlur={() => handleThresholdBlur("budgetAlertThresholdWarning", warningThreshold)}
+                onChange={(e) => setLocalWarning(Number(e.target.value))}
+                onBlur={() => { handleThresholdBlur("budgetAlertThresholdWarning", warningThreshold); setLocalWarning(null); }}
                 className="w-full bg-surface-container-low border-none rounded-lg py-2.5 px-3 pr-8 text-sm text-on-surface focus:ring-2 focus:ring-primary-container/10 outline-none"
               />
               <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-on-surface-variant">%</span>
@@ -256,8 +254,8 @@ function NotificationsSection() {
                 min={1}
                 max={200}
                 value={criticalThreshold}
-                onChange={(e) => setCriticalThreshold(Number(e.target.value))}
-                onBlur={() => handleThresholdBlur("budgetAlertThresholdCritical", criticalThreshold)}
+                onChange={(e) => setLocalCritical(Number(e.target.value))}
+                onBlur={() => { handleThresholdBlur("budgetAlertThresholdCritical", criticalThreshold); setLocalCritical(null); }}
                 className="w-full bg-surface-container-low border-none rounded-lg py-2.5 px-3 pr-8 text-sm text-on-surface focus:ring-2 focus:ring-primary-container/10 outline-none"
               />
               <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-on-surface-variant">%</span>
