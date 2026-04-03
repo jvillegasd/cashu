@@ -5,6 +5,10 @@ from uuid import UUID
 
 from pydantic import ConfigDict, EmailStr, Field, field_validator, model_validator
 from src.auth.constants import VALID_THEMES, BaseIncome
+from src.notification.constants import (
+    DEFAULT_BUDGET_ALERT_CRITICAL_PCT,
+    DEFAULT_BUDGET_ALERT_WARNING_PCT,
+)
 from src.schemas import Schema, UTCDatetime, sanitize_input
 from src.security.schemas import RoleBasicInfo
 
@@ -252,10 +256,12 @@ class UserSettingOut(Schema):
         default=True, description="Enable account event notifications"
     )
     budget_alert_threshold_warning: int = Field(
-        default=80, description="Budget utilization warning threshold (%)"
+        default=DEFAULT_BUDGET_ALERT_WARNING_PCT,
+        description="Budget utilization warning threshold (%)",
     )
     budget_alert_threshold_critical: int = Field(
-        default=100, description="Budget utilization critical threshold (%)"
+        default=DEFAULT_BUDGET_ALERT_CRITICAL_PCT,
+        description="Budget utilization critical threshold (%)",
     )
 
 
@@ -294,10 +300,16 @@ class UserSettingUpdateIn(Schema):
         default=None, description="Enable account event notifications"
     )
     budget_alert_threshold_warning: int | None = Field(
-        default=None, ge=1, le=200, description="Budget utilization warning threshold (%)"
+        default=None,
+        ge=1,
+        le=200,
+        description="Budget utilization warning threshold (%)",
     )
     budget_alert_threshold_critical: int | None = Field(
-        default=None, ge=1, le=200, description="Budget utilization critical threshold (%)"
+        default=None,
+        ge=1,
+        le=200,
+        description="Budget utilization critical threshold (%)",
     )
 
     @field_validator("language", mode="after")

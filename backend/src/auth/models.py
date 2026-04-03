@@ -1,11 +1,23 @@
 from datetime import datetime
 from typing import TYPE_CHECKING, List, Optional
 
-from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Integer, LargeBinary, String
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    DateTime,
+    ForeignKey,
+    Integer,
+    LargeBinary,
+    String,
+)
 from sqlalchemy.dialects.postgresql import ARRAY, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from src.auth.security import check_password
 from src.models import Base
+from src.notification.constants import (
+    DEFAULT_BUDGET_ALERT_CRITICAL_PCT,
+    DEFAULT_BUDGET_ALERT_WARNING_PCT,
+)
 
 if TYPE_CHECKING:
     from src.security.models import SecurityRole
@@ -115,10 +127,10 @@ class UserSetting(Base):
         Boolean, nullable=False, default=True
     )
     budget_alert_threshold_warning: Mapped[int] = mapped_column(
-        Integer, nullable=False, default=80
+        Integer, nullable=False, default=DEFAULT_BUDGET_ALERT_WARNING_PCT
     )
     budget_alert_threshold_critical: Mapped[int] = mapped_column(
-        Integer, nullable=False, default=100
+        Integer, nullable=False, default=DEFAULT_BUDGET_ALERT_CRITICAL_PCT
     )
 
     # Relationships
