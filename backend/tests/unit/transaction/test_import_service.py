@@ -10,7 +10,6 @@ from src.transaction.service import (
     import_transactions_from_csv,
 )
 
-
 # ── Date parsing ──────────────────────────────────────────────
 
 
@@ -82,11 +81,13 @@ def _csv_bytes(lines: list[str], encoding: str = "utf-8") -> bytes:
 
 async def test_import_valid_csv():
     uow = _make_uow()
-    content = _csv_bytes([
-        "date,payee,amount",
-        "2024-03-01,Grocery Store,-85.50",
-        "2024-03-02,Coffee Shop,-4.25",
-    ])
+    content = _csv_bytes(
+        [
+            "date,payee,amount",
+            "2024-03-01,Grocery Store,-85.50",
+            "2024-03-02,Coffee Shop,-4.25",
+        ]
+    )
 
     result = await import_transactions_from_csv(
         file_content=content,
@@ -113,10 +114,12 @@ async def test_import_all_columns():
     cat.name = "Food"
     cat.id = 10
     uow = _make_uow(categories=[cat])
-    content = _csv_bytes([
-        "date,payee,amount,currency,category,notes",
-        "2024-03-01,Store,-50.00,EUR,Food,Weekly groceries",
-    ])
+    content = _csv_bytes(
+        [
+            "date,payee,amount,currency,category,notes",
+            "2024-03-01,Store,-50.00,EUR,Food,Weekly groceries",
+        ]
+    )
 
     result = await import_transactions_from_csv(
         file_content=content,
@@ -136,10 +139,12 @@ async def test_import_all_columns():
 
 async def test_import_currency_override():
     uow = _make_uow()
-    content = _csv_bytes([
-        "date,payee,amount,currency",
-        "2024-03-01,Store,-50.00,USD",
-    ])
+    content = _csv_bytes(
+        [
+            "date,payee,amount,currency",
+            "2024-03-01,Store,-50.00,USD",
+        ]
+    )
 
     result = await import_transactions_from_csv(
         file_content=content,
@@ -157,10 +162,12 @@ async def test_import_currency_override():
 
 async def test_import_category_not_found():
     uow = _make_uow(categories=[])
-    content = _csv_bytes([
-        "date,payee,amount,category",
-        "2024-03-01,Store,-50.00,NonExistent",
-    ])
+    content = _csv_bytes(
+        [
+            "date,payee,amount,category",
+            "2024-03-01,Store,-50.00,NonExistent",
+        ]
+    )
 
     result = await import_transactions_from_csv(
         file_content=content,
@@ -178,12 +185,14 @@ async def test_import_category_not_found():
 
 async def test_import_mixed_valid_invalid():
     uow = _make_uow()
-    content = _csv_bytes([
-        "date,payee,amount",
-        "2024-03-01,Store,-50.00",
-        "not-a-date,Bad Row,abc",
-        "2024-03-03,Coffee,-5.00",
-    ])
+    content = _csv_bytes(
+        [
+            "date,payee,amount",
+            "2024-03-01,Store,-50.00",
+            "not-a-date,Bad Row,abc",
+            "2024-03-03,Coffee,-5.00",
+        ]
+    )
 
     result = await import_transactions_from_csv(
         file_content=content,
@@ -201,10 +210,12 @@ async def test_import_mixed_valid_invalid():
 
 async def test_import_semicolon_delimiter():
     uow = _make_uow()
-    content = _csv_bytes([
-        "date;payee;amount",
-        "2024-03-01;Store;-50.00",
-    ])
+    content = _csv_bytes(
+        [
+            "date;payee;amount",
+            "2024-03-01;Store;-50.00",
+        ]
+    )
 
     result = await import_transactions_from_csv(
         file_content=content,
@@ -298,10 +309,13 @@ async def test_import_unknown_encoding():
 
 async def test_import_latin1_encoding():
     uow = _make_uow()
-    content = _csv_bytes([
-        "date,payee,amount",
-        "2024-03-01,Café,-5.00",
-    ], encoding="latin-1")
+    content = _csv_bytes(
+        [
+            "date,payee,amount",
+            "2024-03-01,Café,-5.00",
+        ],
+        encoding="latin-1",
+    )
 
     result = await import_transactions_from_csv(
         file_content=content,
@@ -337,10 +351,12 @@ async def test_import_closed_account():
 async def test_import_description_alias():
     """The 'description' column should map to 'payee'."""
     uow = _make_uow()
-    content = _csv_bytes([
-        "date,description,amount",
-        "2024-03-01,Coffee Shop,-5.00",
-    ])
+    content = _csv_bytes(
+        [
+            "date,description,amount",
+            "2024-03-01,Coffee Shop,-5.00",
+        ]
+    )
 
     result = await import_transactions_from_csv(
         file_content=content,
@@ -359,10 +375,12 @@ async def test_import_description_alias():
 async def test_import_memo_alias():
     """The 'memo' column should map to 'notes'."""
     uow = _make_uow()
-    content = _csv_bytes([
-        "date,payee,amount,memo",
-        "2024-03-01,Store,-50.00,Weekly shopping",
-    ])
+    content = _csv_bytes(
+        [
+            "date,payee,amount,memo",
+            "2024-03-01,Store,-50.00,Weekly shopping",
+        ]
+    )
 
     result = await import_transactions_from_csv(
         file_content=content,
