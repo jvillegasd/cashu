@@ -82,7 +82,11 @@ async def _check_payment_reminders(uow: "UnitOfWork", user_id: int) -> None:
         # Upcoming: billing date is 1-3 days away
         if today < billing_date <= upcoming_window:
             days_until = (billing_date - today).days
-            label = "tomorrow" if days_until == TOMORROW_THRESHOLD else f"in {days_until} days"
+            label = (
+                "tomorrow"
+                if days_until == TOMORROW_THRESHOLD
+                else f"in {days_until} days"
+            )
             await create_notification(
                 uow,
                 user_id=user_id,

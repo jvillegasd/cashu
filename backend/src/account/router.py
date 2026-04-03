@@ -2,8 +2,6 @@
 
 from typing import Annotated
 
-from src.notification.constants import NotificationType
-
 from fastapi import APIRouter, Depends, status
 from src.account.dependencies import AccountFilterSet
 from src.account.schemas import (
@@ -29,6 +27,7 @@ from src.dependencies import (
     TenantableUnitOfWorkDependency,
     get_filters_with_filter_set,
 )
+from src.notification.constants import NotificationType
 from src.pagination import PaginationResponse
 from src.schemas import QueryFilter
 
@@ -62,7 +61,9 @@ async def create_account_endpoint(
     data: AccountCreateIn, uow: TenantableUnitOfWorkDependency
 ):
     account = await create_account(data, uow)
-    await _notify_account(uow, account.id, account.name, NotificationType.ACCOUNT_CREATED)
+    await _notify_account(
+        uow, account.id, account.name, NotificationType.ACCOUNT_CREATED
+    )
     return AccountOut.model_validate(account, from_attributes=True)
 
 
@@ -85,7 +86,9 @@ async def close_account_endpoint(
     account_id: int, data: AccountCloseIn, uow: TenantableUnitOfWorkDependency
 ):
     account = await close_account(account_id, data.closed_at, uow)
-    await _notify_account(uow, account.id, account.name, NotificationType.ACCOUNT_CLOSED)
+    await _notify_account(
+        uow, account.id, account.name, NotificationType.ACCOUNT_CLOSED
+    )
     return AccountCloseOut(
         account=AccountOut.model_validate(account, from_attributes=True),
     )
@@ -94,7 +97,9 @@ async def close_account_endpoint(
 @router.post("/{account_id}/reopen", response_model=AccountOut)
 async def reopen_account_endpoint(account_id: int, uow: TenantableUnitOfWorkDependency):
     account = await reopen_account(account_id, uow)
-    await _notify_account(uow, account.id, account.name, NotificationType.ACCOUNT_REOPENED)
+    await _notify_account(
+        uow, account.id, account.name, NotificationType.ACCOUNT_REOPENED
+    )
     return AccountOut.model_validate(account, from_attributes=True)
 
 

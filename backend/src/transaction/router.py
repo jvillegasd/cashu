@@ -1,16 +1,10 @@
 """Transaction domain API endpoints."""
 
-from __future__ import annotations
-
 import csv
 import io
 from datetime import date
-from typing import TYPE_CHECKING
 
 from fastapi import APIRouter, status
-
-if TYPE_CHECKING:
-    from src.transaction.models import Transaction
 from fastapi.responses import StreamingResponse
 from src.account.exceptions import AccountClosed
 from src.account.service import recalculate_balance
@@ -178,5 +172,3 @@ async def delete_transaction(transaction_id: int, uow: TenantableUnitOfWorkDepen
 
     # Recalculate account balance
     await recalculate_balance(account_id, uow)
-
-

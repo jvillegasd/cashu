@@ -83,8 +83,7 @@ async def notify_transaction(txn: Transaction, uow: IUnitOfWork) -> None:
     # Income received
     if txn.amount > 0 and txn.category:
         is_income = txn.category.treat_as_income or (
-            txn.category.category_group
-            and txn.category.category_group.treat_as_income
+            txn.category.category_group and txn.category.category_group.treat_as_income
         )
         if is_income:
             await create_notification(
