@@ -15,8 +15,8 @@ class NotificationType(str, Enum):
     RECURRENT_FULFILLED = "recurrent_fulfilled"
     LARGE_EXPENSE = "large_expense"
     CATEGORY_OVERSPENT = "category_overspent"
-    UTILIZATION_80 = "utilization_80"
-    UTILIZATION_100 = "utilization_100"
+    UTILIZATION_WARNING = "utilization_warning"
+    UTILIZATION_CRITICAL = "utilization_critical"
     ACCOUNT_CREATED = "account_created"
     ACCOUNT_CLOSED = "account_closed"
     ACCOUNT_REOPENED = "account_reopened"
@@ -41,11 +41,11 @@ NOTIFICATION_ICONS: dict[str, tuple[str, str]] = {
     NotificationType.RECURRENT_FULFILLED: ("autorenew", "text-primary-container"),
     NotificationType.LARGE_EXPENSE: ("trending_down", "text-error"),
     NotificationType.CATEGORY_OVERSPENT: ("error", "text-error"),
-    NotificationType.UTILIZATION_80: (
+    NotificationType.UTILIZATION_WARNING: (
         "trending_up",
         "text-on-tertiary-fixed-variant",
     ),
-    NotificationType.UTILIZATION_100: ("warning", "text-error"),
+    NotificationType.UTILIZATION_CRITICAL: ("warning", "text-error"),
     NotificationType.ACCOUNT_CREATED: (
         "account_balance",
         "text-primary-container",

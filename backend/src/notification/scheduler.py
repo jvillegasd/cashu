@@ -116,8 +116,16 @@ async def _check_budget_alerts(uow: "UnitOfWork", user_id: int) -> None:
     summary = await get_budget_summary(month, uow)
 
     settings = await uow.user_settings.get_by_user_id(user_id)
-    warning_pct = (settings.budget_alert_threshold_warning if settings else DEFAULT_BUDGET_ALERT_WARNING_PCT) / 100
-    critical_pct = (settings.budget_alert_threshold_critical if settings else DEFAULT_BUDGET_ALERT_CRITICAL_PCT) / 100
+    warning_pct = (
+        settings.budget_alert_threshold_warning
+        if settings
+        else DEFAULT_BUDGET_ALERT_WARNING_PCT
+    ) / 100
+    critical_pct = (
+        settings.budget_alert_threshold_critical
+        if settings
+        else DEFAULT_BUDGET_ALERT_CRITICAL_PCT
+    ) / 100
 
     for cat in summary.categories:
         budgeted = cat.totals.budgeted
@@ -148,20 +156,20 @@ async def _check_budget_alerts(uow: "UnitOfWork", user_id: int) -> None:
                     uow,
                     user_id=user_id,
                     category=NotificationCategory.BUDGET_ALERT,
-                    type=NotificationType.UTILIZATION_100,
+                    type=NotificationType.UTILIZATION_CRITICAL,
                     title=f"{cat_name} budget fully used",
                     reference_type="budget",
                     reference_id=cat.totals.budget_id,
-                    dedup_key=f"utilization_100:{cat_id}:{month}",
+                    dedup_key=f"utilization_critical:{cat_id}:{month}",
                 )
             elif utilization >= warning_pct:
                 await create_notification(
                     uow,
                     user_id=user_id,
                     category=NotificationCategory.BUDGET_ALERT,
-                    type=NotificationType.UTILIZATION_80,
+                    type=NotificationType.UTILIZATION_WARNING,
                     title=f"{cat_name} budget at {int(utilization * 100)}%",
                     reference_type="budget",
                     reference_id=cat.totals.budget_id,
-                    dedup_key=f"utilization_80:{cat_id}:{month}",
+                    dedup_key=f"utilization_warning:{cat_id}:{month}",
                 )

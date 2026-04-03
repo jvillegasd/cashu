@@ -220,7 +220,7 @@ class TestCheckBudgetAlerts:
         await self._run_with_categories(mock_uow, [cat])
 
         call_kwargs = mock_uow.notifications.create.call_args.kwargs
-        assert call_kwargs["type"] == NotificationType.UTILIZATION_100
+        assert call_kwargs["type"] == NotificationType.UTILIZATION_CRITICAL
         assert "fully used" in call_kwargs["title"]
 
     async def test_creates_utilization_80_notification(self, mock_uow):
@@ -230,7 +230,7 @@ class TestCheckBudgetAlerts:
         await self._run_with_categories(mock_uow, [cat])
 
         call_kwargs = mock_uow.notifications.create.call_args.kwargs
-        assert call_kwargs["type"] == NotificationType.UTILIZATION_80
+        assert call_kwargs["type"] == NotificationType.UTILIZATION_WARNING
         assert "85%" in call_kwargs["title"]
 
     async def test_skips_below_80_utilization(self, mock_uow):
@@ -257,7 +257,7 @@ class TestCheckBudgetAlerts:
         await self._run_with_categories(mock_uow, [cat])
 
         call_kwargs = mock_uow.notifications.create.call_args.kwargs
-        assert call_kwargs["type"] == NotificationType.UTILIZATION_100
+        assert call_kwargs["type"] == NotificationType.UTILIZATION_CRITICAL
 
     async def test_overspent_takes_precedence_over_utilization(self, mock_uow):
         """When available < 0, should fire overspent, not utilization."""
@@ -270,24 +270,30 @@ class TestCheckBudgetAlerts:
     async def test_custom_warning_threshold(self, mock_uow):
         """Custom warning at 50% — 60% utilization should trigger warning."""
         cat = _make_budget_category(12, "Food", False, budgeted=200, activity=-120)
-        await self._run_with_categories(mock_uow, [cat], warning_pct=50, critical_pct=90)
+        await self._run_with_categories(
+            mock_uow, [cat], warning_pct=50, critical_pct=90
+        )
 
         call_kwargs = mock_uow.notifications.create.call_args.kwargs
-        assert call_kwargs["type"] == NotificationType.UTILIZATION_80
+        assert call_kwargs["type"] == NotificationType.UTILIZATION_WARNING
         assert "60%" in call_kwargs["title"]
 
     async def test_custom_critical_threshold(self, mock_uow):
         """Custom critical at 90% — 95% utilization should trigger critical."""
         cat = _make_budget_category(13, "Transport", False, budgeted=100, activity=-95)
-        await self._run_with_categories(mock_uow, [cat], warning_pct=50, critical_pct=90)
+        await self._run_with_categories(
+            mock_uow, [cat], warning_pct=50, critical_pct=90
+        )
 
         call_kwargs = mock_uow.notifications.create.call_args.kwargs
-        assert call_kwargs["type"] == NotificationType.UTILIZATION_100
+        assert call_kwargs["type"] == NotificationType.UTILIZATION_CRITICAL
 
     async def test_custom_thresholds_below_warning_no_notification(self, mock_uow):
         """At 40% with warning set to 50%, should not trigger."""
         cat = _make_budget_category(14, "Misc", False, budgeted=100, activity=-40)
-        await self._run_with_categories(mock_uow, [cat], warning_pct=50, critical_pct=90)
+        await self._run_with_categories(
+            mock_uow, [cat], warning_pct=50, critical_pct=90
+        )
 
         mock_uow.notifications.create.assert_not_called()
 
@@ -306,5 +312,5 @@ class TestCheckBudgetAlerts:
             await _check_budget_alerts(mock_uow, 1)
 
         call_kwargs = mock_uow.notifications.create.call_args.kwargs
-        assert call_kwargs["type"] == NotificationType.UTILIZATION_80
+        assert call_kwargs["type"] == NotificationType.UTILIZATION_WARNING
         assert "85%" in call_kwargs["title"]
