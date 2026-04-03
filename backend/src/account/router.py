@@ -2,6 +2,8 @@
 
 from typing import Annotated
 
+from src.notification.constants import NotificationType
+
 from fastapi import APIRouter, Depends, status
 from src.account.dependencies import AccountFilterSet
 from src.account.schemas import (
@@ -60,7 +62,7 @@ async def create_account_endpoint(
     data: AccountCreateIn, uow: TenantableUnitOfWorkDependency
 ):
     account = await create_account(data, uow)
-    await _notify_account(uow, account.id, account.name, "account_created")
+    await _notify_account(uow, account.id, account.name, NotificationType.ACCOUNT_CREATED)
     return AccountOut.model_validate(account, from_attributes=True)
 
 
@@ -83,7 +85,7 @@ async def close_account_endpoint(
     account_id: int, data: AccountCloseIn, uow: TenantableUnitOfWorkDependency
 ):
     account = await close_account(account_id, data.closed_at, uow)
-    await _notify_account(uow, account.id, account.name, "account_closed")
+    await _notify_account(uow, account.id, account.name, NotificationType.ACCOUNT_CLOSED)
     return AccountCloseOut(
         account=AccountOut.model_validate(account, from_attributes=True),
     )
@@ -92,7 +94,7 @@ async def close_account_endpoint(
 @router.post("/{account_id}/reopen", response_model=AccountOut)
 async def reopen_account_endpoint(account_id: int, uow: TenantableUnitOfWorkDependency):
     account = await reopen_account(account_id, uow)
-    await _notify_account(uow, account.id, account.name, "account_reopened")
+    await _notify_account(uow, account.id, account.name, NotificationType.ACCOUNT_REOPENED)
     return AccountOut.model_validate(account, from_attributes=True)
 
 
@@ -116,13 +118,12 @@ async def _notify_account(
     uow: TenantableUnitOfWorkDependency,
     account_id: int,
     account_name: str,
-    notification_type: str,
+    notification_type: "NotificationType",
 ) -> None:
-    from src.notification.constants import NotificationCategory, NotificationType
+    from src.notification.constants import NotificationCategory, ReferenceType
     from src.notification.service import create_notification
 
     uid: int = uow._user_id  # type: ignore[assignment]
-    type_enum = NotificationType(notification_type)
 
     titles = {
         NotificationType.ACCOUNT_CREATED: f"Account '{account_name}' created",
@@ -134,8 +135,8 @@ async def _notify_account(
         uow,
         user_id=uid,
         category=NotificationCategory.ACCOUNT_EVENT,
-        type=type_enum,
-        title=titles[type_enum],
-        reference_type="account",
+        type=notification_type,
+        title=titles[notification_type],
+        reference_type=ReferenceType.ACCOUNT,
         reference_id=account_id,
     )

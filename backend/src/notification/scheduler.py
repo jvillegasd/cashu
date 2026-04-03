@@ -8,8 +8,13 @@ from src.notification.constants import (
     DEFAULT_BUDGET_ALERT_CRITICAL_PCT,
     DEFAULT_BUDGET_ALERT_WARNING_PCT,
     NOTIFICATION_RETENTION_DAYS,
+    PAYMENT_REMINDER_DAYS_AHEAD,
+    SCHEDULER_RECURRENT_BATCH_SIZE,
+    SCHEDULER_USER_BATCH_SIZE,
+    TOMORROW_THRESHOLD,
     NotificationCategory,
     NotificationType,
+    ReferenceType,
 )
 from src.notification.service import create_notification
 from src.pagination import PaginationParams
@@ -24,7 +29,7 @@ async def run_daily_notification_checks() -> None:
     """Iterate all users, check payment reminders and budget alerts."""
     async with UnitOfWork() as uow:
         users = await uow.auth_users.find_all(
-            pagination=PaginationParams(page=1, page_size=1000)
+            pagination=PaginationParams(page=1, page_size=SCHEDULER_USER_BATCH_SIZE)
         )
 
     for user in users.items:
@@ -52,7 +57,7 @@ async def run_notification_cleanup() -> None:
 async def _check_payment_reminders(uow: "UnitOfWork", user_id: int) -> None:
     """Create notifications for upcoming and overdue payments."""
     today = date.today()
-    upcoming_window = today + timedelta(days=3)
+    upcoming_window = today + timedelta(days=PAYMENT_REMINDER_DAYS_AHEAD)
 
     filters = [
         QueryFilter(
@@ -64,7 +69,7 @@ async def _check_payment_reminders(uow: "UnitOfWork", user_id: int) -> None:
     recurrents = await uow.recurrent_transactions.find_all(
         filters=filters,
         sort_by="anchor_date",
-        pagination=PaginationParams(page=1, page_size=100),
+        pagination=PaginationParams(page=1, page_size=SCHEDULER_RECURRENT_BATCH_SIZE),
     )
 
     for rec in recurrents.items:
@@ -77,14 +82,14 @@ async def _check_payment_reminders(uow: "UnitOfWork", user_id: int) -> None:
         # Upcoming: billing date is 1-3 days away
         if today < billing_date <= upcoming_window:
             days_until = (billing_date - today).days
-            label = "tomorrow" if days_until == 1 else f"in {days_until} days"
+            label = "tomorrow" if days_until == TOMORROW_THRESHOLD else f"in {days_until} days"
             await create_notification(
                 uow,
                 user_id=user_id,
                 category=NotificationCategory.PAYMENT_REMINDER,
                 type=NotificationType.PAYMENT_UPCOMING,
                 title=f"{rec.merchant} payment due {label}",
-                reference_type="recurrent_transaction",
+                reference_type=ReferenceType.RECURRENT_TRANSACTION,
                 reference_id=rec.id,
                 dedup_key=f"payment_upcoming:{rec.id}:{billing_date}",
             )
@@ -101,7 +106,7 @@ async def _check_payment_reminders(uow: "UnitOfWork", user_id: int) -> None:
                     category=NotificationCategory.PAYMENT_REMINDER,
                     type=NotificationType.PAYMENT_OVERDUE,
                     title=f"{rec.merchant} payment is overdue",
-                    reference_type="recurrent_transaction",
+                    reference_type=ReferenceType.RECURRENT_TRANSACTION,
                     reference_id=rec.id,
                     dedup_key=f"payment_overdue:{rec.id}:{cycle_start}",
                 )
@@ -145,7 +150,7 @@ async def _check_budget_alerts(uow: "UnitOfWork", user_id: int) -> None:
                 category=NotificationCategory.BUDGET_ALERT,
                 type=NotificationType.CATEGORY_OVERSPENT,
                 title=f"{cat_name} overspent by ${abs(available):,.2f}",
-                reference_type="budget",
+                reference_type=ReferenceType.BUDGET,
                 reference_id=cat.totals.budget_id,
                 dedup_key=f"category_overspent:{cat_id}:{month}",
             )
@@ -158,7 +163,7 @@ async def _check_budget_alerts(uow: "UnitOfWork", user_id: int) -> None:
                     category=NotificationCategory.BUDGET_ALERT,
                     type=NotificationType.UTILIZATION_CRITICAL,
                     title=f"{cat_name} budget fully used",
-                    reference_type="budget",
+                    reference_type=ReferenceType.BUDGET,
                     reference_id=cat.totals.budget_id,
                     dedup_key=f"utilization_critical:{cat_id}:{month}",
                 )
@@ -169,7 +174,7 @@ async def _check_budget_alerts(uow: "UnitOfWork", user_id: int) -> None:
                     category=NotificationCategory.BUDGET_ALERT,
                     type=NotificationType.UTILIZATION_WARNING,
                     title=f"{cat_name} budget at {int(utilization * 100)}%",
-                    reference_type="budget",
+                    reference_type=ReferenceType.BUDGET,
                     reference_id=cat.totals.budget_id,
                     dedup_key=f"utilization_warning:{cat_id}:{month}",
                 )

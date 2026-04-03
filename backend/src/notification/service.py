@@ -10,6 +10,7 @@ if TYPE_CHECKING:
     from src.notification.models import Notification
 from src.notification.constants import (
     CATEGORY_PREF_MAP,
+    DEFAULT_NOTIFICATION_ICON,
     NOTIFICATION_ICONS,
 )
 from src.notification.repositories import NotificationRepository
@@ -46,7 +47,7 @@ async def create_notification(
         if existing:
             return None
 
-    icon, icon_color = NOTIFICATION_ICONS.get(type, ("info", "text-on-surface-variant"))
+    icon, icon_color = NOTIFICATION_ICONS.get(type, DEFAULT_NOTIFICATION_ICON)
 
     return await uow.notifications.create(
         category=category,

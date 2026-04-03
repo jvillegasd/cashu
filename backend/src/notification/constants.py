@@ -22,6 +22,13 @@ class NotificationType(str, Enum):
     ACCOUNT_REOPENED = "account_reopened"
 
 
+class ReferenceType:
+    RECURRENT_TRANSACTION = "recurrent_transaction"
+    BUDGET = "budget"
+    TRANSACTION = "transaction"
+    ACCOUNT = "account"
+
+
 # Map category enum to user_setting column name
 CATEGORY_PREF_MAP: dict[str, str] = {
     NotificationCategory.PAYMENT_REMINDER: "notify_payment_reminders",
@@ -29,6 +36,9 @@ CATEGORY_PREF_MAP: dict[str, str] = {
     NotificationCategory.BUDGET_ALERT: "notify_budget_alerts",
     NotificationCategory.ACCOUNT_EVENT: "notify_account_events",
 }
+
+# Default icon when notification type is not mapped
+DEFAULT_NOTIFICATION_ICON: tuple[str, str] = ("info", "text-on-surface-variant")
 
 # Type → (icon, icon_color)
 NOTIFICATION_ICONS: dict[str, tuple[str, str]] = {
@@ -63,3 +73,9 @@ NOTIFICATION_RETENTION_DAYS: int = 90
 
 DEFAULT_BUDGET_ALERT_WARNING_PCT: int = 80
 DEFAULT_BUDGET_ALERT_CRITICAL_PCT: int = 100
+
+PAYMENT_REMINDER_DAYS_AHEAD: int = 3
+TOMORROW_THRESHOLD: int = 1
+
+SCHEDULER_USER_BATCH_SIZE: int = 1000
+SCHEDULER_RECURRENT_BATCH_SIZE: int = 100

@@ -186,6 +186,7 @@ async def _notify_transaction(
         LARGE_EXPENSE_THRESHOLD,
         NotificationCategory,
         NotificationType,
+        ReferenceType,
     )
     from src.notification.service import create_notification
 
@@ -204,7 +205,7 @@ async def _notify_transaction(
                 category=NotificationCategory.TRANSACTION_EVENT,
                 type=NotificationType.INCOME_RECEIVED,
                 title=f"Income received — ${abs(transaction.amount):,.2f}",
-                reference_type="transaction",
+                reference_type=ReferenceType.TRANSACTION,
                 reference_id=transaction.id,
             )
 
@@ -220,7 +221,7 @@ async def _notify_transaction(
                 category=NotificationCategory.TRANSACTION_EVENT,
                 type=NotificationType.RECURRENT_FULFILLED,
                 title=f"{recurrent.merchant} payment fulfilled",
-                reference_type="transaction",
+                reference_type=ReferenceType.TRANSACTION,
                 reference_id=transaction.id,
             )
         except Exception:  # nosec: B110 — notification is best-effort
@@ -234,6 +235,6 @@ async def _notify_transaction(
             category=NotificationCategory.TRANSACTION_EVENT,
             type=NotificationType.LARGE_EXPENSE,
             title=f"Large expense: ${abs(transaction.amount):,.2f} at {transaction.payee}",
-            reference_type="transaction",
+            reference_type=ReferenceType.TRANSACTION,
             reference_id=transaction.id,
         )
