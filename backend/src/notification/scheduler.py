@@ -5,6 +5,8 @@ from datetime import date, timedelta
 
 from src.constants import BRACKET_OPERATORS
 from src.notification.constants import (
+    DEFAULT_BUDGET_ALERT_CRITICAL_PCT,
+    DEFAULT_BUDGET_ALERT_WARNING_PCT,
     NOTIFICATION_RETENTION_DAYS,
     NotificationCategory,
     NotificationType,
@@ -114,8 +116,8 @@ async def _check_budget_alerts(uow: "UnitOfWork", user_id: int) -> None:
     summary = await get_budget_summary(month, uow)
 
     settings = await uow.user_settings.get_by_user_id(user_id)
-    warning_pct = (settings.budget_alert_threshold_warning if settings else 80) / 100
-    critical_pct = (settings.budget_alert_threshold_critical if settings else 100) / 100
+    warning_pct = (settings.budget_alert_threshold_warning if settings else DEFAULT_BUDGET_ALERT_WARNING_PCT) / 100
+    critical_pct = (settings.budget_alert_threshold_critical if settings else DEFAULT_BUDGET_ALERT_CRITICAL_PCT) / 100
 
     for cat in summary.categories:
         budgeted = cat.totals.budgeted
