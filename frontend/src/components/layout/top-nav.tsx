@@ -4,9 +4,11 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslation } from "react-i18next";
+import { formatDistanceToNow } from "date-fns";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/providers/auth-provider";
 import { useUpdateUserSettings } from "@/hooks/use-user-settings";
+import { useNotifications, useUnreadCount, useMarkAllNotificationsRead, useDeleteNotification, useDeleteAllNotifications } from "@/hooks/use-notifications";
 import { ThemeToggleCompact } from "@/components/shared/theme-toggle";
 
 const navItems = [
@@ -18,18 +20,22 @@ const navItems = [
   { labelKey: "nav.categories", href: "/categories" },
 ];
 
-const notifications = [
-  { id: 1, icon: "warning", color: "text-error", title: "Rent payment due tomorrow", time: "2 hours ago", unread: true },
-  { id: 2, icon: "check_circle", color: "text-on-tertiary-fixed-variant", title: "Salary deposited — $6,200.00", time: "5 hours ago", unread: true },
-  { id: 3, icon: "trending_up", color: "text-on-tertiary-fixed-variant", title: "Budget utilization at 68%", time: "Yesterday", unread: false },
-  { id: 4, icon: "autorenew", color: "text-primary-container", title: "Netflix subscription renewed", time: "2 days ago", unread: false },
-  { id: 5, icon: "account_balance", color: "text-primary-container", title: "New account linked successfully", time: "3 days ago", unread: false },
-];
-
 function NotificationsPopover({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { t } = useTranslation();
+  const { data, hasNextPage, fetchNextPage, isFetchingNextPage } = useNotifications();
+  const { data: unreadData } = useUnreadCount();
+  const markAllRead = useMarkAllNotificationsRead();
+  const deleteOne = useDeleteNotification();
+  const deleteAll = useDeleteAllNotifications();
+
   if (!open) return null;
-  const unreadCount = notifications.filter((n) => n.unread).length;
+
+  const notifications = data?.pages.flatMap((p) => p.items) ?? [];
+  const unreadCount = unreadData?.count ?? 0;
+
+  // Remap icon colors that don't work in dark mode
+  const safeIconColor = (color: string) =>
+    color === "text-primary-container" ? "text-primary dark:text-tertiary-fixed" : color;
 
   return (
     <>
@@ -38,38 +44,75 @@ function NotificationsPopover({ open, onClose }: { open: boolean; onClose: () =>
         <div className="p-4 border-b border-outline-variant/10 flex justify-between items-center">
           <span className="text-sm font-bold text-on-surface">{t("notifications.title")}</span>
           {unreadCount > 0 && (
-            <span className="text-[10px] font-bold text-on-primary bg-primary-container px-2 py-0.5 rounded-full">
+            <span className="text-[10px] font-bold text-on-primary bg-primary dark:bg-tertiary-fixed dark:text-on-tertiary-fixed px-2 py-0.5 rounded-full">
               {t("notifications.new_one", { count: unreadCount })}
             </span>
           )}
         </div>
         <div className="max-h-80 overflow-y-auto">
-          {notifications.map((n) => (
-            <div
-              key={n.id}
-              className={cn(
-                "flex items-start gap-3 px-4 py-3 hover:bg-surface-container-high/30 cursor-pointer transition-colors",
-                n.unread && "bg-surface-container-low/50"
-              )}
-            >
-              <span className={cn("material-symbols-outlined text-lg mt-0.5", n.color)} style={n.unread ? { fontVariationSettings: "'FILL' 1" } : undefined}>
-                {n.icon}
-              </span>
-              <div className="flex-1 min-w-0">
-                <p className={cn("text-xs leading-relaxed", n.unread ? "font-semibold text-on-surface" : "text-on-surface-variant")}>
-                  {n.title}
-                </p>
-                <p className="text-[10px] text-on-surface-variant/60 mt-0.5">{n.time}</p>
-              </div>
-              {n.unread && <div className="w-2 h-2 rounded-full bg-primary-container mt-1.5 shrink-0" />}
+          {notifications.length === 0 ? (
+            <div className="py-10 text-center">
+              <span className="material-symbols-outlined text-2xl text-on-surface-variant/40 mb-2">notifications_off</span>
+              <p className="text-xs text-on-surface-variant">{t("notifications.empty")}</p>
             </div>
-          ))}
+          ) : (
+            <>
+              {notifications.map((n) => (
+                <div
+                  key={n.id}
+                  onClick={() => { if (!n.isRead) markAllRead.mutate(); }}
+                  className={cn(
+                    "flex items-start gap-3 px-4 py-3 hover:bg-surface-container-high/30 cursor-pointer transition-colors",
+                    !n.isRead && "bg-surface-container-low/50"
+                  )}
+                >
+                  <span className={cn("material-symbols-outlined text-lg mt-0.5", safeIconColor(n.iconColor))} style={!n.isRead ? { fontVariationSettings: "'FILL' 1" } : undefined}>
+                    {n.icon}
+                  </span>
+                  <div className="flex-1 min-w-0">
+                    <p className={cn("text-xs leading-relaxed", !n.isRead ? "font-semibold text-on-surface" : "text-on-surface-variant")}>
+                      {n.title}
+                    </p>
+                    <p className="text-[10px] text-on-surface-variant/60 mt-0.5">
+                      {formatDistanceToNow(new Date(n.createdAt), { addSuffix: true })}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1 shrink-0">
+                    {!n.isRead && <div className="w-2 h-2 rounded-full bg-primary dark:bg-tertiary-fixed mt-0.5" />}
+                    <button
+                      onClick={(e) => { e.stopPropagation(); deleteOne.mutate(n.id); }}
+                      className="p-0.5 rounded hover:bg-error/10 text-on-surface-variant/40 hover:text-error transition-colors"
+                      aria-label={t("notifications.delete")}
+                    >
+                      <span className="material-symbols-outlined text-sm">close</span>
+                    </button>
+                  </div>
+                </div>
+              ))}
+              {hasNextPage && (
+                <button
+                  onClick={() => fetchNextPage()}
+                  disabled={isFetchingNextPage}
+                  className="w-full py-2.5 text-xs font-bold text-primary dark:text-tertiary-fixed hover:bg-surface-container-high/30 transition-colors"
+                >
+                  {isFetchingNextPage ? t("notifications.loading") : t("notifications.loadMore")}
+                </button>
+              )}
+            </>
+          )}
         </div>
-        <div className="p-3 border-t border-outline-variant/10">
-          <button className="w-full text-center text-xs font-bold text-primary-container hover:underline">
-            {t("notifications.viewAll")}
-          </button>
-        </div>
+        {notifications.length > 0 && (
+          <div className="p-3 border-t border-outline-variant/10 flex justify-between items-center">
+            {unreadCount > 0 && (
+              <button onClick={() => markAllRead.mutate()} className="text-xs font-bold text-primary dark:text-tertiary-fixed hover:underline">
+                {t("notifications.markAllRead")}
+              </button>
+            )}
+            <button onClick={() => deleteAll.mutate()} className="text-xs font-bold text-error/70 hover:text-error hover:underline ml-auto">
+              {t("notifications.clearAll")}
+            </button>
+          </div>
+        )}
       </div>
     </>
   );
@@ -146,10 +189,11 @@ export function TopNav() {
   const pathname = usePathname();
   const { user } = useAuth();
   const updateSettings = useUpdateUserSettings();
+  const { data: unreadData } = useUnreadCount();
   const [notifOpen, setNotifOpen] = useState(false);
   const [userOpen, setUserOpen] = useState(false);
 
-  const unreadCount = notifications.filter((n) => n.unread).length;
+  const unreadCount = unreadData?.count ?? 0;
   const initials = user?.fullname
     ? user.fullname.split(" ").map((n) => n[0]).join("").toUpperCase().slice(0, 2)
     : "??";

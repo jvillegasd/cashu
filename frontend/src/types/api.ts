@@ -113,6 +113,30 @@ export interface ApiUserSettings {
   currency_locale: string;
   base_income: "expected" | "current" | "larger";
   theme: "light" | "dark" | "system";
+  notify_payment_reminders: boolean;
+  notify_transaction_events: boolean;
+  notify_budget_alerts: boolean;
+  notify_account_events: boolean;
+  budget_alert_threshold_warning: number;
+  budget_alert_threshold_critical: number;
+}
+
+export interface ApiNotification {
+  id: number;
+  category: string;
+  type: string;
+  title: string;
+  message: string | null;
+  icon: string;
+  icon_color: string;
+  is_read: boolean;
+  reference_type: string | null;
+  reference_id: number | null;
+  created_at: string;
+}
+
+export interface ApiUnreadCount {
+  count: number;
 }
 
 export interface ApiBudget {

@@ -17,7 +17,13 @@
   "notifications": {
     "title": "Notificaciones",
     "new_one": "{{count}} nuevas",
-    "viewAll": "Ver todas las notificaciones"
+    "viewAll": "Ver todas las notificaciones",
+    "markAllRead": "Marcar todas como leidas",
+    "clearAll": "Borrar todas",
+    "delete": "Eliminar notificacion",
+    "loadMore": "Cargar mas",
+    "loading": "Cargando...",
+    "empty": "Sin notificaciones aun"
   },
   "settings": {
     "title": "Configuracion",
@@ -27,6 +33,7 @@
       "security": "Seguridad",
       "language": "Idioma",
       "appearance": "Apariencia",
+      "notifications": "Notificaciones",
       "budget": "Presupuesto"
     },
     "save": "Guardar Cambios",
@@ -36,6 +43,7 @@
       "security": "Contrasena cambiada exitosamente",
       "language": "Preferencias de idioma actualizadas",
       "appearance": "Apariencia actualizada",
+      "notifications": "Preferencias de notificaciones actualizadas",
       "budget": "Configuracion de presupuesto actualizada"
     },
     "profile": {
@@ -58,6 +66,20 @@
     "appearance": {
       "theme": "Tema",
       "themeDescription": "Elige como se ve Cashu. Sistema usa la preferencia de tu dispositivo."
+    },
+    "notifications": {
+      "paymentReminders": "Recordatorios de Pago",
+      "paymentRemindersDesc": "Pagos proximos y alertas de vencimiento",
+      "transactionEvents": "Eventos de Transaccion",
+      "transactionEventsDesc": "Ingresos recibidos, gastos grandes, pagos recurrentes",
+      "budgetAlerts": "Alertas de Presupuesto",
+      "budgetAlertsDesc": "Sobregasto en categorias y alertas de utilizacion",
+      "accountEvents": "Eventos de Cuenta",
+      "accountEventsDesc": "Creacion, cierre y reapertura de cuentas",
+      "budgetThresholds": "Umbrales de Alerta de Presupuesto",
+      "budgetThresholdsDesc": "Configura cuando recibes alertas de utilizacion de presupuesto",
+      "warningAt": "Advertencia al",
+      "criticalAt": "Critico al"
     },
     "budget": {
       "budgetName": "Nombre del Presupuesto",

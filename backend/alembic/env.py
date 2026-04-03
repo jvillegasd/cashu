@@ -10,6 +10,7 @@ from src.auth.models import *  # noqa: F403
 from src.budget_allocation.models import *  # noqa: F403
 from src.category.models import *  # noqa: F403
 from src.models import Base
+from src.notification.models import *  # noqa: F403
 from src.recurrent.models import *  # noqa: F403
 from src.security.models import *  # noqa: F403
 from src.settings import settings

@@ -132,6 +132,26 @@ export interface UserSettings {
   currencyLocale: string;
   baseIncome: BaseIncome;
   theme: Theme;
+  notifyPaymentReminders: boolean;
+  notifyTransactionEvents: boolean;
+  notifyBudgetAlerts: boolean;
+  notifyAccountEvents: boolean;
+  budgetAlertThresholdWarning: number;
+  budgetAlertThresholdCritical: number;
+}
+
+export interface Notification {
+  id: number;
+  category: string;
+  type: string;
+  title: string;
+  message: string | null;
+  icon: string;
+  iconColor: string;
+  isRead: boolean;
+  referenceType: string | null;
+  referenceId: number | null;
+  createdAt: string;
 }
 
 export interface SpendingBreakdown {

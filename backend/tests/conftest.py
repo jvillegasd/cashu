@@ -38,8 +38,13 @@ class TestUnitOfWork(UnitOfWork):
     fixture that owns the session can clean it up.
     """
 
-    def __init__(self, session: AsyncSession, tenant_id: Optional[int] = None):
-        super().__init__(tenant_id=tenant_id)
+    def __init__(
+        self,
+        session: AsyncSession,
+        tenant_id: Optional[int] = None,
+        user_id: Optional[int] = None,
+    ):
+        super().__init__(tenant_id=tenant_id, user_id=user_id)
         self._injected_session = session
 
     async def begin(self):
@@ -158,7 +163,9 @@ async def integration_client(_test_session, tenant_id, user_id):
             await uow.close()
 
     async def _override_tenantable_uow():
-        uow = TestUnitOfWork(session=_test_session, tenant_id=tenant_id)
+        uow = TestUnitOfWork(
+            session=_test_session, tenant_id=tenant_id, user_id=user_id
+        )
         try:
             await uow.begin()
             yield uow

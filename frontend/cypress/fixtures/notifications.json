@@ -1,0 +1,36 @@
+{
+  "items": [
+    {
+      "id": 1,
+      "category": "transaction_event",
+      "type": "large_expense",
+      "title": "Large expense: $750.00 at Best Buy",
+      "message": null,
+      "icon": "trending_down",
+      "icon_color": "text-error",
+      "is_read": false,
+      "reference_type": "transaction",
+      "reference_id": 1,
+      "created_at": "2026-04-03T06:00:00Z"
+    },
+    {
+      "id": 2,
+      "category": "account_event",
+      "type": "account_created",
+      "title": "Account 'Emergency Fund' created",
+      "message": null,
+      "icon": "account_balance",
+      "icon_color": "text-primary-container",
+      "is_read": true,
+      "reference_type": "account",
+      "reference_id": 5,
+      "created_at": "2026-04-02T10:00:00Z"
+    }
+  ],
+  "total": 2,
+  "page": 1,
+  "page_size": 10,
+  "total_pages": 1,
+  "has_next": false,
+  "has_prev": false
+}

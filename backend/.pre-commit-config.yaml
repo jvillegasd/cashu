@@ -17,7 +17,7 @@ repos:
         args: ["check", "--fix", "."]
         language: python
         types_or: [python, pyi, jupyter]
-        exclude: ^alembic/
+        exclude: (^|/)alembic/
       # Run Ruff to check and fix import issues only.
       - id: ruff
         name: ruff-imports
@@ -25,7 +25,7 @@ repos:
         args: ["check", "--select", "I", "--fix", "."]
         language: python
         types_or: [python, pyi, jupyter]
-        exclude: ^alembic/
+        exclude: (^|/)alembic/
       # Run Ruff to apply formatting only.
       - id: ruff
         name: ruff-format
@@ -33,7 +33,7 @@ repos:
         args: ["format", "."]
         language: python
         types_or: [python, pyi, jupyter]
-        exclude: ^alembic/
+        exclude: (^|/)alembic/
 
   - repo: local
     hooks:
@@ -67,4 +67,4 @@ repos:
     hooks:
       - id: bandit
         args: ["--exclude", "tests/,*/tests/*,test_*,*tests.py,config/"]
-        exclude: ^alembic/
+        exclude: (^|/)alembic/

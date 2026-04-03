@@ -12,6 +12,12 @@ function toUserSettings(data: ApiUserSettings): UserSettings {
     currencyLocale: data.currency_locale,
     baseIncome: data.base_income,
     theme: data.theme,
+    notifyPaymentReminders: data.notify_payment_reminders,
+    notifyTransactionEvents: data.notify_transaction_events,
+    notifyBudgetAlerts: data.notify_budget_alerts,
+    notifyAccountEvents: data.notify_account_events,
+    budgetAlertThresholdWarning: data.budget_alert_threshold_warning,
+    budgetAlertThresholdCritical: data.budget_alert_threshold_critical,
   };
 }
 
@@ -26,6 +32,12 @@ function toApiPayload(
   if (data.currencyLocale !== undefined) payload.currency_locale = data.currencyLocale;
   if (data.baseIncome !== undefined) payload.base_income = data.baseIncome;
   if (data.theme !== undefined) payload.theme = data.theme;
+  if (data.notifyPaymentReminders !== undefined) payload.notify_payment_reminders = data.notifyPaymentReminders;
+  if (data.notifyTransactionEvents !== undefined) payload.notify_transaction_events = data.notifyTransactionEvents;
+  if (data.notifyBudgetAlerts !== undefined) payload.notify_budget_alerts = data.notifyBudgetAlerts;
+  if (data.notifyAccountEvents !== undefined) payload.notify_account_events = data.notifyAccountEvents;
+  if (data.budgetAlertThresholdWarning !== undefined) payload.budget_alert_threshold_warning = data.budgetAlertThresholdWarning;
+  if (data.budgetAlertThresholdCritical !== undefined) payload.budget_alert_threshold_critical = data.budgetAlertThresholdCritical;
   return payload as Partial<ApiUserSettings>;
 }
 

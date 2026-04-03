@@ -104,6 +104,11 @@ async def create_transaction(
     # Recalculate account balance
     await recalculate_balance(data.account_id, uow)
 
+    # Notifications
+    from src.notification.service import notify_transaction
+
+    await notify_transaction(transaction, uow)
+
     return TransactionOut.model_validate(transaction, from_attributes=True)
 
 

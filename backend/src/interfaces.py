@@ -15,6 +15,7 @@ from src.auth.repositories import (
 )
 from src.budget_allocation.repositories import BudgetRepository
 from src.category.repositories import CategoryGroupRepository, CategoryRepository
+from src.notification.repositories import NotificationRepository
 from src.recurrent.repositories import (
     RecurrentPaymentRepository,
     RecurrentTransactionRepository,
@@ -206,4 +207,10 @@ class IUnitOfWork(ABC):
     @abstractmethod
     def budgets(self) -> BudgetRepository:
         """Lazy-loaded repository for budgets."""
+        pass
+
+    @property
+    @abstractmethod
+    def notifications(self) -> NotificationRepository:
+        """Lazy-loaded repository for notifications."""
         pass
