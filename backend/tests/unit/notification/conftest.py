@@ -12,6 +12,7 @@ def mock_uow():
     uow.recurrent_transactions = AsyncMock()
     uow.recurrent_payments = AsyncMock()
     uow._tenant_id = 1
+    uow._user_id = 1
     return uow
 
 

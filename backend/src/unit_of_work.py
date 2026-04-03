@@ -59,15 +59,21 @@ class UnitOfWork(IUnitOfWork):
     See IUnitOfWork interface for comprehensive usage examples and documentation.
     """
 
-    def __init__(self, tenant_id: Optional[int] = None):
+    def __init__(
+        self,
+        tenant_id: Optional[int] = None,
+        user_id: Optional[int] = None,
+    ):
         """
         Initialize the Unit of Work.
 
         Args:
-            tenant_id: Optional tenant ID to use for tenantable repositories.
+            tenant_id: Optional tenant ID for tenantable repositories.
+            user_id: Optional user ID for user-scoped repositories (notifications).
         """
         self._session: AsyncSession | None = None
         self._tenant_id = tenant_id
+        self._user_id = user_id
         self._tenant_invitations: TenantInvitationRepository | None = None
         self._accounts: AccountRepository | None = None
         self._category_groups: CategoryGroupRepository | None = None
@@ -185,10 +191,14 @@ class UnitOfWork(IUnitOfWork):
     def notifications(self) -> NotificationRepository:
         if self._tenant_id is None:
             raise TenantNotFound()
+        if self._user_id is None:
+            raise RuntimeError("user_id required for notifications repository.")
         if self._notifications is None:
             from src.notification.repositories import NotificationRepository
 
-            self._notifications = NotificationRepository(self.session, self._tenant_id)
+            self._notifications = NotificationRepository(
+                self.session, self._tenant_id, self._user_id
+            )
         return self._notifications
 
     async def begin(self):
