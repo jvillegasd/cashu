@@ -58,7 +58,7 @@ const mockPaginatedResponse: PaginatedResponse<ApiNotification> = {
   items: mockNotifications,
   total: 2,
   page: 1,
-  page_size: 10,
+  page_size: 5,
   total_pages: 1,
   has_next: false,
   has_prev: false,
@@ -78,7 +78,7 @@ describe("useNotifications", () => {
 
     await waitFor(() => expect(result.current.data).toBeDefined());
 
-    const items = result.current.data!.items;
+    const items = result.current.data!.pages[0].items;
     expect(items).toHaveLength(2);
     expect(items[0]).toMatchObject({
       id: 1,
@@ -102,7 +102,7 @@ describe("useNotifications", () => {
 
     await waitFor(() => expect(result.current.data).toBeDefined());
 
-    const n = result.current.data!.items[1];
+    const n = result.current.data!.pages[0].items[1];
     expect(n.iconColor).toBe("text-on-tertiary-fixed-variant");
     expect(n.isRead).toBe(true);
     expect(n.referenceType).toBe("transaction");
@@ -110,7 +110,18 @@ describe("useNotifications", () => {
     expect(n.createdAt).toBe("2026-03-31T12:00:00Z");
   });
 
-  it("preserves pagination metadata", async () => {
+  it("reports hasNextPage when has_next is true", async () => {
+    vi.mocked(clientApi.get).mockResolvedValue({ ...mockPaginatedResponse, has_next: true });
+
+    const { result } = renderHook(() => useNotifications(), {
+      wrapper: createWrapper(),
+    });
+
+    await waitFor(() => expect(result.current.data).toBeDefined());
+    expect(result.current.hasNextPage).toBe(true);
+  });
+
+  it("reports no next page when has_next is false", async () => {
     vi.mocked(clientApi.get).mockResolvedValue(mockPaginatedResponse);
 
     const { result } = renderHook(() => useNotifications(), {
@@ -118,21 +129,7 @@ describe("useNotifications", () => {
     });
 
     await waitFor(() => expect(result.current.data).toBeDefined());
-
-    expect(result.current.data!.total).toBe(2);
-    expect(result.current.data!.has_next).toBe(false);
-  });
-
-  it("passes page_size to query", async () => {
-    vi.mocked(clientApi.get).mockResolvedValue({ ...mockPaginatedResponse, items: [] });
-
-    renderHook(() => useNotifications(5), { wrapper: createWrapper() });
-
-    await waitFor(() =>
-      expect(vi.mocked(clientApi.get)).toHaveBeenCalledWith(
-        expect.stringContaining("page_size=5")
-      )
-    );
+    expect(result.current.hasNextPage).toBe(false);
   });
 
   it("handles empty notification list", async () => {
@@ -143,7 +140,32 @@ describe("useNotifications", () => {
     });
 
     await waitFor(() => expect(result.current.data).toBeDefined());
-    expect(result.current.data!.items).toHaveLength(0);
+    expect(result.current.data!.pages[0].items).toHaveLength(0);
+  });
+
+  it("fetches next page", async () => {
+    const page1 = { ...mockPaginatedResponse, has_next: true, page: 1 };
+    const page2 = {
+      ...mockPaginatedResponse,
+      items: [{ ...mockNotifications[0], id: 3, title: "Page 2 item" }],
+      page: 2,
+      has_next: false,
+    };
+    vi.mocked(clientApi.get)
+      .mockResolvedValueOnce(page1)
+      .mockResolvedValueOnce(page2);
+
+    const { result } = renderHook(() => useNotifications(), {
+      wrapper: createWrapper(),
+    });
+
+    await waitFor(() => expect(result.current.data).toBeDefined());
+    expect(result.current.data!.pages).toHaveLength(1);
+
+    await act(() => result.current.fetchNextPage());
+
+    await waitFor(() => expect(result.current.data!.pages).toHaveLength(2));
+    expect(result.current.data!.pages[1].items[0].title).toBe("Page 2 item");
   });
 });
 

@@ -21,6 +21,8 @@
     "markAllRead": "Marcar todas como leidas",
     "clearAll": "Borrar todas",
     "delete": "Eliminar notificacion",
+    "loadMore": "Cargar mas",
+    "loading": "Cargando...",
     "empty": "Sin notificaciones aun"
   },
   "settings": {

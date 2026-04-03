@@ -22,7 +22,7 @@ const navItems = [
 
 function NotificationsPopover({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { t } = useTranslation();
-  const { data } = useNotifications();
+  const { data, hasNextPage, fetchNextPage, isFetchingNextPage } = useNotifications();
   const { data: unreadData } = useUnreadCount();
   const markAllRead = useMarkAllNotificationsRead();
   const deleteOne = useDeleteNotification();
@@ -30,7 +30,7 @@ function NotificationsPopover({ open, onClose }: { open: boolean; onClose: () =>
 
   if (!open) return null;
 
-  const notifications = data?.items ?? [];
+  const notifications = data?.pages.flatMap((p) => p.items) ?? [];
   const unreadCount = unreadData?.count ?? 0;
 
   return (
@@ -52,38 +52,49 @@ function NotificationsPopover({ open, onClose }: { open: boolean; onClose: () =>
               <p className="text-xs text-on-surface-variant">{t("notifications.empty")}</p>
             </div>
           ) : (
-            notifications.map((n) => (
-              <div
-                key={n.id}
-                onClick={() => { if (!n.isRead) markAllRead.mutate(); }}
-                className={cn(
-                  "flex items-start gap-3 px-4 py-3 hover:bg-surface-container-high/30 cursor-pointer transition-colors",
-                  !n.isRead && "bg-surface-container-low/50"
-                )}
-              >
-                <span className={cn("material-symbols-outlined text-lg mt-0.5", n.iconColor)} style={!n.isRead ? { fontVariationSettings: "'FILL' 1" } : undefined}>
-                  {n.icon}
-                </span>
-                <div className="flex-1 min-w-0">
-                  <p className={cn("text-xs leading-relaxed", !n.isRead ? "font-semibold text-on-surface" : "text-on-surface-variant")}>
-                    {n.title}
-                  </p>
-                  <p className="text-[10px] text-on-surface-variant/60 mt-0.5">
-                    {formatDistanceToNow(new Date(n.createdAt), { addSuffix: true })}
-                  </p>
+            <>
+              {notifications.map((n) => (
+                <div
+                  key={n.id}
+                  onClick={() => { if (!n.isRead) markAllRead.mutate(); }}
+                  className={cn(
+                    "flex items-start gap-3 px-4 py-3 hover:bg-surface-container-high/30 cursor-pointer transition-colors",
+                    !n.isRead && "bg-surface-container-low/50"
+                  )}
+                >
+                  <span className={cn("material-symbols-outlined text-lg mt-0.5", n.iconColor)} style={!n.isRead ? { fontVariationSettings: "'FILL' 1" } : undefined}>
+                    {n.icon}
+                  </span>
+                  <div className="flex-1 min-w-0">
+                    <p className={cn("text-xs leading-relaxed", !n.isRead ? "font-semibold text-on-surface" : "text-on-surface-variant")}>
+                      {n.title}
+                    </p>
+                    <p className="text-[10px] text-on-surface-variant/60 mt-0.5">
+                      {formatDistanceToNow(new Date(n.createdAt), { addSuffix: true })}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1 shrink-0">
+                    {!n.isRead && <div className="w-2 h-2 rounded-full bg-primary-container mt-0.5" />}
+                    <button
+                      onClick={(e) => { e.stopPropagation(); deleteOne.mutate(n.id); }}
+                      className="p-0.5 rounded hover:bg-error/10 text-on-surface-variant/40 hover:text-error transition-colors"
+                      aria-label={t("notifications.delete")}
+                    >
+                      <span className="material-symbols-outlined text-sm">close</span>
+                    </button>
+                  </div>
                 </div>
-                <div className="flex items-center gap-1 shrink-0">
-                  {!n.isRead && <div className="w-2 h-2 rounded-full bg-primary-container mt-0.5" />}
-                  <button
-                    onClick={(e) => { e.stopPropagation(); deleteOne.mutate(n.id); }}
-                    className="p-0.5 rounded hover:bg-error/10 text-on-surface-variant/40 hover:text-error transition-colors"
-                    aria-label={t("notifications.delete")}
-                  >
-                    <span className="material-symbols-outlined text-sm">close</span>
-                  </button>
-                </div>
-              </div>
-            ))
+              ))}
+              {hasNextPage && (
+                <button
+                  onClick={() => fetchNextPage()}
+                  disabled={isFetchingNextPage}
+                  className="w-full py-2.5 text-xs font-bold text-primary-container hover:bg-surface-container-high/30 transition-colors"
+                >
+                  {isFetchingNextPage ? t("notifications.loading") : t("notifications.loadMore")}
+                </button>
+              )}
+            </>
           )}
         </div>
         {notifications.length > 0 && (

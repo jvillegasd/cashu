@@ -1,4 +1,4 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { clientApi } from "@/lib/api-client";
 import type { ApiNotification, ApiUnreadCount, PaginatedResponse } from "@/types/api";
 import type { Notification } from "@/types";
@@ -19,18 +19,23 @@ function toNotification(n: ApiNotification): Notification {
   };
 }
 
-export function useNotifications(pageSize = 10) {
-  return useQuery({
-    queryKey: ["notifications", pageSize],
-    queryFn: async () => {
+const NOTIFICATIONS_PAGE_SIZE = 5;
+
+export function useNotifications() {
+  return useInfiniteQuery({
+    queryKey: ["notifications"],
+    queryFn: async ({ pageParam = 1 }) => {
       const data = await clientApi.get<PaginatedResponse<ApiNotification>>(
-        `/notifications?page_size=${pageSize}&sort_by=created_at&sort_order=desc`
+        `/notifications?page=${pageParam}&page_size=${NOTIFICATIONS_PAGE_SIZE}&sort_by=created_at&sort_order=desc`
       );
       return {
         ...data,
         items: data.items.map(toNotification),
       };
     },
+    initialPageParam: 1,
+    getNextPageParam: (lastPage) =>
+      lastPage.has_next ? lastPage.page + 1 : undefined,
   });
 }
 
