@@ -675,8 +675,7 @@ class BaseRepository(Generic[T]):
             if self._raw_value_needs_to_be_parsed_to_str(raw_filter, column):
                 raw_filter.value = str(raw_filter.value)
 
-            if (new_filter := self._create_filter(raw_filter, column)) is not None:
-                crafted_filters.append(new_filter)
+            crafted_filters.append(self._create_filter(raw_filter, column))
 
         if not is_delete:
             query = self._apply_sorting(
@@ -751,7 +750,7 @@ class BaseRepository(Generic[T]):
 
     def _create_filter(
         self, raw_filter: QueryFilter, column: ColumnElement[Any]
-    ) -> Optional[OperatorExpression[Any]]:
+    ) -> OperatorExpression[Any]:
         """
         Create a SQLAlchemy filter condition from a QueryFilter.
 
@@ -764,14 +763,11 @@ class BaseRepository(Generic[T]):
             column: SQLAlchemy column to apply the filter to
 
         Returns:
-            SQLAlchemy filter condition, or None if the operation cannot be applied
+            SQLAlchemy filter condition
         """
         op_args_numbers: int = len(signature(raw_filter.operation).parameters)
         if op_args_numbers == 2:
-            if raw_filter.value is not None:
-                return raw_filter.operation(column, raw_filter.value)  # type: ignore[no-any-return]
-            # 2-arg operator with None value → skip (caller should use [is_null])
-            return None
+            return raw_filter.operation(column, raw_filter.value)  # type: ignore[no-any-return]
 
         return raw_filter.operation(column)  # type: ignore[no-any-return]
 
