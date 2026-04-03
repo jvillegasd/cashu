@@ -13,9 +13,9 @@ class TestNotifyTransaction:
     """Tests for _notify_transaction in transaction router."""
 
     async def _call(self, transaction, mock_uow):
-        from src.transaction.router import _notify_transaction
+        from src.notification.service import notify_transaction
 
-        await _notify_transaction(transaction, mock_uow)
+        await notify_transaction(transaction, mock_uow)
 
     async def test_creates_income_received_via_category(
         self, mock_uow, settings_all_enabled, mock_transaction_income
@@ -215,7 +215,7 @@ class TestNotifyAccount:
         mock_uow.user_settings.get_by_user_id.return_value = settings_all_enabled
         mock_uow.notifications.create.return_value = MagicMock(id=1)
 
-        await self._call(mock_uow, 1, "Main Checking", "account_created")
+        await self._call(mock_uow, 1, "Main Checking", NotificationType.ACCOUNT_CREATED)
 
         call_kwargs = mock_uow.notifications.create.call_args.kwargs
         assert call_kwargs["type"] == NotificationType.ACCOUNT_CREATED
@@ -230,7 +230,7 @@ class TestNotifyAccount:
         mock_uow.user_settings.get_by_user_id.return_value = settings_all_enabled
         mock_uow.notifications.create.return_value = MagicMock(id=1)
 
-        await self._call(mock_uow, 2, "Old Savings", "account_closed")
+        await self._call(mock_uow, 2, "Old Savings", NotificationType.ACCOUNT_CLOSED)
 
         call_kwargs = mock_uow.notifications.create.call_args.kwargs
         assert call_kwargs["type"] == NotificationType.ACCOUNT_CLOSED
@@ -242,7 +242,7 @@ class TestNotifyAccount:
         mock_uow.user_settings.get_by_user_id.return_value = settings_all_enabled
         mock_uow.notifications.create.return_value = MagicMock(id=1)
 
-        await self._call(mock_uow, 3, "Restored Account", "account_reopened")
+        await self._call(mock_uow, 3, "Restored Account", NotificationType.ACCOUNT_REOPENED)
 
         call_kwargs = mock_uow.notifications.create.call_args.kwargs
         assert call_kwargs["type"] == NotificationType.ACCOUNT_REOPENED
@@ -254,7 +254,7 @@ class TestNotifyAccount:
         mock_uow.user_settings.get_by_user_id.return_value = settings_all_enabled
         mock_uow.notifications.create.return_value = MagicMock(id=1)
 
-        await self._call(mock_uow, 4, "John's Account & Co.", "account_created")
+        await self._call(mock_uow, 4, "John's Account & Co.", NotificationType.ACCOUNT_CREATED)
 
         call_kwargs = mock_uow.notifications.create.call_args.kwargs
         assert "John's Account & Co." in call_kwargs["title"]
@@ -263,7 +263,7 @@ class TestNotifyAccount:
         mock_uow.user_settings.get_by_user_id.return_value = settings_all_enabled
         mock_uow.notifications.create.return_value = MagicMock(id=1)
 
-        await self._call(mock_uow, 5, "Test", "account_created")
+        await self._call(mock_uow, 5, "Test", NotificationType.ACCOUNT_CREATED)
 
         call_kwargs = mock_uow.notifications.create.call_args.kwargs
         assert call_kwargs["category"] == NotificationCategory.ACCOUNT_EVENT
