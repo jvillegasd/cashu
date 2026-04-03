@@ -27,5 +27,3 @@ class UnreadCountOut(Schema):
     """Schema for unread notification count."""
 
     count: int = Field(description="Number of unread notifications")
-
-
