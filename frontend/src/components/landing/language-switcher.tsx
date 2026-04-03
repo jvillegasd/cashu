@@ -44,7 +44,7 @@ export function LanguageSwitcher() {
                     : "text-on-surface-variant hover:bg-surface-container-high/30"
                 )}
               >
-                {lang.label === "EN" ? "English" : "Espanol"}
+                {lang.label === "EN" ? "English" : "Español"}
               </button>
             ))}
           </div>
