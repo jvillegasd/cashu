@@ -1,15 +1,18 @@
 """Notification domain business logic."""
 
-from datetime import UTC, datetime, timedelta
-from typing import Optional
+from __future__ import annotations
 
-from sqlalchemy import and_, update
+from typing import TYPE_CHECKING, Optional
+
 from src.interfaces import IUnitOfWork
+
+if TYPE_CHECKING:
+    from src.notification.models import Notification
 from src.notification.constants import (
     CATEGORY_PREF_MAP,
     NOTIFICATION_ICONS,
 )
-from src.notification.models import Notification
+from src.notification.repositories import NotificationRepository
 
 
 async def create_notification(
@@ -61,19 +64,9 @@ async def create_notification(
 async def bulk_cleanup_notifications(uow: IUnitOfWork, days: int) -> int:
     """Soft-delete all notifications older than N days across all users.
 
-    Uses the UoW session directly since this is a global operation
-    not scoped to any tenant or user.
+    Delegates to the repository static method since this is a global
+    operation not scoped to any tenant or user.
     """
-    cutoff = datetime.now(UTC) - timedelta(days=days)
-    now = datetime.now(UTC)
-    result = await uow.session.execute(
-        update(Notification)
-        .where(
-            and_(
-                Notification.created_at < cutoff,
-                Notification.deleted_at.is_(None),
-            )
-        )
-        .values(deleted_at=now)
+    return await NotificationRepository.bulk_soft_delete_older_than(
+        uow.session, days
     )
-    return result.rowcount  # type: ignore[return-value]
