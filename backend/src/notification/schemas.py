@@ -29,7 +29,3 @@ class UnreadCountOut(Schema):
     count: int = Field(description="Number of unread notifications")
 
 
-class MarkReadIn(Schema):
-    """Schema for batch mark-as-read."""
-
-    ids: list[int] = Field(description="Notification IDs to mark as read")

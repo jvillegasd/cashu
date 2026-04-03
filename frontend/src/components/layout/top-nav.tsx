@@ -8,7 +8,7 @@ import { formatDistanceToNow } from "date-fns";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/providers/auth-provider";
 import { useUpdateUserSettings } from "@/hooks/use-user-settings";
-import { useNotifications, useUnreadCount, useMarkNotificationsRead, useMarkAllNotificationsRead } from "@/hooks/use-notifications";
+import { useNotifications, useUnreadCount, useMarkAllNotificationsRead, useDeleteNotification, useDeleteAllNotifications } from "@/hooks/use-notifications";
 import { ThemeToggleCompact } from "@/components/shared/theme-toggle";
 
 const navItems = [
@@ -24,8 +24,9 @@ function NotificationsPopover({ open, onClose }: { open: boolean; onClose: () =>
   const { t } = useTranslation();
   const { data } = useNotifications();
   const { data: unreadData } = useUnreadCount();
-  const markRead = useMarkNotificationsRead();
   const markAllRead = useMarkAllNotificationsRead();
+  const deleteOne = useDeleteNotification();
+  const deleteAll = useDeleteAllNotifications();
 
   if (!open) return null;
 
@@ -54,7 +55,7 @@ function NotificationsPopover({ open, onClose }: { open: boolean; onClose: () =>
             notifications.map((n) => (
               <div
                 key={n.id}
-                onClick={() => { if (!n.isRead) markRead.mutate([n.id]); }}
+                onClick={() => { if (!n.isRead) markAllRead.mutate(); }}
                 className={cn(
                   "flex items-start gap-3 px-4 py-3 hover:bg-surface-container-high/30 cursor-pointer transition-colors",
                   !n.isRead && "bg-surface-container-low/50"
@@ -71,7 +72,16 @@ function NotificationsPopover({ open, onClose }: { open: boolean; onClose: () =>
                     {formatDistanceToNow(new Date(n.createdAt), { addSuffix: true })}
                   </p>
                 </div>
-                {!n.isRead && <div className="w-2 h-2 rounded-full bg-primary-container mt-1.5 shrink-0" />}
+                <div className="flex items-center gap-1 shrink-0">
+                  {!n.isRead && <div className="w-2 h-2 rounded-full bg-primary-container mt-0.5" />}
+                  <button
+                    onClick={(e) => { e.stopPropagation(); deleteOne.mutate(n.id); }}
+                    className="p-0.5 rounded hover:bg-error/10 text-on-surface-variant/40 hover:text-error transition-colors"
+                    aria-label={t("notifications.delete")}
+                  >
+                    <span className="material-symbols-outlined text-sm">close</span>
+                  </button>
+                </div>
               </div>
             ))
           )}
@@ -83,6 +93,9 @@ function NotificationsPopover({ open, onClose }: { open: boolean; onClose: () =>
                 {t("notifications.markAllRead")}
               </button>
             )}
+            <button onClick={() => deleteAll.mutate()} className="text-xs font-bold text-error/70 hover:text-error hover:underline ml-auto">
+              {t("notifications.clearAll")}
+            </button>
           </div>
         )}
       </div>

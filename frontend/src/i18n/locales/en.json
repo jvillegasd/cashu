@@ -19,6 +19,8 @@
     "new_one": "{{count}} new",
     "viewAll": "View all notifications",
     "markAllRead": "Mark all as read",
+    "clearAll": "Clear all",
+    "delete": "Delete notification",
     "empty": "No notifications yet"
   },
   "settings": {

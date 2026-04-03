@@ -1,7 +1,7 @@
 from datetime import UTC, datetime, timedelta
-from typing import List, Optional
+from typing import Optional
 
-from sqlalchemy import and_, func, select, update
+from sqlalchemy import and_, delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from src.notification.models import Notification
 from src.tenant.repositories import TenantableRepository
@@ -33,24 +33,6 @@ class NotificationRepository(TenantableRepository[Notification]):
         )
         return result.scalar_one()
 
-    async def mark_as_read(self, ids: List[int]) -> int:
-        now = datetime.now(UTC)
-        result = await self._session.execute(
-            update(Notification)
-            .where(
-                and_(
-                    Notification.id.in_(ids),
-                    Notification.tenant_id == self._tenant_id,
-                    Notification.user_id == self._user_id,
-                    Notification.is_read.is_(False),
-                    Notification.deleted_at.is_(None),
-                )
-            )
-            .values(is_read=True, read_at=now)
-        )
-        await self._session.flush()
-        return result.rowcount  # type: ignore[return-value]
-
     async def mark_all_as_read(self) -> int:
         now = datetime.now(UTC)
         result = await self._session.execute(
@@ -64,6 +46,30 @@ class NotificationRepository(TenantableRepository[Notification]):
                 )
             )
             .values(is_read=True, read_at=now)
+        )
+        await self._session.flush()
+        return result.rowcount  # type: ignore[return-value]
+
+    async def hard_delete_by_id(self, notification_id: int) -> None:
+        await self._session.execute(
+            delete(Notification).where(
+                and_(
+                    Notification.id == notification_id,
+                    Notification.tenant_id == self._tenant_id,
+                    Notification.user_id == self._user_id,
+                )
+            )
+        )
+        await self._session.flush()
+
+    async def hard_delete_all(self) -> int:
+        result = await self._session.execute(
+            delete(Notification).where(
+                and_(
+                    Notification.tenant_id == self._tenant_id,
+                    Notification.user_id == self._user_id,
+                )
+            )
         )
         await self._session.flush()
         return result.rowcount  # type: ignore[return-value]

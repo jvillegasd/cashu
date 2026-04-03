@@ -19,11 +19,11 @@ import { clientApi } from "@/lib/api-client";
 import {
   useNotifications,
   useUnreadCount,
-  useMarkNotificationsRead,
   useMarkAllNotificationsRead,
   useDeleteNotification,
+  useDeleteAllNotifications,
 } from "./use-notifications";
-import type { ApiNotification, ApiUnreadCount, PaginatedResponse } from "@/types/api";
+import type { ApiNotification, PaginatedResponse } from "@/types/api";
 
 const mockNotifications: ApiNotification[] = [
   {
@@ -171,24 +171,8 @@ describe("useUnreadCount", () => {
   });
 });
 
-describe("useMarkNotificationsRead", () => {
-  it("sends PATCH with notification IDs", async () => {
-    vi.mocked(clientApi.patch).mockResolvedValue({ updated: 2 });
-
-    const { result } = renderHook(() => useMarkNotificationsRead(), {
-      wrapper: createWrapper(),
-    });
-
-    await act(() => result.current.mutateAsync([1, 2]));
-
-    expect(vi.mocked(clientApi.patch)).toHaveBeenCalledWith("/notifications/read", {
-      ids: [1, 2],
-    });
-  });
-});
-
 describe("useMarkAllNotificationsRead", () => {
-  it("sends PATCH to read-all endpoint", async () => {
+  it("sends PATCH to read endpoint", async () => {
     vi.mocked(clientApi.patch).mockResolvedValue({ updated: 5 });
 
     const { result } = renderHook(() => useMarkAllNotificationsRead(), {
@@ -197,7 +181,7 @@ describe("useMarkAllNotificationsRead", () => {
 
     await act(() => result.current.mutateAsync());
 
-    expect(vi.mocked(clientApi.patch)).toHaveBeenCalledWith("/notifications/read-all");
+    expect(vi.mocked(clientApi.patch)).toHaveBeenCalledWith("/notifications/read");
   });
 });
 
@@ -212,5 +196,19 @@ describe("useDeleteNotification", () => {
     await act(() => result.current.mutateAsync(42));
 
     expect(vi.mocked(clientApi.delete)).toHaveBeenCalledWith("/notifications/42");
+  });
+});
+
+describe("useDeleteAllNotifications", () => {
+  it("sends DELETE to notifications endpoint", async () => {
+    vi.mocked(clientApi.delete).mockResolvedValue({ deleted: 5 });
+
+    const { result } = renderHook(() => useDeleteAllNotifications(), {
+      wrapper: createWrapper(),
+    });
+
+    await act(() => result.current.mutateAsync());
+
+    expect(vi.mocked(clientApi.delete)).toHaveBeenCalledWith("/notifications");
   });
 });

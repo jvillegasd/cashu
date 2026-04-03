@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter, status
 from src.dependencies import PaginationDependency, TenantableUnitOfWorkDependency
-from src.notification.schemas import MarkReadIn, NotificationOut, UnreadCountOut
+from src.notification.schemas import NotificationOut, UnreadCountOut
 from src.pagination import PaginationResponse
 
 router = APIRouter(prefix="/notifications", tags=["Notifications"])
@@ -40,18 +40,18 @@ async def get_unread_count(uow: TenantableUnitOfWorkDependency):
     "/read",
     status_code=status.HTTP_200_OK,
 )
-async def mark_as_read(data: MarkReadIn, uow: TenantableUnitOfWorkDependency):
-    updated = await uow.notifications.mark_as_read(data.ids)
-    return {"updated": updated}
-
-
-@router.patch(
-    "/read-all",
-    status_code=status.HTTP_200_OK,
-)
 async def mark_all_as_read(uow: TenantableUnitOfWorkDependency):
     updated = await uow.notifications.mark_all_as_read()
     return {"updated": updated}
+
+
+@router.delete(
+    "",
+    status_code=status.HTTP_200_OK,
+)
+async def delete_all_notifications(uow: TenantableUnitOfWorkDependency):
+    deleted = await uow.notifications.hard_delete_all()
+    return {"deleted": deleted}
 
 
 @router.delete(
@@ -62,4 +62,4 @@ async def delete_notification(
     notification_id: int,
     uow: TenantableUnitOfWorkDependency,
 ):
-    await uow.notifications.delete_by_id(notification_id)
+    await uow.notifications.hard_delete_by_id(notification_id)

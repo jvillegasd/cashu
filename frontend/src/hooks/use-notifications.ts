@@ -42,21 +42,10 @@ export function useUnreadCount() {
   });
 }
 
-export function useMarkNotificationsRead() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (ids: number[]) =>
-      clientApi.patch("/notifications/read", { ids }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["notifications"] });
-    },
-  });
-}
-
 export function useMarkAllNotificationsRead() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: () => clientApi.patch("/notifications/read-all"),
+    mutationFn: () => clientApi.patch("/notifications/read"),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["notifications"] });
     },
@@ -67,6 +56,16 @@ export function useDeleteNotification() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: number) => clientApi.delete(`/notifications/${id}`),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["notifications"] });
+    },
+  });
+}
+
+export function useDeleteAllNotifications() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => clientApi.delete("/notifications"),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["notifications"] });
     },
