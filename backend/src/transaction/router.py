@@ -1,10 +1,12 @@
 """Transaction domain API endpoints."""
 
+import codecs
 import csv
 import io
 from datetime import date
+from typing import Optional
 
-from fastapi import APIRouter, status
+from fastapi import APIRouter, File, Form, UploadFile, status
 from fastapi.responses import StreamingResponse
 from src.account.exceptions import AccountClosed
 from src.account.service import recalculate_balance
@@ -15,11 +17,14 @@ from src.dependencies import (
 from src.pagination import PaginationParams, PaginationResponse
 from src.recurrent.service import create_payment, delete_payment_by_transaction
 from src.transaction.dependencies import TransactionFiltersDep
+from src.transaction.exceptions import InvalidCSVFormat, InvalidEncoding
 from src.transaction.schemas import (
+    ImportResult,
     TransactionCreateIn,
     TransactionOut,
     TransactionUpdateIn,
 )
+from src.transaction.service import import_transactions_from_csv
 
 router = APIRouter(prefix="/transactions", tags=["Transactions"])
 
@@ -79,6 +84,37 @@ async def export_transactions(
         media_type="text/csv",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
+
+
+@router.post("/import", response_model=ImportResult)
+async def import_transactions(
+    uow: TenantableUnitOfWorkDependency,
+    file: UploadFile = File(...),
+    account_id: int = Form(...),
+    delimiter: str = Form(default=","),
+    currency_override: Optional[str] = Form(default=None),
+    encoding: str = Form(default="utf-8"),
+):
+    # Validate delimiter
+    if len(delimiter) != 1:
+        raise InvalidCSVFormat("Delimiter must be a single character")
+
+    # Validate encoding
+    try:
+        codecs.lookup(encoding)
+    except LookupError:
+        raise InvalidEncoding(encoding)
+
+    content = await file.read()
+    result = await import_transactions_from_csv(
+        file_content=content,
+        account_id=account_id,
+        delimiter=delimiter,
+        currency_override=currency_override,
+        encoding=encoding,
+        uow=uow,
+    )
+    return ImportResult(**result)
 
 
 @router.post("", status_code=status.HTTP_201_CREATED, response_model=TransactionOut)

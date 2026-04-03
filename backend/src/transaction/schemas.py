@@ -93,3 +93,14 @@ class TransactionOut(Schema):
     recurrent: Optional[_RecurrentRef] = None
     created_at: UTCDatetime
     updated_at: Optional[UTCDatetime] = None
+
+
+class ImportRowError(Schema):
+    row: int
+    reason: str
+
+
+class ImportResult(Schema):
+    imported: int
+    skipped: int
+    errors: list[ImportRowError]
