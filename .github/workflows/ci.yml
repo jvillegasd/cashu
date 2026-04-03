@@ -9,6 +9,11 @@ on:
     paths: ['backend/**']
   workflow_dispatch:
 
+permissions:
+  contents: read
+  checks: write
+  pull-requests: write
+
 jobs:
   test:
     name: Build and Test
@@ -74,7 +79,22 @@ jobs:
         run: uv run ruff check .
 
       - name: Run tests
-        run: uv run pytest
+        run: uv run pytest --junitxml=test-results/junit.xml
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-test-results
+          path: backend/test-results/junit.xml
+          if-no-files-found: ignore
+
+      - name: Publish test results
+        if: always()
+        uses: EnricoMi/publish-unit-test-result-action@v2
+        with:
+          check_name: Backend Test Results
+          files: backend/test-results/junit.xml
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
