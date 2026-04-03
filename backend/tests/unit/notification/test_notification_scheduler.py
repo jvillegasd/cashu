@@ -23,7 +23,7 @@ class TestCheckPaymentReminders:
             expected_amount=-15.99,
         )
         mock_uow.recurrent_transactions.find_all.return_value = MagicMock(items=[rec])
-        mock_uow.user_settings.get_by_tenant_id.return_value = MagicMock(
+        mock_uow.user_settings.get_by_user_id.return_value = MagicMock(
             notify_payment_reminders=True
         )
         mock_uow.notifications.find_by_dedup_key.return_value = None
@@ -51,7 +51,7 @@ class TestCheckPaymentReminders:
             expected_amount=-10.99,
         )
         mock_uow.recurrent_transactions.find_all.return_value = MagicMock(items=[rec])
-        mock_uow.user_settings.get_by_tenant_id.return_value = MagicMock(
+        mock_uow.user_settings.get_by_user_id.return_value = MagicMock(
             notify_payment_reminders=True
         )
         mock_uow.notifications.find_by_dedup_key.return_value = None
@@ -78,7 +78,7 @@ class TestCheckPaymentReminders:
         )
         mock_uow.recurrent_transactions.find_all.return_value = MagicMock(items=[rec])
         mock_uow.recurrent_payments.find_one_by_cycle.return_value = None
-        mock_uow.user_settings.get_by_tenant_id.return_value = MagicMock(
+        mock_uow.user_settings.get_by_user_id.return_value = MagicMock(
             notify_payment_reminders=True
         )
         mock_uow.notifications.find_by_dedup_key.return_value = None
@@ -184,7 +184,7 @@ class TestCheckBudgetAlerts:
             new_callable=AsyncMock,
             return_value=summary,
         ):
-            mock_uow.user_settings.get_by_tenant_id.return_value = MagicMock(
+            mock_uow.user_settings.get_by_user_id.return_value = MagicMock(
                 notify_budget_alerts=True
             )
             mock_uow.notifications.find_by_dedup_key.return_value = None

@@ -13,7 +13,7 @@ from src.notification.models import Notification
 async def create_notification(
     uow: IUnitOfWork,
     *,
-    tenant_id: int,
+    user_id: int,
     category: str,
     type: str,
     title: str,
@@ -31,7 +31,7 @@ async def create_notification(
     # Check user preference
     pref_column = CATEGORY_PREF_MAP.get(category)
     if pref_column:
-        settings = await uow.user_settings.get_by_tenant_id(tenant_id)
+        settings = await uow.user_settings.get_by_user_id(user_id)
         if settings and not getattr(settings, pref_column, True):
             return None
 

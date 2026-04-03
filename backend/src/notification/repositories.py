@@ -4,12 +4,17 @@ from typing import List, Optional
 from sqlalchemy import and_, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from src.notification.models import Notification
-from src.tenant.repositories import TenantableRepository
+from src.repository import BaseRepository
 
 
-class NotificationRepository(TenantableRepository[Notification]):
-    def __init__(self, session: AsyncSession, tenant_id: int):
-        super().__init__(Notification, session, tenant_id)
+class NotificationRepository(BaseRepository[Notification]):
+    def __init__(self, session: AsyncSession, user_id: int):
+        super().__init__(Notification, session)
+        self._user_id = user_id
+
+    async def create(self, **kwargs) -> Notification:
+        kwargs["user_id"] = self._user_id
+        return await super().create(**kwargs)
 
     async def count_unread(self) -> int:
         result = await self._session.execute(
@@ -17,7 +22,7 @@ class NotificationRepository(TenantableRepository[Notification]):
             .select_from(Notification)
             .where(
                 and_(
-                    Notification.tenant_id == self._tenant_id,
+                    Notification.user_id == self._user_id,
                     Notification.is_read.is_(False),
                     Notification.deleted_at.is_(None),
                 )
@@ -32,7 +37,7 @@ class NotificationRepository(TenantableRepository[Notification]):
             .where(
                 and_(
                     Notification.id.in_(ids),
-                    Notification.tenant_id == self._tenant_id,
+                    Notification.user_id == self._user_id,
                     Notification.is_read.is_(False),
                     Notification.deleted_at.is_(None),
                 )
@@ -48,7 +53,7 @@ class NotificationRepository(TenantableRepository[Notification]):
             update(Notification)
             .where(
                 and_(
-                    Notification.tenant_id == self._tenant_id,
+                    Notification.user_id == self._user_id,
                     Notification.is_read.is_(False),
                     Notification.deleted_at.is_(None),
                 )
@@ -62,7 +67,7 @@ class NotificationRepository(TenantableRepository[Notification]):
         result = await self._session.execute(
             select(Notification).where(
                 and_(
-                    Notification.tenant_id == self._tenant_id,
+                    Notification.user_id == self._user_id,
                     Notification.dedup_key == key,
                     Notification.deleted_at.is_(None),
                 )
@@ -77,7 +82,7 @@ class NotificationRepository(TenantableRepository[Notification]):
             update(Notification)
             .where(
                 and_(
-                    Notification.tenant_id == self._tenant_id,
+                    Notification.user_id == self._user_id,
                     Notification.created_at < cutoff,
                     Notification.deleted_at.is_(None),
                 )
