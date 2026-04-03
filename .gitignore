@@ -64,6 +64,7 @@ pytest.xml
 .hypothesis/
 .pytest_cache/
 cover/
+test-results/
 *requirements.txt
 
 # Translations
