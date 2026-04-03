@@ -1,7 +1,7 @@
 """Scheduled notification jobs — run via APScheduler in FastAPI lifespan."""
 
 import logging
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 from src.constants import BRACKET_OPERATORS
 from src.notification.constants import (
@@ -35,26 +35,33 @@ async def run_daily_notification_checks() -> None:
 
 
 async def run_notification_cleanup() -> None:
-    """Soft-delete notifications older than retention period."""
-    async with UnitOfWork() as uow:
-        users = await uow.auth_users.find_all(
-            pagination=PaginationParams(page=1, page_size=1000)
-        )
+    """Soft-delete notifications older than retention period in a single query."""
+    from sqlalchemy import and_, update
 
-    for user in users.items:
-        try:
-            async with UnitOfWork(tenant_id=user.tenant_id, user_id=user.id) as uow:
-                deleted = await uow.notifications.delete_older_than(
-                    NOTIFICATION_RETENTION_DAYS
-                )
-                if deleted:
-                    logger.info(
-                        "Cleaned up %d old notifications for user %s",
-                        deleted,
-                        user.id,
+    from src.notification.models import Notification
+    from src.unit_of_work import AsyncSessionLocal
+
+    cutoff = datetime.now(UTC) - timedelta(days=NOTIFICATION_RETENTION_DAYS)
+    now = datetime.now(UTC)
+
+    try:
+        async with AsyncSessionLocal() as session:
+            result = await session.execute(
+                update(Notification)
+                .where(
+                    and_(
+                        Notification.created_at < cutoff,
+                        Notification.deleted_at.is_(None),
                     )
-        except Exception:
-            logger.exception("Error cleaning notifications for user %s", user.id)
+                )
+                .values(deleted_at=now)
+            )
+            await session.commit()
+            deleted = result.rowcount
+            if deleted:
+                logger.info("Cleaned up %d old notifications.", deleted)
+    except Exception:
+        logger.exception("Error cleaning old notifications.")
 
 
 async def _check_payment_reminders(uow: "UnitOfWork", user_id: int) -> None:
