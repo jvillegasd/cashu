@@ -44,7 +44,7 @@ function NotificationsPopover({ open, onClose }: { open: boolean; onClose: () =>
         <div className="p-4 border-b border-outline-variant/10 flex justify-between items-center">
           <span className="text-sm font-bold text-on-surface">{t("notifications.title")}</span>
           {unreadCount > 0 && (
-            <span className="text-[10px] font-bold text-on-primary bg-primary px-2 py-0.5 rounded-full">
+            <span className="text-[10px] font-bold text-on-primary bg-primary dark:bg-tertiary-fixed dark:text-on-tertiary-fixed px-2 py-0.5 rounded-full">
               {t("notifications.new_one", { count: unreadCount })}
             </span>
           )}
