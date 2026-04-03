@@ -115,8 +115,8 @@ class TestCheckPaymentReminders:
         mock_uow.notifications.create.assert_not_called()
 
     async def test_skips_inactive_recurrent(self, mock_uow):
-        rec = MagicMock(status="pending", end_date=None)
-        mock_uow.recurrent_transactions.find_all.return_value = MagicMock(items=[rec])
+        """Inactive recurrents are filtered at query level (status=active filter)."""
+        mock_uow.recurrent_transactions.find_all.return_value = MagicMock(items=[])
 
         with patch("src.notification.scheduler.date") as mock_date:
             mock_date.today.return_value = date(2026, 4, 14)
@@ -124,6 +124,10 @@ class TestCheckPaymentReminders:
             await _check_payment_reminders(mock_uow, 1)
 
         mock_uow.notifications.create.assert_not_called()
+        # Verify the query used status=active filter
+        call_kwargs = mock_uow.recurrent_transactions.find_all.call_args.kwargs
+        filters = call_kwargs.get("filters", [])
+        assert any(f.value == "active" for f in filters)
 
     async def test_skips_expired_recurrent(self, mock_uow):
         rec = MagicMock(

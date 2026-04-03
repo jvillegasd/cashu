@@ -3,6 +3,7 @@
 import logging
 from datetime import date, timedelta
 
+from src.constants import BRACKET_OPERATORS
 from src.notification.constants import (
     NOTIFICATION_RETENTION_DAYS,
     NotificationCategory,
@@ -11,6 +12,7 @@ from src.notification.constants import (
 from src.notification.service import create_notification
 from src.pagination import PaginationParams
 from src.recurrent.service import compute_billing_date, get_cycle_range
+from src.schemas import QueryFilter
 from src.unit_of_work import UnitOfWork
 
 logger = logging.getLogger(__name__)
@@ -60,14 +62,20 @@ async def _check_payment_reminders(uow: "UnitOfWork", user_id: int) -> None:
     today = date.today()
     upcoming_window = today + timedelta(days=3)
 
+    filters = [
+        QueryFilter(
+            field_name="status",
+            operation=BRACKET_OPERATORS["[eq]"],
+            value="active",
+        ),
+    ]
     recurrents = await uow.recurrent_transactions.find_all(
+        filters=filters,
         sort_by="anchor_date",
         pagination=PaginationParams(page=1, page_size=100),
     )
 
     for rec in recurrents.items:
-        if rec.status != "active":
-            continue
         if rec.end_date and rec.end_date < today:
             continue
 
