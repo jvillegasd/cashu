@@ -25,15 +25,11 @@ async def run_daily_notification_checks() -> None:
 
     for user in users.items:
         try:
-            async with UnitOfWork(
-                tenant_id=user.tenant_id, user_id=user.id
-            ) as uow:
+            async with UnitOfWork(tenant_id=user.tenant_id, user_id=user.id) as uow:
                 await _check_payment_reminders(uow, user.id)
                 await _check_budget_alerts(uow, user.id)
         except Exception:
-            logger.exception(
-                "Error running notification checks for user %s", user.id
-            )
+            logger.exception("Error running notification checks for user %s", user.id)
 
 
 async def run_notification_cleanup() -> None:
@@ -56,9 +52,7 @@ async def run_notification_cleanup() -> None:
                         user.id,
                     )
         except Exception:
-            logger.exception(
-                "Error cleaning notifications for user %s", user.id
-            )
+            logger.exception("Error cleaning notifications for user %s", user.id)
 
 
 async def _check_payment_reminders(uow: "UnitOfWork", user_id: int) -> None:

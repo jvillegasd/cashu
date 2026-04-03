@@ -767,8 +767,11 @@ class BaseRepository(Generic[T]):
             SQLAlchemy filter condition, or None if the operation cannot be applied
         """
         op_args_numbers: int = len(signature(raw_filter.operation).parameters)
-        if op_args_numbers == 2 and raw_filter.value is not None:
-            return raw_filter.operation(column, raw_filter.value)  # type: ignore[no-any-return]
+        if op_args_numbers == 2:
+            if raw_filter.value is not None:
+                return raw_filter.operation(column, raw_filter.value)  # type: ignore[no-any-return]
+            # 2-arg operator with None value → skip (caller should use [is_null])
+            return None
 
         return raw_filter.operation(column)  # type: ignore[no-any-return]
 

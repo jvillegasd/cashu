@@ -150,7 +150,6 @@ class UserSettingRepository(BaseRepository[UserSetting]):
         return await self.find_one(filters=filters)
 
 
-
 class AuthRefreshTokenRepository(BaseRepository[AuthRefreshToken]):
     def __init__(self, session: AsyncSession):
         super().__init__(AuthRefreshToken, session)
