@@ -33,6 +33,10 @@ function NotificationsPopover({ open, onClose }: { open: boolean; onClose: () =>
   const notifications = data?.pages.flatMap((p) => p.items) ?? [];
   const unreadCount = unreadData?.count ?? 0;
 
+  // Remap icon colors that don't work in dark mode
+  const safeIconColor = (color: string) =>
+    color === "text-primary-container" ? "text-primary dark:text-tertiary-fixed" : color;
+
   return (
     <>
       <div className="fixed inset-0 z-40" onClick={onClose} />
@@ -40,7 +44,7 @@ function NotificationsPopover({ open, onClose }: { open: boolean; onClose: () =>
         <div className="p-4 border-b border-outline-variant/10 flex justify-between items-center">
           <span className="text-sm font-bold text-on-surface">{t("notifications.title")}</span>
           {unreadCount > 0 && (
-            <span className="text-[10px] font-bold text-on-primary bg-primary-container px-2 py-0.5 rounded-full">
+            <span className="text-[10px] font-bold text-on-primary bg-primary px-2 py-0.5 rounded-full">
               {t("notifications.new_one", { count: unreadCount })}
             </span>
           )}
@@ -62,7 +66,7 @@ function NotificationsPopover({ open, onClose }: { open: boolean; onClose: () =>
                     !n.isRead && "bg-surface-container-low/50"
                   )}
                 >
-                  <span className={cn("material-symbols-outlined text-lg mt-0.5", n.iconColor)} style={!n.isRead ? { fontVariationSettings: "'FILL' 1" } : undefined}>
+                  <span className={cn("material-symbols-outlined text-lg mt-0.5", safeIconColor(n.iconColor))} style={!n.isRead ? { fontVariationSettings: "'FILL' 1" } : undefined}>
                     {n.icon}
                   </span>
                   <div className="flex-1 min-w-0">
@@ -74,7 +78,7 @@ function NotificationsPopover({ open, onClose }: { open: boolean; onClose: () =>
                     </p>
                   </div>
                   <div className="flex items-center gap-1 shrink-0">
-                    {!n.isRead && <div className="w-2 h-2 rounded-full bg-primary-container mt-0.5" />}
+                    {!n.isRead && <div className="w-2 h-2 rounded-full bg-primary dark:bg-tertiary-fixed mt-0.5" />}
                     <button
                       onClick={(e) => { e.stopPropagation(); deleteOne.mutate(n.id); }}
                       className="p-0.5 rounded hover:bg-error/10 text-on-surface-variant/40 hover:text-error transition-colors"
@@ -89,7 +93,7 @@ function NotificationsPopover({ open, onClose }: { open: boolean; onClose: () =>
                 <button
                   onClick={() => fetchNextPage()}
                   disabled={isFetchingNextPage}
-                  className="w-full py-2.5 text-xs font-bold text-primary-container hover:bg-surface-container-high/30 transition-colors"
+                  className="w-full py-2.5 text-xs font-bold text-primary dark:text-tertiary-fixed hover:bg-surface-container-high/30 transition-colors"
                 >
                   {isFetchingNextPage ? t("notifications.loading") : t("notifications.loadMore")}
                 </button>
@@ -100,7 +104,7 @@ function NotificationsPopover({ open, onClose }: { open: boolean; onClose: () =>
         {notifications.length > 0 && (
           <div className="p-3 border-t border-outline-variant/10 flex justify-between items-center">
             {unreadCount > 0 && (
-              <button onClick={() => markAllRead.mutate()} className="text-xs font-bold text-primary-container hover:underline">
+              <button onClick={() => markAllRead.mutate()} className="text-xs font-bold text-primary dark:text-tertiary-fixed hover:underline">
                 {t("notifications.markAllRead")}
               </button>
             )}
