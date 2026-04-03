@@ -1,7 +1,7 @@
 """Scheduled notification jobs — run via APScheduler in FastAPI lifespan."""
 
 import logging
-from datetime import UTC, date, datetime, timedelta
+from datetime import date, timedelta
 
 from src.constants import BRACKET_OPERATORS
 from src.notification.constants import (
@@ -36,28 +36,15 @@ async def run_daily_notification_checks() -> None:
 
 async def run_notification_cleanup() -> None:
     """Soft-delete notifications older than retention period in a single query."""
-    from sqlalchemy import and_, update
-
-    from src.notification.models import Notification
+    from src.notification.repositories import NotificationRepository
     from src.unit_of_work import AsyncSessionLocal
-
-    cutoff = datetime.now(UTC) - timedelta(days=NOTIFICATION_RETENTION_DAYS)
-    now = datetime.now(UTC)
 
     try:
         async with AsyncSessionLocal() as session:
-            result = await session.execute(
-                update(Notification)
-                .where(
-                    and_(
-                        Notification.created_at < cutoff,
-                        Notification.deleted_at.is_(None),
-                    )
-                )
-                .values(deleted_at=now)
+            deleted = await NotificationRepository.bulk_cleanup(
+                session, NOTIFICATION_RETENTION_DAYS
             )
             await session.commit()
-            deleted = result.rowcount
             if deleted:
                 logger.info("Cleaned up %d old notifications.", deleted)
     except Exception:

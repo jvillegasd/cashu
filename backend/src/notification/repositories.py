@@ -97,3 +97,21 @@ class NotificationRepository(TenantableRepository[Notification]):
         )
         await self._session.flush()
         return result.rowcount  # type: ignore[return-value]
+
+    @staticmethod
+    async def bulk_cleanup(session: AsyncSession, days: int) -> int:
+        """Soft-delete all notifications older than N days across all users."""
+        cutoff = datetime.now(UTC) - timedelta(days=days)
+        now = datetime.now(UTC)
+        result = await session.execute(
+            update(Notification)
+            .where(
+                and_(
+                    Notification.created_at < cutoff,
+                    Notification.deleted_at.is_(None),
+                )
+            )
+            .values(deleted_at=now)
+        )
+        await session.flush()
+        return result.rowcount  # type: ignore[return-value]
