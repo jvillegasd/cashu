@@ -189,7 +189,7 @@ async def _notify_transaction(
     )
     from src.notification.service import create_notification
 
-    uid: int = uow._user_id  # type: ignore[assignment]
+    tid: int = uow._tenant_id  # type: ignore[assignment]
 
     # Income received
     if transaction.amount > 0 and transaction.category:
@@ -200,7 +200,7 @@ async def _notify_transaction(
         if is_income:
             await create_notification(
                 uow,
-                user_id=uid,
+                tenant_id=tid,
                 category=NotificationCategory.TRANSACTION_EVENT,
                 type=NotificationType.INCOME_RECEIVED,
                 title=f"Income received — ${abs(transaction.amount):,.2f}",
@@ -216,7 +216,7 @@ async def _notify_transaction(
             )
             await create_notification(
                 uow,
-                user_id=uid,
+                tenant_id=tid,
                 category=NotificationCategory.TRANSACTION_EVENT,
                 type=NotificationType.RECURRENT_FULFILLED,
                 title=f"{recurrent.merchant} payment fulfilled",
@@ -230,7 +230,7 @@ async def _notify_transaction(
     if transaction.amount < -LARGE_EXPENSE_THRESHOLD:
         await create_notification(
             uow,
-            user_id=uid,
+            tenant_id=tid,
             category=NotificationCategory.TRANSACTION_EVENT,
             type=NotificationType.LARGE_EXPENSE,
             title=f"Large expense: ${abs(transaction.amount):,.2f} at {transaction.payee}",

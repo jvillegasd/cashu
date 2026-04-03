@@ -1,6 +1,7 @@
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from src.auth.models import AuthRefreshToken, AuthUser, UserSetting
 from src.constants import BRACKET_OPERATORS
@@ -149,6 +150,19 @@ class UserSettingRepository(BaseRepository[UserSetting]):
         ]
         return await self.find_one(filters=filters)
 
+    async def get_by_tenant_id(self, tenant_id: int) -> Optional[UserSetting]:
+        from src.auth.models import AuthUser
+
+        result = await self._session.execute(
+            select(UserSetting)
+            .join(AuthUser, AuthUser.id == UserSetting.user_id)
+            .where(
+                AuthUser.tenant_id == tenant_id,
+                UserSetting.deleted_at.is_(None),
+                AuthUser.deleted_at.is_(None),
+            )
+        )
+        return result.scalar_one_or_none()
 
 class AuthRefreshTokenRepository(BaseRepository[AuthRefreshToken]):
     def __init__(self, session: AsyncSession):

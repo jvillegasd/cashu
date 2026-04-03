@@ -121,7 +121,7 @@ async def _notify_account(
     from src.notification.constants import NotificationCategory, NotificationType
     from src.notification.service import create_notification
 
-    uid: int = uow._user_id  # type: ignore[assignment]
+    tid: int = uow._tenant_id  # type: ignore[assignment]
     type_enum = NotificationType(notification_type)
 
     titles = {
@@ -132,7 +132,7 @@ async def _notify_account(
 
     await create_notification(
         uow,
-        user_id=uid,
+        tenant_id=tid,
         category=NotificationCategory.ACCOUNT_EVENT,
         type=type_enum,
         title=titles[type_enum],

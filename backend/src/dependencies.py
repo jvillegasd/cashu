@@ -203,7 +203,7 @@ async def get_tenantable_unit_of_work(
             item = await uow.items.get_by_id(item_id)
             return ItemOut.model_validate(item)
     """
-    uow = UnitOfWork(tenant_id=user.tenant_id, user_id=user.id)
+    uow = UnitOfWork(tenant_id=user.tenant_id)
 
     try:
         await uow.begin()

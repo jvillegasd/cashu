@@ -17,45 +17,49 @@ logger = logging.getLogger(__name__)
 
 
 async def run_daily_notification_checks() -> None:
-    """Iterate all users, check payment reminders and budget alerts."""
+    """Iterate all tenants, check payment reminders and budget alerts."""
     async with UnitOfWork() as uow:
-        users = await uow.auth_users.find_all(
-            pagination=PaginationParams(page=1, page_size=1000)
+        tenants = await uow.tenants.find_all(
+            pagination=PaginationParams(page=1, page_size=100)
         )
 
-    for user in users.items:
+    for tenant in tenants.items:
         try:
-            async with UnitOfWork(tenant_id=user.tenant_id, user_id=user.id) as uow:
-                await _check_payment_reminders(uow, user.id)
-                await _check_budget_alerts(uow, user.id)
+            async with UnitOfWork(tenant_id=tenant.id) as uow:
+                await _check_payment_reminders(uow, tenant.id)
+                await _check_budget_alerts(uow, tenant.id)
         except Exception:
-            logger.exception("Error running notification checks for user %s", user.id)
+            logger.exception(
+                "Error running notification checks for tenant %s", tenant.id
+            )
 
 
 async def run_notification_cleanup() -> None:
-    """Soft-delete notifications older than retention period across all users."""
+    """Soft-delete notifications older than retention period across all tenants."""
     async with UnitOfWork() as uow:
-        users = await uow.auth_users.find_all(
-            pagination=PaginationParams(page=1, page_size=1000)
+        tenants = await uow.tenants.find_all(
+            pagination=PaginationParams(page=1, page_size=100)
         )
 
-    for user in users.items:
+    for tenant in tenants.items:
         try:
-            async with UnitOfWork(user_id=user.id) as uow:
+            async with UnitOfWork(tenant_id=tenant.id) as uow:
                 deleted = await uow.notifications.delete_older_than(
                     NOTIFICATION_RETENTION_DAYS
                 )
                 if deleted:
                     logger.info(
-                        "Cleaned up %d old notifications for user %s",
+                        "Cleaned up %d old notifications for tenant %s",
                         deleted,
-                        user.id,
+                        tenant.id,
                     )
         except Exception:
-            logger.exception("Error cleaning notifications for user %s", user.id)
+            logger.exception(
+                "Error cleaning notifications for tenant %s", tenant.id
+            )
 
 
-async def _check_payment_reminders(uow: "UnitOfWork", user_id: int) -> None:
+async def _check_payment_reminders(uow: "UnitOfWork", tenant_id: int) -> None:
     """Create notifications for upcoming and overdue payments."""
     today = date.today()
     upcoming_window = today + timedelta(days=3)
@@ -80,7 +84,7 @@ async def _check_payment_reminders(uow: "UnitOfWork", user_id: int) -> None:
             label = "tomorrow" if days_until == 1 else f"in {days_until} days"
             await create_notification(
                 uow,
-                user_id=user_id,
+                tenant_id=tenant_id,
                 category=NotificationCategory.PAYMENT_REMINDER,
                 type=NotificationType.PAYMENT_UPCOMING,
                 title=f"{rec.merchant} payment due {label}",
@@ -97,7 +101,7 @@ async def _check_payment_reminders(uow: "UnitOfWork", user_id: int) -> None:
             if not payment:
                 await create_notification(
                     uow,
-                    user_id=user_id,
+                    tenant_id=tenant_id,
                     category=NotificationCategory.PAYMENT_REMINDER,
                     type=NotificationType.PAYMENT_OVERDUE,
                     title=f"{rec.merchant} payment is overdue",
@@ -107,7 +111,7 @@ async def _check_payment_reminders(uow: "UnitOfWork", user_id: int) -> None:
                 )
 
 
-async def _check_budget_alerts(uow: "UnitOfWork", user_id: int) -> None:
+async def _check_budget_alerts(uow: "UnitOfWork", tenant_id: int) -> None:
     """Create notifications for overspent categories and utilization thresholds."""
     from src.budget_allocation.service import get_budget_summary
 
@@ -129,7 +133,7 @@ async def _check_budget_alerts(uow: "UnitOfWork", user_id: int) -> None:
         if available < 0 and budgeted > 0:
             await create_notification(
                 uow,
-                user_id=user_id,
+                tenant_id=tenant_id,
                 category=NotificationCategory.BUDGET_ALERT,
                 type=NotificationType.CATEGORY_OVERSPENT,
                 title=f"{cat_name} overspent by ${abs(available):,.2f}",
@@ -142,7 +146,7 @@ async def _check_budget_alerts(uow: "UnitOfWork", user_id: int) -> None:
             if utilization >= 1.0:
                 await create_notification(
                     uow,
-                    user_id=user_id,
+                    tenant_id=tenant_id,
                     category=NotificationCategory.BUDGET_ALERT,
                     type=NotificationType.UTILIZATION_100,
                     title=f"{cat_name} budget fully used",
@@ -153,7 +157,7 @@ async def _check_budget_alerts(uow: "UnitOfWork", user_id: int) -> None:
             elif utilization >= 0.8:
                 await create_notification(
                     uow,
-                    user_id=user_id,
+                    tenant_id=tenant_id,
                     category=NotificationCategory.BUDGET_ALERT,
                     type=NotificationType.UTILIZATION_80,
                     title=f"{cat_name} budget at {int(utilization * 100)}%",

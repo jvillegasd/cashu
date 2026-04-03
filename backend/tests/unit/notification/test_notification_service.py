@@ -17,14 +17,14 @@ class TestCreateNotificationSuccess:
     async def test_creates_notification_with_all_fields(
         self, mock_uow, settings_all_enabled
     ):
-        mock_uow.user_settings.get_by_user_id.return_value = settings_all_enabled
+        mock_uow.user_settings.get_by_tenant_id.return_value = settings_all_enabled
         mock_uow.notifications.find_by_dedup_key.return_value = None
         created = MagicMock(id=1)
         mock_uow.notifications.create.return_value = created
 
         result = await create_notification(
             mock_uow,
-            user_id=1,
+            tenant_id=1,
             category=NotificationCategory.PAYMENT_REMINDER,
             type=NotificationType.PAYMENT_UPCOMING,
             title="Rent due tomorrow",
@@ -46,13 +46,13 @@ class TestCreateNotificationSuccess:
     async def test_creates_notification_with_minimal_fields(
         self, mock_uow, settings_all_enabled
     ):
-        mock_uow.user_settings.get_by_user_id.return_value = settings_all_enabled
+        mock_uow.user_settings.get_by_tenant_id.return_value = settings_all_enabled
         created = MagicMock(id=2)
         mock_uow.notifications.create.return_value = created
 
         result = await create_notification(
             mock_uow,
-            user_id=1,
+            tenant_id=1,
             category=NotificationCategory.ACCOUNT_EVENT,
             type=NotificationType.ACCOUNT_CREATED,
             title="Account created",
@@ -66,12 +66,12 @@ class TestCreateNotificationSuccess:
 
     async def test_allowed_when_no_user_settings(self, mock_uow):
         """No settings record → default allow (notification created)."""
-        mock_uow.user_settings.get_by_user_id.return_value = None
+        mock_uow.user_settings.get_by_tenant_id.return_value = None
         mock_uow.notifications.create.return_value = MagicMock(id=3)
 
         result = await create_notification(
             mock_uow,
-            user_id=1,
+            tenant_id=1,
             category=NotificationCategory.TRANSACTION_EVENT,
             type=NotificationType.INCOME_RECEIVED,
             title="Income received",
@@ -97,11 +97,11 @@ class TestCreateNotificationPreferences:
         self, mock_uow, category, pref_field
     ):
         settings = MagicMock(**{pref_field: False})
-        mock_uow.user_settings.get_by_user_id.return_value = settings
+        mock_uow.user_settings.get_by_tenant_id.return_value = settings
 
         result = await create_notification(
             mock_uow,
-            user_id=1,
+            tenant_id=1,
             category=category,
             type=NotificationType.PAYMENT_UPCOMING,
             title="Test",
@@ -123,12 +123,12 @@ class TestCreateNotificationPreferences:
         self, mock_uow, category, pref_field
     ):
         settings = MagicMock(**{pref_field: True})
-        mock_uow.user_settings.get_by_user_id.return_value = settings
+        mock_uow.user_settings.get_by_tenant_id.return_value = settings
         mock_uow.notifications.create.return_value = MagicMock(id=1)
 
         result = await create_notification(
             mock_uow,
-            user_id=1,
+            tenant_id=1,
             category=category,
             type=NotificationType.PAYMENT_UPCOMING,
             title="Test",
@@ -143,12 +143,12 @@ class TestCreateNotificationDedup:
     async def test_dedup_returns_none_when_key_exists(
         self, mock_uow, settings_all_enabled
     ):
-        mock_uow.user_settings.get_by_user_id.return_value = settings_all_enabled
+        mock_uow.user_settings.get_by_tenant_id.return_value = settings_all_enabled
         mock_uow.notifications.find_by_dedup_key.return_value = MagicMock(id=99)
 
         result = await create_notification(
             mock_uow,
-            user_id=1,
+            tenant_id=1,
             category=NotificationCategory.PAYMENT_REMINDER,
             type=NotificationType.PAYMENT_UPCOMING,
             title="Duplicate",
@@ -159,12 +159,12 @@ class TestCreateNotificationDedup:
         mock_uow.notifications.create.assert_not_called()
 
     async def test_dedup_skipped_when_key_is_none(self, mock_uow, settings_all_enabled):
-        mock_uow.user_settings.get_by_user_id.return_value = settings_all_enabled
+        mock_uow.user_settings.get_by_tenant_id.return_value = settings_all_enabled
         mock_uow.notifications.create.return_value = MagicMock(id=1)
 
         result = await create_notification(
             mock_uow,
-            user_id=1,
+            tenant_id=1,
             category=NotificationCategory.TRANSACTION_EVENT,
             type=NotificationType.INCOME_RECEIVED,
             title="Income",
@@ -177,13 +177,13 @@ class TestCreateNotificationDedup:
     async def test_dedup_allows_when_key_not_found(
         self, mock_uow, settings_all_enabled
     ):
-        mock_uow.user_settings.get_by_user_id.return_value = settings_all_enabled
+        mock_uow.user_settings.get_by_tenant_id.return_value = settings_all_enabled
         mock_uow.notifications.find_by_dedup_key.return_value = None
         mock_uow.notifications.create.return_value = MagicMock(id=1)
 
         result = await create_notification(
             mock_uow,
-            user_id=1,
+            tenant_id=1,
             category=NotificationCategory.BUDGET_ALERT,
             type=NotificationType.CATEGORY_OVERSPENT,
             title="Overspent",
@@ -200,7 +200,7 @@ class TestCreateNotificationIconMapping:
     async def test_icon_mapped_for_all_types(
         self, mock_uow, settings_all_enabled, ntype
     ):
-        mock_uow.user_settings.get_by_user_id.return_value = settings_all_enabled
+        mock_uow.user_settings.get_by_tenant_id.return_value = settings_all_enabled
         mock_uow.notifications.create.return_value = MagicMock(id=1)
 
         # Map type to its category
@@ -220,7 +220,7 @@ class TestCreateNotificationIconMapping:
 
         await create_notification(
             mock_uow,
-            user_id=1,
+            tenant_id=1,
             category=type_category[ntype],
             type=ntype,
             title="Test",
@@ -232,12 +232,12 @@ class TestCreateNotificationIconMapping:
         assert call_kwargs["icon_color"] == expected_color
 
     async def test_icon_default_when_type_unknown(self, mock_uow, settings_all_enabled):
-        mock_uow.user_settings.get_by_user_id.return_value = settings_all_enabled
+        mock_uow.user_settings.get_by_tenant_id.return_value = settings_all_enabled
         mock_uow.notifications.create.return_value = MagicMock(id=1)
 
         await create_notification(
             mock_uow,
-            user_id=1,
+            tenant_id=1,
             category=NotificationCategory.ACCOUNT_EVENT,
             type="totally_unknown_type",
             title="Test",

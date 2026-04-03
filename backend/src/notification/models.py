@@ -1,43 +1,37 @@
 from datetime import datetime
 from typing import Optional
 
-from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Index, String
+from sqlalchemy import BigInteger, Boolean, DateTime, Index, String
 from sqlalchemy.orm import Mapped, mapped_column
-from src.models import Base
+from src.tenant.models import TenantableBase
 
 
-class Notification(Base):
-    """In-app notification for a user."""
+class Notification(TenantableBase):
+    """In-app notification for a tenant."""
 
     __tablename__ = "notification"
     __table_args__ = (
         Index(
-            "ix_notification_user_unread",
-            "user_id",
+            "ix_notification_tenant_unread",
+            "tenant_id",
             "is_read",
             "deleted_at",
         ),
         Index(
-            "ix_notification_user_created",
-            "user_id",
+            "ix_notification_tenant_created",
+            "tenant_id",
             "created_at",
             "deleted_at",
         ),
         Index(
             "ix_notification_dedup",
-            "user_id",
+            "tenant_id",
             "dedup_key",
             unique=True,
             postgresql_where="deleted_at IS NULL AND dedup_key IS NOT NULL",
         ),
     )
 
-    user_id: Mapped[int] = mapped_column(
-        BigInteger,
-        ForeignKey("auth_user.id", ondelete="CASCADE"),
-        nullable=False,
-        index=True,
-    )
     category: Mapped[str] = mapped_column(String(30), nullable=False, index=True)
     type: Mapped[str] = mapped_column(String(50), nullable=False)
     title: Mapped[str] = mapped_column(String(255), nullable=False)
