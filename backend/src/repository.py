@@ -751,7 +751,7 @@ class BaseRepository(Generic[T]):
 
     def _create_filter(
         self, raw_filter: QueryFilter, column: ColumnElement[Any]
-    ) -> OperatorExpression[Any]:
+    ) -> Optional[OperatorExpression[Any]]:
         """
         Create a SQLAlchemy filter condition from a QueryFilter.
 

@@ -163,7 +163,9 @@ async def integration_client(_test_session, tenant_id, user_id):
             await uow.close()
 
     async def _override_tenantable_uow():
-        uow = TestUnitOfWork(session=_test_session, tenant_id=tenant_id, user_id=user_id)
+        uow = TestUnitOfWork(
+            session=_test_session, tenant_id=tenant_id, user_id=user_id
+        )
         try:
             await uow.begin()
             yield uow
