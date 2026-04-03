@@ -54,9 +54,7 @@ async def run_notification_cleanup() -> None:
                         tenant.id,
                     )
         except Exception:
-            logger.exception(
-                "Error cleaning notifications for tenant %s", tenant.id
-            )
+            logger.exception("Error cleaning notifications for tenant %s", tenant.id)
 
 
 async def _check_payment_reminders(uow: "UnitOfWork", tenant_id: int) -> None:

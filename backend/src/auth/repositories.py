@@ -164,6 +164,7 @@ class UserSettingRepository(BaseRepository[UserSetting]):
         )
         return result.scalar_one_or_none()
 
+
 class AuthRefreshTokenRepository(BaseRepository[AuthRefreshToken]):
     def __init__(self, session: AsyncSession):
         super().__init__(AuthRefreshToken, session)
