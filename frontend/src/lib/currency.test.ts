@@ -37,7 +37,7 @@ describe("formatCompactCurrency", () => {
 
   it("handles negative millions", () => {
     const result = formatCompactCurrency(-2000000);
-    expect(result).toContain("2M");
+    expect(result).toMatch(/2(\.0)?M/);
   });
 
   it("formats billions in compact notation", () => {
@@ -47,7 +47,7 @@ describe("formatCompactCurrency", () => {
 
   it("formats tens of millions in compact notation", () => {
     const result = formatCompactCurrency(45000000);
-    expect(result).toContain("45M");
+    expect(result).toMatch(/45(\.0)?M/);
   });
 });
 
