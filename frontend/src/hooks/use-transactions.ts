@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import apiClient from "@/lib/api-client";
-import type { PaginatedResponse, ApiTransaction } from "@/types/api";
+import apiClient, { ApiError } from "@/lib/api-client";
+import type { PaginatedResponse, ApiTransaction, ApiImportResult } from "@/types/api";
 import type { Transaction } from "@/types";
 
 interface TransactionFilters {
@@ -112,6 +112,33 @@ export function useDeleteTransaction() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: number) => apiClient.delete(`/transactions/${id}`),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["transactions"] });
+      qc.invalidateQueries({ queryKey: ["dashboard"] });
+      qc.invalidateQueries({ queryKey: ["accounts"] });
+    },
+  });
+}
+
+export function useImportTransactions() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (formData: FormData): Promise<ApiImportResult> => {
+      const response = await fetch("/api/transactions/import", {
+        method: "POST",
+        body: formData,
+      });
+      if (!response.ok) {
+        let body: unknown;
+        try {
+          body = await response.json();
+        } catch {
+          body = await response.text().catch(() => undefined);
+        }
+        throw new ApiError(response.status, response.statusText, body);
+      }
+      return response.json();
+    },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["transactions"] });
       qc.invalidateQueries({ queryKey: ["dashboard"] });

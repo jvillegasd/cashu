@@ -1,7 +1,6 @@
 describe("Categories Page", () => {
   beforeEach(() => {
     cy.stubApi();
-    cy.setCookie("refreshToken", "test-refresh-token");
   });
 
   it("displays category groups with nested categories", () => {

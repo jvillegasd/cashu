@@ -1,9 +1,6 @@
 describe("Dashboard Navigation", () => {
   beforeEach(() => {
-    // Stub all API calls so pages render without a real backend
     cy.stubApi();
-    // Set refresh token cookie so middleware allows access
-    cy.setCookie("refreshToken", "test-refresh-token");
   });
 
   it("loads the dashboard home page", () => {

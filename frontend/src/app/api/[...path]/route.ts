@@ -20,10 +20,19 @@ async function proxyRequest(request: NextRequest) {
     headers["cookie"] = `refreshToken=${refreshToken}`;
   }
 
-  const body =
-    request.method !== "GET" && request.method !== "HEAD"
-      ? await request.text()
-      : undefined;
+  const contentType = request.headers.get("content-type") || "";
+  const isMultipart = contentType.includes("multipart/form-data");
+
+  let body: BodyInit | undefined;
+  if (request.method !== "GET" && request.method !== "HEAD") {
+    body = isMultipart
+      ? new Uint8Array(await request.arrayBuffer())
+      : await request.text();
+  }
+
+  if (isMultipart) {
+    headers["content-type"] = contentType;
+  }
 
   let backendResponse = await serverApi.raw(backendPath, {
     method: request.method,

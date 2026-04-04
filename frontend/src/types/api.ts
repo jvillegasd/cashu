@@ -187,3 +187,14 @@ export interface ApiBudgetSummary {
   };
   categories: ApiBudgetSummaryCategory[];
 }
+
+export interface ApiImportRowError {
+  row: number;
+  reason: string;
+}
+
+export interface ApiImportResult {
+  imported: number;
+  skipped: number;
+  errors: ApiImportRowError[];
+}

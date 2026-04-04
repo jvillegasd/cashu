@@ -18,9 +18,6 @@ jobs:
   lint-and-test:
     name: Lint and Test
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: frontend
 
     steps:
       - name: Checkout code
@@ -29,7 +26,7 @@ jobs:
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
         with:
-          version: 9
+          version: 10
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -39,20 +36,54 @@ jobs:
           cache-dependency-path: frontend/pnpm-lock.yaml
 
       - name: Install dependencies
+        working-directory: frontend
         run: pnpm install --frozen-lockfile
 
+      - name: Install Cypress binary
+        working-directory: frontend
+        run: npx cypress install
+
       - name: Run ESLint
+        working-directory: frontend
         run: pnpm lint
 
-      - name: Run tests
-        run: pnpm test -- --reporter=default --reporter=junit --outputFile=test-results/junit.xml
+      - name: Run unit tests
+        working-directory: frontend
+        run: npx vitest run --reporter=default --reporter=junit --outputFile=test-results/vitest-junit.xml
+
+      - name: Run Cypress component tests
+        working-directory: frontend
+        run: >
+          pnpm cy:component
+          --spec "cypress/component/import-dialog.cy.tsx,cypress/component/empty-state.cy.tsx,cypress/component/month-navigator.cy.tsx,cypress/component/page-header.cy.tsx,cypress/component/page-skeleton.cy.tsx"
+          --reporter junit
+          --reporter-options "mochaFile=test-results/cypress-component-junit.xml"
+
+      - name: Start mock backend
+        working-directory: frontend
+        run: node cypress/support/mock-server.mjs &
+
+      - name: Build and start Next.js
+        working-directory: frontend
+        run: |
+          npx next build
+          npx next start &
+          npx wait-on http://localhost:3000 --timeout 30000
+
+      - name: Run Cypress e2e tests
+        working-directory: frontend
+        run: >
+          pnpm cy:e2e
+          --spec "cypress/e2e/import.cy.ts,cypress/e2e/notifications.cy.ts"
+          --reporter junit
+          --reporter-options "mochaFile=test-results/cypress-e2e-junit.xml"
 
       - name: Upload test results
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: frontend-test-results
-          path: frontend/test-results/junit.xml
+          path: frontend/test-results/*.xml
           if-no-files-found: ignore
 
       - name: Publish test results
@@ -60,4 +91,4 @@ jobs:
         uses: EnricoMi/publish-unit-test-result-action@v2
         with:
           check_name: Frontend Test Results
-          files: frontend/test-results/junit.xml
+          files: frontend/test-results/*.xml

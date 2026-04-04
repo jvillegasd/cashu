@@ -1,7 +1,6 @@
 describe("Transactions Page", () => {
   beforeEach(() => {
     cy.stubApi();
-    cy.setCookie("refreshToken", "test-refresh-token");
   });
 
   it("displays transaction table with data", () => {

@@ -1,7 +1,6 @@
 describe("Notifications", () => {
   beforeEach(() => {
     cy.stubApi();
-    cy.setCookie("refreshToken", "test-refresh-token");
 
     cy.intercept("GET", "**/notifications/unread-count", { fixture: "unread-count.json" }).as("getUnreadCount");
     cy.intercept("GET", "**/notifications?*", { fixture: "notifications.json" }).as("getNotifications");

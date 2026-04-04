@@ -1,7 +1,6 @@
 describe("Accounts Page", () => {
   beforeEach(() => {
     cy.stubApi();
-    cy.setCookie("refreshToken", "test-refresh-token");
   });
 
   it("displays account groups with balances", () => {

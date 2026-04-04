@@ -394,17 +394,32 @@
     },
     "importDialog": {
       "title": "Importar Transacciones",
-      "description": "Sube un archivo CSV o OFX para importar transacciones masivamente.",
+      "description": "Sube un archivo CSV para importar transacciones masivamente.",
       "dropFile": "Arrastra tu archivo aqui, o haz clic para buscar",
-      "supportedFormats": "Soporta CSV, OFX, QFX — max 5MB",
+      "supportedFormats": "Soporta CSV — max 5MB",
       "expectedFormat": "Formato CSV Esperado",
-      "formatExample": "fecha, beneficiario, monto, categoria, cuenta, notas",
-      "defaultAccount": "Cuenta por Defecto",
+      "formatExample": "fecha, beneficiario, monto, categoria, moneda, notas",
+      "defaultAccount": "Cuenta",
       "importButton": "Importar",
-      "importStarted": "Importacion Iniciada",
+      "importing": "Importando...",
+      "importSuccess": "Importacion Completada",
+      "importedCount": "{{count}} transacciones importadas",
+      "skippedCount": "{{skipped}} filas omitidas",
+      "importFailed": "Error en la Importacion",
       "invalidFile": "Archivo Invalido",
       "unsupportedFormat": "Formato no soportado. Usa {{formats}}",
-      "fileTooLarge": "Archivo muy grande ({{size}}). Max 5MB."
+      "fileTooLarge": "Archivo muy grande ({{size}}). Max 5MB.",
+      "accountRequired": "Selecciona una cuenta",
+      "advancedSettings": "Configuracion Avanzada",
+      "delimiter": "Delimitador",
+      "delimiterComma": "Coma (,)",
+      "delimiterSemicolon": "Punto y coma (;)",
+      "delimiterTab": "Tabulacion",
+      "delimiterPipe": "Tuberia (|)",
+      "currencyOverride": "Sobreescribir Moneda",
+      "currencyOverridePlaceholder": "ej. USD, EUR",
+      "currencyOverrideHelp": "Sobreescribe la columna de moneda en el CSV",
+      "encoding": "Codificacion"
     },
     "exportDialog": {
       "title": "Exportar Transacciones",
@@ -572,7 +587,7 @@
       "transactions": {
         "title": "Seguimiento de Transacciones",
         "description": "Registra cada gasto e ingreso. Filtra, busca y exporta tu historial financiero con facilidad.",
-        "detail": "Cada gasto e ingreso en un solo lugar. Filtra por fecha, categoria o cuenta. Importa archivos CSV/OFX o exporta tu historial completo."
+        "detail": "Cada gasto e ingreso en un solo lugar. Filtra por fecha, categoria o cuenta. Importa archivos CSV o exporta tu historial completo."
       },
       "recurrent": {
         "title": "Pagos Recurrentes",
@@ -615,8 +630,8 @@
         "description": "Ve transacciones en un calendario para detectar patrones y planificar."
       },
       "import": {
-        "title": "Importar CSV y OFX",
-        "description": "Importa masivamente desde tu banco con un solo clic."
+        "title": "Importar CSV",
+        "description": "Importa transacciones masivamente desde tu banco con un solo clic."
       },
       "multiCurrency": {
         "title": "Multi-Moneda",

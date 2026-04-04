@@ -394,17 +394,32 @@
     },
     "importDialog": {
       "title": "Import Transactions",
-      "description": "Upload a CSV or OFX file to bulk-import transactions.",
+      "description": "Upload a CSV file to bulk-import transactions.",
       "dropFile": "Drop your file here, or click to browse",
-      "supportedFormats": "Supports CSV, OFX, QFX — max 5MB",
+      "supportedFormats": "Supports CSV — max 5MB",
       "expectedFormat": "Expected CSV Format",
-      "formatExample": "date, payee, amount, category, account, notes",
-      "defaultAccount": "Default Account",
+      "formatExample": "date, payee, amount, category, currency, notes",
+      "defaultAccount": "Account",
       "importButton": "Import",
-      "importStarted": "Import Started",
+      "importing": "Importing...",
+      "importSuccess": "Import Complete",
+      "importedCount": "{{count}} transactions imported",
+      "skippedCount": "{{skipped}} rows skipped",
+      "importFailed": "Import Failed",
       "invalidFile": "Invalid File",
       "unsupportedFormat": "Unsupported format. Use {{formats}}",
-      "fileTooLarge": "File too large ({{size}}). Max 5MB."
+      "fileTooLarge": "File too large ({{size}}). Max 5MB.",
+      "accountRequired": "Select an account",
+      "advancedSettings": "Advanced Settings",
+      "delimiter": "Delimiter",
+      "delimiterComma": "Comma (,)",
+      "delimiterSemicolon": "Semicolon (;)",
+      "delimiterTab": "Tab",
+      "delimiterPipe": "Pipe (|)",
+      "currencyOverride": "Currency Override",
+      "currencyOverridePlaceholder": "e.g. USD, EUR",
+      "currencyOverrideHelp": "Overrides the currency column in the CSV",
+      "encoding": "Encoding"
     },
     "exportDialog": {
       "title": "Export Transactions",
@@ -572,7 +587,7 @@
       "transactions": {
         "title": "Transaction Tracking",
         "description": "Record every expense and income entry. Filter, search, and export your financial history with ease.",
-        "detail": "Every expense and income entry in one place. Filter by date, category, or account. Import CSV/OFX files or export your full history."
+        "detail": "Every expense and income entry in one place. Filter by date, category, or account. Import CSV files or export your full history."
       },
       "recurrent": {
         "title": "Recurring Payments",
@@ -615,8 +630,8 @@
         "description": "View transactions on a calendar to spot patterns and plan ahead."
       },
       "import": {
-        "title": "CSV & OFX Import",
-        "description": "Bulk-import from your bank with one click."
+        "title": "CSV Import",
+        "description": "Bulk-import transactions from your bank with one click."
       },
       "multiCurrency": {
         "title": "Multi-Currency",
