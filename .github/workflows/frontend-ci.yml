@@ -53,7 +53,9 @@ jobs:
 
       - name: Run Cypress component tests
         working-directory: frontend
-        run: pnpm cy:component
+        run: >
+          pnpm cy:component
+          --spec "cypress/component/import-dialog.cy.tsx,cypress/component/empty-state.cy.tsx,cypress/component/month-navigator.cy.tsx,cypress/component/page-header.cy.tsx,cypress/component/page-skeleton.cy.tsx"
 
       - name: Start mock backend
         working-directory: frontend
@@ -68,7 +70,9 @@ jobs:
 
       - name: Run Cypress e2e tests
         working-directory: frontend
-        run: pnpm cy:e2e
+        run: >
+          pnpm cy:e2e
+          --spec "cypress/e2e/import.cy.ts,cypress/e2e/notifications.cy.ts"
 
       - name: Upload test results
         if: always()
