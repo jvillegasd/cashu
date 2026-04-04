@@ -11,7 +11,6 @@ _is_income_category() and _is_trackable() helpers, ensuring:
 
 import pytest
 
-
 # ---------------------------------------------------------------------------
 # Endpoint tests (existing)
 # ---------------------------------------------------------------------------
@@ -224,9 +223,7 @@ async def test_summary_recurring_classification(
 
 
 @pytest.mark.integration
-async def test_summary_net_calculation(
-    integration_client, dashboard_test_data
-):
+async def test_summary_net_calculation(integration_client, dashboard_test_data):
     """current_net equals income + expenses (negative amounts)."""
     resp = await integration_client.get("/dashboard/summary?month=2024-03")
     body = resp.json()
