@@ -39,6 +39,10 @@ jobs:
         working-directory: frontend
         run: pnpm install --frozen-lockfile
 
+      - name: Install Cypress binary
+        working-directory: frontend
+        run: npx cypress install
+
       - name: Run ESLint
         working-directory: frontend
         run: pnpm lint
