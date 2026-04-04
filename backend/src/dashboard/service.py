@@ -14,7 +14,7 @@ from src.schemas import QueryFilter
 
 eq = BRACKET_OPERATORS["[eq]"]
 
-UPCOMING_PAYMENTS_PAGE_SIZE = 500
+UPCOMING_PAYMENTS_PAGE_SIZE = 100
 
 
 def _month_range(month: date) -> tuple[date, date]:

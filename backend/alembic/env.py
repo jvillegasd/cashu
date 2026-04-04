@@ -6,6 +6,7 @@ from sqlalchemy import pool
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
 from src.account.models import *  # noqa: F403
+from src.audit.models import *  # noqa: F403
 from src.auth.models import *  # noqa: F403
 from src.budget_allocation.models import *  # noqa: F403
 from src.category.models import *  # noqa: F403

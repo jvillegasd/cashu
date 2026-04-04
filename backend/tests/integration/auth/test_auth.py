@@ -15,6 +15,8 @@ async def test_register_tenant_with_user(integration_client):
         "user_fullname": "Jane Doe",
         "user_email": "jane@newcorp.com",
         "user_password": "SecurePass123!",
+        "accept_privacy_policy": True,
+        "accept_terms": True,
     }
 
     resp = await integration_client.post("/auth/", json=payload)
@@ -43,6 +45,8 @@ async def test_register_duplicate_tenant_returns_409(integration_client):
         "user_fullname": "Another User",
         "user_email": "another@test.com",
         "user_password": "SecurePass123!",
+        "accept_privacy_policy": True,
+        "accept_terms": True,
     }
 
     resp = await integration_client.post("/auth/", json=payload)
@@ -60,6 +64,8 @@ async def test_data_isolation_between_tests(integration_client):
         "user_fullname": "Isolated User",
         "user_email": "isolated@test.com",
         "user_password": "IsolatedPass123!",
+        "accept_privacy_policy": True,
+        "accept_terms": True,
     }
 
     resp = await integration_client.post("/auth/", json=payload)
