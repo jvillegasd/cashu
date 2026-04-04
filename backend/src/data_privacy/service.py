@@ -112,7 +112,7 @@ async def erase_user_data(
     await session.execute(delete(AuthUser).where(AuthUser.id == user_id))
 
     # 13. Delete tenant if no more members
-    from sqlalchemy import select, func
+    from sqlalchemy import func, select
 
     remaining_users = await session.execute(
         select(func.count()).where(AuthUser.tenant_id == tenant_id)

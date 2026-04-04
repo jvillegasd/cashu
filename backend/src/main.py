@@ -15,8 +15,8 @@ from src.middlewares import (
     SecurityHeadersMiddleware,
 )
 from src.notification.router import router as notification_router
-from src.recurrent.router import router as recurrent_router
 from src.rate_limit import limiter
+from src.recurrent.router import router as recurrent_router
 from src.settings import app_configs, settings
 from src.tenant.router import router as tenant_router
 from src.transaction.router import router as transaction_router
