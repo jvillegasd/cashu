@@ -49,13 +49,15 @@ jobs:
 
       - name: Run unit tests
         working-directory: frontend
-        run: npx vitest run --reporter=default --reporter=junit --outputFile=test-results/junit.xml
+        run: npx vitest run --reporter=default --reporter=junit --outputFile=test-results/vitest-junit.xml
 
       - name: Run Cypress component tests
         working-directory: frontend
         run: >
           pnpm cy:component
           --spec "cypress/component/import-dialog.cy.tsx,cypress/component/empty-state.cy.tsx,cypress/component/month-navigator.cy.tsx,cypress/component/page-header.cy.tsx,cypress/component/page-skeleton.cy.tsx"
+          --reporter junit
+          --reporter-options "mochaFile=test-results/cypress-component-junit.xml"
 
       - name: Start mock backend
         working-directory: frontend
@@ -73,13 +75,15 @@ jobs:
         run: >
           pnpm cy:e2e
           --spec "cypress/e2e/import.cy.ts,cypress/e2e/notifications.cy.ts"
+          --reporter junit
+          --reporter-options "mochaFile=test-results/cypress-e2e-junit.xml"
 
       - name: Upload test results
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: frontend-test-results
-          path: frontend/test-results/junit.xml
+          path: frontend/test-results/*.xml
           if-no-files-found: ignore
 
       - name: Publish test results
@@ -87,4 +91,4 @@ jobs:
         uses: EnricoMi/publish-unit-test-result-action@v2
         with:
           check_name: Frontend Test Results
-          files: frontend/test-results/junit.xml
+          files: frontend/test-results/*.xml
