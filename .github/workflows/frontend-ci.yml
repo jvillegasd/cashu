@@ -45,7 +45,7 @@ jobs:
 
       - name: Run tests
         working-directory: frontend
-        run: pnpm test -- --reporter=default --reporter=junit --outputFile=test-results/junit.xml
+        run: npx vitest run --reporter=default --reporter=junit --outputFile=test-results/junit.xml
 
       - name: Upload test results
         if: always()
