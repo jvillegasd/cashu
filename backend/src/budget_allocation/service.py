@@ -135,7 +135,7 @@ async def get_budget_summary(month: date, uow: IUnitOfWork) -> BudgetSummaryOut:
 
 
 async def copy_budget(data: BudgetCopyIn, uow: IUnitOfWork) -> List[Budget]:
-    """Copy budget values from one month to another.
+    """Copy budget values from one month to another using bulk INSERT...SELECT.
 
     If overwrite is False, skips categories that already have a budget in the target month.
     If overwrite is True, updates existing budgets with the source values.
@@ -143,42 +143,19 @@ async def copy_budget(data: BudgetCopyIn, uow: IUnitOfWork) -> List[Budget]:
     from src.constants import BRACKET_OPERATORS
     from src.schemas import QueryFilter
 
-    source_filters = [
+    await uow.budgets.bulk_copy_from_month(
+        source_month=data.source_month,
+        target_month=data.target_month,
+        overwrite=data.overwrite,
+    )
+
+    # Return the target month budgets for API response
+    target_filters = [
         QueryFilter(
             field_name="month",
             operation=BRACKET_OPERATORS["[eq]"],
-            value=data.source_month,
+            value=data.target_month,
         ),
     ]
-    source_budgets = await uow.budgets.find_all(
-        filters=source_filters, sort_by="category_id"
-    )
-
-    # When overwriting, clear all target month budgets first
-    if data.overwrite:
-        target_filters = [
-            QueryFilter(
-                field_name="month",
-                operation=BRACKET_OPERATORS["[eq]"],
-                value=data.target_month,
-            ),
-        ]
-        await uow.budgets.bulk_hard_delete(target_filters)
-
-    copied = []
-    for budget in source_budgets.items:
-        if not data.overwrite:
-            existing = await uow.budgets.find_by_month_and_category(
-                data.target_month, budget.category_id
-            )
-            if existing:
-                continue
-
-        new_budget = await uow.budgets.create(
-            month=data.target_month,
-            budgeted=budget.budgeted,
-            category_id=budget.category_id,
-        )
-        copied.append(new_budget)
-
-    return copied
+    result = await uow.budgets.find_all(filters=target_filters, sort_by="category_id")
+    return result.items

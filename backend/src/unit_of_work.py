@@ -16,6 +16,7 @@ if TYPE_CHECKING:
 from fastapi import Depends
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from src.account.repositories import AccountRepository
+from src.audit.repositories import AuditLogRepository
 from src.auth.repositories import (
     AuthRefreshTokenRepository,
     AuthUserRepository,
@@ -44,7 +45,13 @@ from src.transaction.repositories import TransactionRepository
 
 # Database engine and session factory
 DATABASE_URL = str(settings.DATABASE_URL)
-engine = create_async_engine(DATABASE_URL)
+engine = create_async_engine(
+    DATABASE_URL,
+    pool_size=settings.DB_POOL_SIZE,
+    max_overflow=settings.DB_MAX_OVERFLOW,
+    pool_pre_ping=True,
+    pool_recycle=1800,
+)
 AsyncSessionLocal = async_sessionmaker(engine, expire_on_commit=False)
 
 T = TypeVar("T")
@@ -272,6 +279,7 @@ class UnitOfWork(IUnitOfWork):
 
     def _init_general_repositories(self):
         """Initialize repositories that don't require tenant context."""
+        self.audit_logs = AuditLogRepository(self.session)
         self.auth_users = AuthUserRepository(self.session)
         self.auth_refresh_tokens = AuthRefreshTokenRepository(self.session)
         self.user_settings = UserSettingRepository(self.session)

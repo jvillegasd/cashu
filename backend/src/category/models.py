@@ -2,7 +2,7 @@
 
 from typing import Optional
 
-from sqlalchemy import Boolean, ForeignKey, Integer, String
+from sqlalchemy import Boolean, ForeignKey, Index, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from src.tenant.models import TenantableBase
 
@@ -28,6 +28,9 @@ class Category(TenantableBase):
     """Expense or income classification."""
 
     __tablename__ = "category"
+    __table_args__ = (
+        Index("ix_category_tenant_group", "tenant_id", "category_group_id"),
+    )
 
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     description: Mapped[str] = mapped_column(String(500), nullable=True, default="")

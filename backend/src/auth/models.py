@@ -46,6 +46,15 @@ class AuthUser(Base):
     email_verified_at: Mapped[Optional[datetime]] = mapped_column(
         DateTime(timezone=True), nullable=True, default=None
     )
+    privacy_policy_accepted_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True, default=None
+    )
+    terms_accepted_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True, default=None
+    )
+    privacy_policy_version: Mapped[Optional[str]] = mapped_column(
+        String(20), nullable=True, default=None
+    )
 
     # Relationships
     role: Mapped["SecurityRole"] = relationship(

@@ -1,12 +1,41 @@
 """Transaction domain repository."""
 
 from calendar import monthrange
+from dataclasses import dataclass
 from datetime import date
 
-from sqlalchemy import func, select, update
+from sqlalchemy import case, func, literal, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
+from src.category.models import Category, CategoryGroup
 from src.tenant.repositories import TenantableRepository
 from src.transaction.models import Transaction
+
+
+@dataclass
+class PeriodAggregation:
+    """Pre-aggregated totals for a month's transactions."""
+
+    income: float
+    expense_recurring: float
+    expense_other: float
+
+
+@dataclass
+class GroupAggregation:
+    """Expense total for a single category group."""
+
+    group_name: str
+    total: float
+
+
+@dataclass
+class BreakdownGroupRow:
+    """Per-group aggregation with income/expense split for breakdown."""
+
+    group_name: str
+    income: float
+    expense: float
+    category_ids: list[int]
 
 
 class TransactionRepository(TenantableRepository[Transaction]):
@@ -182,6 +211,184 @@ class TransactionRepository(TenantableRepository[Transaction]):
         result = await self._session.execute(stmt)
         await self._session.flush()
         return result.rowcount  # type: ignore[attr-defined, no-any-return]
+
+    async def aggregate_period_summary(
+        self, start_date: date, end_date: date
+    ) -> tuple[PeriodAggregation, list[GroupAggregation]]:
+        """Aggregate income/expense/recurring totals for a date range using SQL.
+
+        Returns (totals, expense_groups) where expense_groups is a list of
+        per-category-group expense totals for building the expenses_by_group breakdown.
+        """
+        # Build income detection: treat_as_income on category OR its group
+        is_income = case(
+            (
+                (Category.treat_as_income.is_(True))
+                | (CategoryGroup.treat_as_income.is_(True)),
+                literal(True),
+            ),
+            else_=literal(False),
+        )
+
+        # Trackable = category not hidden AND group not hidden (or no group)
+        is_hidden = (Category.hidden.is_(True)) | (
+            (CategoryGroup.id.isnot(None)) & (CategoryGroup.hidden.is_(True))
+        )
+
+        stmt = (
+            select(
+                func.coalesce(
+                    func.sum(
+                        case((is_income & ~is_hidden, Transaction.amount), else_=0)
+                    ),
+                    0,
+                ).label("income"),
+                func.coalesce(
+                    func.sum(
+                        case(
+                            (
+                                ~is_income
+                                & ~is_hidden
+                                & Transaction.recurrent_id.isnot(None),
+                                Transaction.amount,
+                            ),
+                            else_=0,
+                        )
+                    ),
+                    0,
+                ).label("expense_recurring"),
+                func.coalesce(
+                    func.sum(
+                        case(
+                            (
+                                ~is_income
+                                & ~is_hidden
+                                & Transaction.recurrent_id.is_(None),
+                                Transaction.amount,
+                            ),
+                            else_=0,
+                        )
+                    ),
+                    0,
+                ).label("expense_other"),
+            )
+            .select_from(Transaction)
+            .outerjoin(Category, Transaction.category_id == Category.id)
+            .outerjoin(CategoryGroup, Category.category_group_id == CategoryGroup.id)
+            .where(
+                Transaction.date >= start_date,
+                Transaction.date <= end_date,
+                Transaction.tenant_id == self._tenant_id,
+                Transaction.deleted_at.is_(None),
+            )
+        )
+
+        result = await self._session.execute(stmt)
+        row = result.one()
+        totals = PeriodAggregation(
+            income=float(row.income),
+            expense_recurring=float(row.expense_recurring),
+            expense_other=float(row.expense_other),
+        )
+
+        # Expense by group (excluding income and hidden)
+        group_name_expr = func.coalesce(CategoryGroup.name, literal("Uncategorized"))
+        group_stmt = (
+            select(
+                group_name_expr.label("group_name"),
+                func.sum(func.abs(Transaction.amount)).label("total"),
+            )
+            .select_from(Transaction)
+            .outerjoin(Category, Transaction.category_id == Category.id)
+            .outerjoin(CategoryGroup, Category.category_group_id == CategoryGroup.id)
+            .where(
+                Transaction.date >= start_date,
+                Transaction.date <= end_date,
+                Transaction.tenant_id == self._tenant_id,
+                Transaction.deleted_at.is_(None),
+                ~is_income,
+                ~is_hidden,
+            )
+            .group_by(group_name_expr)
+        )
+
+        group_result = await self._session.execute(group_stmt)
+        groups = [
+            GroupAggregation(group_name=r.group_name, total=float(r.total))
+            for r in group_result.all()
+        ]
+
+        return totals, groups
+
+    async def aggregate_spending_breakdown(
+        self, start_date: date, end_date: date
+    ) -> list[BreakdownGroupRow]:
+        """Aggregate per-group income and expense totals for breakdown view.
+
+        Returns a list of BreakdownGroupRow with income/expense split per group.
+        Also collects category_ids per group for budget lookup.
+        """
+        is_income = case(
+            (
+                (Category.treat_as_income.is_(True))
+                | (CategoryGroup.treat_as_income.is_(True)),
+                literal(True),
+            ),
+            else_=literal(False),
+        )
+
+        is_hidden = (Category.hidden.is_(True)) | (
+            (CategoryGroup.id.isnot(None)) & (CategoryGroup.hidden.is_(True))
+        )
+
+        group_name_expr = case(
+            (Category.id.is_(None), literal("Uncategorized")),
+            (CategoryGroup.id.isnot(None), CategoryGroup.name),
+            else_=Category.name,
+        )
+
+        stmt = (
+            select(
+                group_name_expr.label("group_name"),
+                is_income.label("is_income_flag"),
+                func.sum(Transaction.amount).label("total"),
+                func.array_agg(func.distinct(Category.id)).label("category_ids"),
+            )
+            .select_from(Transaction)
+            .outerjoin(Category, Transaction.category_id == Category.id)
+            .outerjoin(CategoryGroup, Category.category_group_id == CategoryGroup.id)
+            .where(
+                Transaction.date >= start_date,
+                Transaction.date <= end_date,
+                Transaction.tenant_id == self._tenant_id,
+                Transaction.deleted_at.is_(None),
+                ~is_hidden,
+            )
+            .group_by(group_name_expr, is_income.label("is_income_flag"))
+        )
+
+        result = await self._session.execute(stmt)
+        rows = result.all()
+
+        # Merge income and expense rows per group
+        groups: dict[str, BreakdownGroupRow] = {}
+        for r in rows:
+            name = r.group_name
+            if name not in groups:
+                groups[name] = BreakdownGroupRow(
+                    group_name=name, income=0, expense=0, category_ids=[]
+                )
+            cat_ids = [cid for cid in (r.category_ids or []) if cid is not None]
+            for cid in cat_ids:
+                if cid not in groups[name].category_ids:
+                    groups[name].category_ids.append(cid)
+
+            if r.is_income_flag:
+                groups[name].income += float(r.total)
+            else:
+                groups[name].expense += abs(float(r.total))
+
+        return list(groups.values())
 
     @staticmethod
     def _month_range(month: date) -> tuple[date, date]:

@@ -32,8 +32,11 @@ class Settings(BaseSettings):
     RESEND_API_KEY: str
     RESEND_SENDER_EMAIL: str
 
-    CORS_ORIGINS: list[str] = ["*"]
+    CORS_ORIGINS: list[str] = ["http://localhost:3000"]
     CORS_HEADERS: list[str] = ["*"]
+
+    DB_POOL_SIZE: int = 20
+    DB_MAX_OVERFLOW: int = 30
 
 
 settings = Settings()  # type: ignore[call-arg]

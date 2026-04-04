@@ -62,6 +62,15 @@ def make_async(func: Callable[P, R]) -> Callable[P, Awaitable[R]]:
     return wrapper
 
 
+EMAIL_SEND_TIMEOUT_SECONDS = 30
+
+
 @make_async
-def send_email(params: resend.Emails.SendParams) -> resend.Emails.SendResponse:
+def _send_email_sync(params: resend.Emails.SendParams) -> resend.Emails.SendResponse:
     return resend.Emails.send(params)
+
+
+async def send_email(params: resend.Emails.SendParams) -> resend.Emails.SendResponse:
+    return await asyncio.wait_for(
+        _send_email_sync(params), timeout=EMAIL_SEND_TIMEOUT_SECONDS
+    )

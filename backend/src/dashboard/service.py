@@ -13,10 +13,8 @@ from src.pagination import PaginationParams
 from src.schemas import QueryFilter
 
 eq = BRACKET_OPERATORS["[eq]"]
-ge = BRACKET_OPERATORS["[ge]"]
-le = BRACKET_OPERATORS["[le]"]
 
-ALL_RESULTS = PaginationParams(page=-1)
+UPCOMING_PAYMENTS_PAGE_SIZE = 500
 
 
 def _month_range(month: date) -> tuple[date, date]:
@@ -31,68 +29,24 @@ def _month_range(month: date) -> tuple[date, date]:
     return first_day, last_day
 
 
-def _is_income_category(transaction) -> bool:
-    """Check if a transaction's category is marked as income and trackable."""
-    cat = transaction.category
-    if not cat:
-        return False
-    if cat.hidden:
-        return False
-    group = cat.category_group
-    if group and group.hidden:
-        return False
-    return cat.treat_as_income or (group.treat_as_income if group else False)
-
-
-def _is_trackable(transaction) -> bool:
-    """Check if a transaction's category is trackable (not hidden)."""
-    cat = transaction.category
-    if not cat:
-        return True
-    if cat.hidden:
-        return False
-    group = cat.category_group
-    if group and group.hidden:
-        return False
-    return True
-
-
 async def get_period_summary(month: date, uow: IUnitOfWork) -> PeriodSummaryOut:
     first_day, last_day = _month_range(month)
 
-    txn_result = await uow.transactions.find_all(
-        filters=[
-            QueryFilter(field_name="date", operation=ge, value=first_day),
-            QueryFilter(field_name="date", operation=le, value=last_day),
-        ],
-        pagination=ALL_RESULTS,
+    # Use SQL aggregation instead of loading all transactions
+    totals, expense_groups = await uow.transactions.aggregate_period_summary(
+        first_day, last_day
     )
-    transactions = txn_result.items
 
+    # Get projected income from active recurrent transactions (small set)
     recurrent_result = await uow.recurrent_transactions.find_all(
         filters=[
             QueryFilter(field_name="status", operation=eq, value="active"),
         ],
-        pagination=ALL_RESULTS,
+        pagination=PaginationParams(page=1, page_size=UPCOMING_PAYMENTS_PAGE_SIZE),
     )
     recurrents = recurrent_result.items
 
-    trackable = [t for t in transactions if _is_trackable(t)]
-
-    # Raw sums — income amounts are positive, expense amounts are negative
-    raw_income = sum(float(t.amount) for t in trackable if _is_income_category(t))
-    raw_expense_recurring = sum(
-        float(t.amount)
-        for t in trackable
-        if not _is_income_category(t) and t.recurrent_id is not None
-    )
-    raw_expense_other = sum(
-        float(t.amount)
-        for t in trackable
-        if not _is_income_category(t) and t.recurrent_id is None
-    )
-
-    income_earned = raw_income
+    income_earned = totals.income
     income_projected = sum(
         abs(float(r.expected_amount))
         for r in recurrents
@@ -105,37 +59,21 @@ async def get_period_summary(month: date, uow: IUnitOfWork) -> PeriodSummaryOut:
         income_projected = income_earned
     income_remaining = income_projected - income_earned
 
-    # Display values for expenses as positive numbers
-    expenses_recurring = abs(raw_expense_recurring)
-    expenses_other = abs(raw_expense_other)
+    expenses_recurring = abs(totals.expense_recurring)
+    expenses_other = abs(totals.expense_other)
     total_expenses = expenses_recurring + expenses_other
 
-    # Net = sum of all raw trackable amounts (positive income + negative expenses)
-    current_net = raw_income + raw_expense_recurring + raw_expense_other
+    current_net = totals.income + totals.expense_recurring + totals.expense_other
     projected_net = income_projected - total_expenses
 
-    # Expenses grouped by category group
-    group_totals: dict[str, float] = {}
-    for t in trackable:
-        if _is_income_category(t):
-            continue
-        cat = t.category
-        if not cat or not cat.category_group:
-            group_name = "Uncategorized"
-        else:
-            group_name = cat.category_group.name
-        group_totals[group_name] = group_totals.get(group_name, 0) + abs(
-            float(t.amount)
-        )
-
-    total_for_pct = sum(group_totals.values()) or 1
+    total_for_pct = sum(g.total for g in expense_groups) or 1
     expenses_by_group = [
         ExpenseGroupOut(
-            group=name,
-            amount=amount,
-            percent_total=round(amount / total_for_pct * 100),
+            group=g.group_name,
+            amount=g.total,
+            percent_total=round(g.total / total_for_pct * 100),
         )
-        for name, amount in sorted(group_totals.items(), key=lambda x: -x[1])
+        for g in sorted(expense_groups, key=lambda x: -x.total)
     ]
 
     return PeriodSummaryOut(
@@ -153,75 +91,56 @@ async def get_period_summary(month: date, uow: IUnitOfWork) -> PeriodSummaryOut:
 async def get_spending_breakdown(month: date, uow: IUnitOfWork) -> BreakdownOut:
     first_day, last_day = _month_range(month)
 
-    txn_result = await uow.transactions.find_all(
-        filters=[
-            QueryFilter(field_name="date", operation=ge, value=first_day),
-            QueryFilter(field_name="date", operation=le, value=last_day),
-        ],
-        pagination=ALL_RESULTS,
+    # Use SQL aggregation for per-group breakdown
+    group_rows = await uow.transactions.aggregate_spending_breakdown(
+        first_day, last_day
     )
-    transactions = txn_result.items
 
+    # Get budgets for the month (bounded query)
     budget_result = await uow.budgets.find_all(
         filters=[
             QueryFilter(field_name="month", operation=eq, value=first_day),
         ],
-        pagination=ALL_RESULTS,
+        pagination=PaginationParams(page=1, page_size=100),
     )
     budget_by_category: dict[int, float] = {
         b.category_id: float(b.budgeted) for b in budget_result.items
     }
 
-    income_by_group: dict[str, float] = {}
-    expense_by_group: dict[str, float] = {}
-    # Track category IDs per group for budget lookup
-    group_category_ids: dict[str, list[int]] = {}
+    income_items: list[BreakdownItemOut] = []
+    expense_items: list[BreakdownItemOut] = []
 
-    for t in transactions:
-        if not _is_trackable(t):
-            continue
-        cat = t.category
-        if not cat:
-            group_name = "Uncategorized"
-        elif cat.category_group:
-            group_name = cat.category_group.name
-        else:
-            group_name = cat.name
-        amount = float(t.amount)
+    total_income = sum(abs(g.income) for g in group_rows if g.income) or 1
+    total_expense = sum(g.expense for g in group_rows if g.expense) or 1
 
-        if _is_income_category(t):
-            income_by_group[group_name] = income_by_group.get(group_name, 0) + amount
-        else:
-            expense_by_group[group_name] = expense_by_group.get(group_name, 0) + abs(
-                amount
-            )
+    for g in group_rows:
+        budgeted = sum(budget_by_category.get(cid, 0.0) for cid in g.category_ids)
 
-        if cat and cat.id:
-            group_category_ids.setdefault(group_name, [])
-            if cat.id not in group_category_ids[group_name]:
-                group_category_ids[group_name].append(cat.id)
-
-    def _build_items(by_group: dict[str, float]) -> list[BreakdownItemOut]:
-        total = sum(by_group.values()) or 1
-        items = []
-        for name, actual in sorted(by_group.items(), key=lambda x: -abs(x[1])):
-            budgeted = sum(
-                budget_by_category.get(cid, 0.0)
-                for cid in group_category_ids.get(name, [])
-            )
-            items.append(
+        if g.income:
+            income_items.append(
                 BreakdownItemOut(
-                    category=name,
-                    actual=actual,
+                    category=g.group_name,
+                    actual=g.income,
                     budgeted=budgeted,
-                    percent_total=round(abs(actual) / abs(total) * 100),
+                    percent_total=round(abs(g.income) / abs(total_income) * 100),
                 )
             )
-        return items
+        if g.expense:
+            expense_items.append(
+                BreakdownItemOut(
+                    category=g.group_name,
+                    actual=g.expense,
+                    budgeted=budgeted,
+                    percent_total=round(g.expense / total_expense * 100),
+                )
+            )
+
+    income_items.sort(key=lambda x: -abs(x.actual))
+    expense_items.sort(key=lambda x: -x.actual)
 
     return BreakdownOut(
-        income=_build_items(income_by_group),
-        expenses=_build_items(expense_by_group),
+        income=income_items,
+        expenses=expense_items,
     )
 
 
@@ -235,15 +154,13 @@ async def get_upcoming_payments(uow: IUnitOfWork) -> list[UpcomingPaymentOut]:
         filters=[
             QueryFilter(field_name="status", operation=eq, value="active"),
         ],
-        pagination=ALL_RESULTS,
+        pagination=PaginationParams(page=1, page_size=UPCOMING_PAYMENTS_PAGE_SIZE),
     )
 
     payments = []
     for r in result.items:
-        # Skip expired items
         if r.end_date and r.end_date < today:
             continue
-        # Skip hidden categories/groups
         if r.category and r.category.hidden:
             continue
         if (

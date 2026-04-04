@@ -892,12 +892,12 @@ class BaseRepository(Generic[T]):
         total = count_result.scalar_one()
 
         # Apply pagination
+        MAX_UNBOUNDED_RESULTS = 10000
         offset = (pagination_params.page - 1) * pagination_params.page_size
-        paginated_query = (
-            query.offset(offset).limit(pagination_params.page_size)
-            if not pagination_params.get_all
-            else query
-        )
+        if pagination_params.get_all:
+            paginated_query = query.limit(MAX_UNBOUNDED_RESULTS)
+        else:
+            paginated_query = query.offset(offset).limit(pagination_params.page_size)
 
         # Execute query
         result = await self._session.execute(paginated_query)

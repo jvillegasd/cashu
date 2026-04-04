@@ -17,7 +17,13 @@ from src.dependencies import (
 from src.pagination import PaginationParams, PaginationResponse
 from src.recurrent.service import create_payment, delete_payment_by_transaction
 from src.transaction.dependencies import TransactionFiltersDep
-from src.transaction.exceptions import InvalidCSVFormat, InvalidEncoding
+from src.transaction.constants import ALLOWED_CSV_CONTENT_TYPES, MAX_CSV_UPLOAD_SIZE
+from src.transaction.exceptions import (
+    FileTooLarge,
+    InvalidCSVFormat,
+    InvalidEncoding,
+    UnsupportedFileType,
+)
 from src.transaction.schemas import (
     ImportResult,
     TransactionCreateIn,
@@ -95,6 +101,10 @@ async def import_transactions(
     currency_override: Optional[str] = Form(default=None),
     encoding: str = Form(default="utf-8"),
 ):
+    # Validate file type
+    if file.content_type and file.content_type not in ALLOWED_CSV_CONTENT_TYPES:
+        raise UnsupportedFileType()
+
     # Validate delimiter
     if len(delimiter) != 1:
         raise InvalidCSVFormat("Delimiter must be a single character")
@@ -105,7 +115,10 @@ async def import_transactions(
     except LookupError:
         raise InvalidEncoding(encoding)
 
+    # Validate file size
     content = await file.read()
+    if len(content) > MAX_CSV_UPLOAD_SIZE:
+        raise FileTooLarge()
     result = await import_transactions_from_csv(
         file_content=content,
         account_id=account_id,

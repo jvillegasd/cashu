@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import date
 from typing import TYPE_CHECKING
 
-from sqlalchemy import Date, ForeignKey, Integer, Numeric, UniqueConstraint
+from sqlalchemy import Date, ForeignKey, Index, Integer, Numeric, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from src.tenant.models import TenantableBase
 
@@ -21,6 +21,7 @@ class Budget(TenantableBase):
         UniqueConstraint(
             "month", "category_id", "tenant_id", name="uq_budget_month_category_tenant"
         ),
+        Index("ix_budget_tenant_month", "tenant_id", "month"),
     )
 
     month: Mapped[date] = mapped_column(Date, nullable=False, index=True)

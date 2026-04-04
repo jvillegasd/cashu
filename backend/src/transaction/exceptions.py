@@ -21,3 +21,19 @@ class InvalidEncoding(HTTPException):
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Unsupported file encoding: {encoding}",
         )
+
+
+class FileTooLarge(HTTPException):
+    def __init__(self):
+        super().__init__(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="File size exceeds the maximum allowed (10 MB)",
+        )
+
+
+class UnsupportedFileType(HTTPException):
+    def __init__(self):
+        super().__init__(
+            status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+            detail="Unsupported file type. Please upload a CSV file.",
+        )
