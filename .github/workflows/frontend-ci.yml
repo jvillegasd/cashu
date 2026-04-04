@@ -43,9 +43,28 @@ jobs:
         working-directory: frontend
         run: pnpm lint
 
-      - name: Run tests
+      - name: Run unit tests
         working-directory: frontend
         run: npx vitest run --reporter=default --reporter=junit --outputFile=test-results/junit.xml
+
+      - name: Run Cypress component tests
+        working-directory: frontend
+        run: pnpm cy:component
+
+      - name: Start mock backend
+        working-directory: frontend
+        run: node cypress/support/mock-server.mjs &
+
+      - name: Build and start Next.js
+        working-directory: frontend
+        run: |
+          npx next build
+          npx next start &
+          npx wait-on http://localhost:3000 --timeout 30000
+
+      - name: Run Cypress e2e tests
+        working-directory: frontend
+        run: pnpm cy:e2e
 
       - name: Upload test results
         if: always()

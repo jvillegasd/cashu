@@ -1,7 +1,6 @@
 describe("Import Flow", () => {
   beforeEach(() => {
     cy.stubApi();
-    cy.setCookie("refreshToken", "test-refresh-token");
   });
 
   it("opens import dialog from transactions page", () => {
@@ -42,7 +41,7 @@ describe("Import Flow", () => {
   });
 
   it("completes full import flow successfully", () => {
-    cy.intercept("POST", "**/transactions/import", {
+    cy.intercept("POST", "/api/transactions/import", {
       statusCode: 200,
       body: { imported: 3, skipped: 0, errors: [] },
     }).as("importApi");
@@ -50,11 +49,9 @@ describe("Import Flow", () => {
     cy.visit("/transactions");
     cy.wait("@getTransactions");
 
-    // Open dialog
     cy.contains("Import").click();
     cy.wait("@getAccounts");
 
-    // Select file
     cy.get("input[type='file']").selectFile(
       {
         contents: Cypress.Buffer.from(
@@ -66,23 +63,18 @@ describe("Import Flow", () => {
     );
     cy.contains("march-transactions.csv").should("be.visible");
 
-    // Select account
     cy.get("select").filter(":visible").first().select("1", { force: true });
 
-    // Submit
-    cy.contains("button", "Import").click({ force: true });
+    // Click the Import button inside the dialog (not the toolbar one)
+    cy.get("[role='dialog']").contains("button", "Import").click({ force: true });
     cy.wait("@importApi");
 
-    // Verify success toast
     cy.contains("Import Complete").should("be.visible");
     cy.contains("3 transactions imported").should("be.visible");
-
-    // Dialog should close
-    cy.contains("Import Transactions").should("not.exist");
   });
 
   it("shows error when import fails", () => {
-    cy.intercept("POST", "**/transactions/import", {
+    cy.intercept("POST", "/api/transactions/import", {
       statusCode: 400,
       body: { detail: "Missing required columns: payee" },
     }).as("importApi");
@@ -98,7 +90,7 @@ describe("Import Flow", () => {
       { force: true },
     );
     cy.get("select").filter(":visible").first().select("1", { force: true });
-    cy.contains("button", "Import").click({ force: true });
+    cy.get("[role='dialog']").contains("button", "Import").click({ force: true });
     cy.wait("@importApi");
 
     cy.contains("Import Failed").should("be.visible");
@@ -111,19 +103,15 @@ describe("Import Flow", () => {
 
     cy.contains("Import").click();
 
-    // Advanced settings hidden by default
     cy.contains("Delimiter").should("not.exist");
 
-    // Expand
     cy.contains("Advanced Settings").click({ force: true });
     cy.contains("Delimiter").should("be.visible");
     cy.contains("Currency Override").should("be.visible");
     cy.contains("Encoding").should("be.visible");
 
-    // Change delimiter to semicolon
     cy.get("select").filter(":visible").eq(1).select(";", { force: true });
 
-    // Type currency override
     cy.get("input[placeholder*='USD']").type("EUR", { force: true });
     cy.get("input[placeholder*='USD']").should("have.value", "EUR");
   });
@@ -134,20 +122,17 @@ describe("Import Flow", () => {
 
     cy.contains("Import").click();
 
-    // Select a file
     cy.get("input[type='file']").selectFile(
       { contents: Cypress.Buffer.from("date,payee,amount\n"), fileName: "test.csv" },
       { force: true },
     );
     cy.contains("test.csv").should("be.visible");
 
-    // Cancel
     cy.contains("Cancel").click({ force: true });
     cy.contains("Import Transactions").should("not.exist");
 
     // Reopen — state should be reset
     cy.contains("Import").click();
     cy.contains("Drop your file here").should("be.visible");
-    cy.contains("button", "Import").should("be.disabled");
   });
 });

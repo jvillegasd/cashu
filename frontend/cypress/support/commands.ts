@@ -32,14 +32,25 @@ Cypress.Commands.add("login", (email?: string, password?: string) => {
 
 // Stub API responses for e2e tests that don't need a real backend
 Cypress.Commands.add("stubApi", () => {
-  cy.intercept("GET", "**/accounts*", { fixture: "accounts.json" }).as("getAccounts");
-  cy.intercept("GET", "**/category-groups*", { fixture: "category-groups.json" }).as("getCategoryGroups");
-  cy.intercept("GET", "**/categories*", { fixture: "categories.json" }).as("getCategories");
-  cy.intercept("GET", "**/transactions*", { fixture: "transactions.json" }).as("getTransactions");
-  cy.intercept("GET", "**/recurrent-transactions*", { fixture: "recurrent.json" }).as("getRecurrent");
-  cy.intercept("GET", "**/budgets*", { fixture: "budgets.json" }).as("getBudgets");
-  cy.intercept("GET", "**/auth/me", { fixture: "user.json" }).as("getMe");
-  cy.intercept("PUT", "**/auth/tokens", { body: { access_token: "test-token" } }).as("refreshToken");
+  // Set auth cookies: visit login first to establish the domain context,
+  // then set cookies so the middleware allows access to protected routes.
+  cy.visit("/login", { failOnStatusCode: false });
+  cy.setCookie("access_token", "test-access-token");
+  cy.setCookie("refreshToken", "test-refresh-token");
+
+  // Intercept client-side API calls with fixture data.
+  // Use /api/ prefix to avoid matching page navigations.
+  cy.intercept("GET", "**/api/accounts*", { fixture: "accounts.json" }).as("getAccounts");
+  cy.intercept("GET", "**/api/category-groups*", { fixture: "category-groups.json" }).as("getCategoryGroups");
+  cy.intercept("GET", "**/api/categories*", { fixture: "categories.json" }).as("getCategories");
+  cy.intercept("GET", "**/api/transactions*", { fixture: "transactions.json" }).as("getTransactions");
+  cy.intercept("GET", "**/api/recurrent-transactions*", { fixture: "recurrent.json" }).as("getRecurrent");
+  cy.intercept("GET", "**/api/budgets*", { fixture: "budgets.json" }).as("getBudgets");
+  cy.intercept("GET", "**/api/auth/me", { fixture: "user.json" }).as("getMe");
+  cy.intercept("GET", "**/api/notifications*", { fixture: "notifications-empty.json" }).as("getNotifications");
+  cy.intercept("GET", "**/api/notifications/unread-count*", { fixture: "unread-count.json" }).as("getUnreadCount");
+  cy.intercept("GET", "**/api/auth/settings*", { fixture: "user.json" }).as("getSettings");
+  cy.intercept("PUT", "**/api/auth/tokens", { body: { access_token: "test-token" } }).as("refreshToken");
 });
 
 declare global {
