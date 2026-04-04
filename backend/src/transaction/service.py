@@ -184,9 +184,10 @@ async def import_transactions_from_csv(
         except (ValueError, KeyError) as exc:
             errors.append({"row": row_num, "reason": str(exc)})
 
-    # Bulk insert
+    # Insert transactions
     if valid_rows:
-        await uow.transactions.bulk_create(valid_rows)
+        for row in valid_rows:
+            await uow.transactions.create(**row)
 
         # Recalculate account balance
         from src.account.service import recalculate_balance

@@ -70,7 +70,7 @@ def _make_uow(account_status: str = "active", categories: list | None = None):
     cat_result.items = cat_items
     uow.categories.find_all.return_value = cat_result
 
-    uow.transactions.bulk_create.return_value = []
+    uow.transactions.create.return_value = MagicMock()
 
     return uow
 
@@ -101,12 +101,12 @@ async def test_import_valid_csv():
     assert result["imported"] == 2
     assert result["skipped"] == 0
     assert result["errors"] == []
-    uow.transactions.bulk_create.assert_called_once()
-    rows = uow.transactions.bulk_create.call_args[0][0]
-    assert rows[0]["payee"] == "Grocery Store"
-    assert rows[0]["amount"] == -85.50
-    assert rows[0]["account_id"] == 1
-    assert rows[0]["currency"] == "USD"
+    assert uow.transactions.create.call_count == 2
+    row = uow.transactions.create.call_args_list[0].kwargs
+    assert row["payee"] == "Grocery Store"
+    assert row["amount"] == -85.50
+    assert row["account_id"] == 1
+    assert row["currency"] == "USD"
 
 
 async def test_import_all_columns():
@@ -131,10 +131,10 @@ async def test_import_all_columns():
     )
 
     assert result["imported"] == 1
-    rows = uow.transactions.bulk_create.call_args[0][0]
-    assert rows[0]["currency"] == "EUR"
-    assert rows[0]["category_id"] == 10
-    assert rows[0]["notes"] == "Weekly groceries"
+    row = uow.transactions.create.call_args_list[0].kwargs
+    assert row["currency"] == "EUR"
+    assert row["category_id"] == 10
+    assert row["notes"] == "Weekly groceries"
 
 
 async def test_import_currency_override():
@@ -156,8 +156,8 @@ async def test_import_currency_override():
     )
 
     assert result["imported"] == 1
-    rows = uow.transactions.bulk_create.call_args[0][0]
-    assert rows[0]["currency"] == "COP"
+    row = uow.transactions.create.call_args_list[0].kwargs
+    assert row["currency"] == "COP"
 
 
 async def test_import_category_not_found():
@@ -179,8 +179,8 @@ async def test_import_category_not_found():
     )
 
     assert result["imported"] == 1
-    rows = uow.transactions.bulk_create.call_args[0][0]
-    assert rows[0]["category_id"] is None
+    row = uow.transactions.create.call_args_list[0].kwargs
+    assert row["category_id"] is None
 
 
 async def test_import_mixed_valid_invalid():
@@ -274,7 +274,7 @@ async def test_import_headers_only():
 
     assert result["imported"] == 0
     assert result["skipped"] == 0
-    uow.transactions.bulk_create.assert_not_called()
+    uow.transactions.create.assert_not_called()
 
 
 async def test_import_invalid_encoding():
@@ -327,8 +327,8 @@ async def test_import_latin1_encoding():
     )
 
     assert result["imported"] == 1
-    rows = uow.transactions.bulk_create.call_args[0][0]
-    assert rows[0]["payee"] == "Café"
+    row = uow.transactions.create.call_args_list[0].kwargs
+    assert row["payee"] == "Café"
 
 
 async def test_import_closed_account():
@@ -368,8 +368,8 @@ async def test_import_description_alias():
     )
 
     assert result["imported"] == 1
-    rows = uow.transactions.bulk_create.call_args[0][0]
-    assert rows[0]["payee"] == "Coffee Shop"
+    row = uow.transactions.create.call_args_list[0].kwargs
+    assert row["payee"] == "Coffee Shop"
 
 
 async def test_import_memo_alias():
@@ -392,5 +392,5 @@ async def test_import_memo_alias():
     )
 
     assert result["imported"] == 1
-    rows = uow.transactions.bulk_create.call_args[0][0]
-    assert rows[0]["notes"] == "Weekly shopping"
+    row = uow.transactions.create.call_args_list[0].kwargs
+    assert row["notes"] == "Weekly shopping"
