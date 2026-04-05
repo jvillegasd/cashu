@@ -81,16 +81,8 @@ async def get_spending_breakdown(month: date, uow: IUnitOfWork) -> BreakdownOut:
         first_day, last_day
     )
 
-    # Get budgets for the month (bounded query)
-    budget_result = await uow.budgets.find_all(
-        filters=[
-            QueryFilter(field_name="month", operation=eq, value=first_day),
-        ],
-        pagination=PaginationParams(page=1, page_size=100),
-    )
-    budget_by_category: dict[int, float] = {
-        b.category_id: float(b.budgeted) for b in budget_result.items
-    }
+    # Get all budgets for the month as a flat map (no pagination needed)
+    budget_by_category = await uow.budgets.get_budgeted_by_category(first_day)
 
     income_items: list[BreakdownItemOut] = []
     expense_items: list[BreakdownItemOut] = []
