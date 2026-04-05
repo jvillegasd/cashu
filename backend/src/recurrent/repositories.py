@@ -151,6 +151,29 @@ class RecurrentTransactionRepository(TenantableRepository[RecurrentTransaction])
         result = await self._session.execute(stmt)
         return float(result.scalar_one())
 
+    async def find_active_visible(self) -> list[RecurrentTransaction]:
+        """Return active, non-expired recurrents with visible categories.
+
+        Filters in SQL: status=active, not soft-deleted, not expired,
+        category not hidden, category group not hidden. Avoids loading
+        hidden/expired rows that would be discarded in Python.
+        """
+        today = date.today()
+        stmt = (
+            select(RecurrentTransaction)
+            .outerjoin(Category, RecurrentTransaction.category_id == Category.id)
+            .outerjoin(CategoryGroup, Category.category_group_id == CategoryGroup.id)
+            .where(
+                RecurrentTransaction.tenant_id == self._tenant_id,
+                RecurrentTransaction.status == "active",
+                RecurrentTransaction.deleted_at.is_(None),
+                *_not_expired(today),
+                *_not_hidden(),
+            )
+        )
+        result = await self._session.execute(stmt)
+        return list(result.scalars().all())
+
     async def count_by_account(self, account_id: int) -> int:
         """Count non-deleted recurrent items for an account."""
         stmt = select(func.count()).where(

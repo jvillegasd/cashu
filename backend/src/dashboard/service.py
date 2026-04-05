@@ -1,6 +1,5 @@
 from datetime import date, timedelta
 
-from src.constants import BRACKET_OPERATORS
 from src.dashboard.schemas import (
     BreakdownItemOut,
     BreakdownOut,
@@ -9,12 +8,6 @@ from src.dashboard.schemas import (
     UpcomingPaymentOut,
 )
 from src.interfaces import IUnitOfWork
-from src.pagination import PaginationParams
-from src.schemas import QueryFilter
-
-eq = BRACKET_OPERATORS["[eq]"]
-
-UPCOMING_PAYMENTS_PAGE_SIZE = 100
 
 
 def _month_range(month: date) -> tuple[date, date]:
@@ -124,37 +117,19 @@ async def get_spending_breakdown(month: date, uow: IUnitOfWork) -> BreakdownOut:
 async def get_upcoming_payments(uow: IUnitOfWork) -> list[UpcomingPaymentOut]:
     """Return the next 10 upcoming payments within 30 days.
 
-    NOTE: Loads up to UPCOMING_PAYMENTS_PAGE_SIZE (100) active recurrent
-    transactions, then filters in Python (expired, hidden, billing date
-    within range). Billing date computation (anchor_date + cadence) is
-    Python-side logic that cannot be pushed to SQL. If a tenant has more
-    than 100 active recurrents, those beyond the cap won't be considered.
+    Expired, hidden category, and hidden group filtering is done in SQL
+    via find_active_visible(). Only billing date computation stays in
+    Python since it depends on anchor_date + cadence logic.
     """
     from src.recurrent.service import compute_billing_date
 
     today = date.today()
     end_date = today + timedelta(days=30)
 
-    result = await uow.recurrent_transactions.find_all(
-        filters=[
-            QueryFilter(field_name="status", operation=eq, value="active"),
-        ],
-        pagination=PaginationParams(page=1, page_size=UPCOMING_PAYMENTS_PAGE_SIZE),
-    )
+    recurrents = await uow.recurrent_transactions.find_active_visible()
 
     payments = []
-    for r in result.items:
-        if r.end_date and r.end_date < today:
-            continue
-        if r.category and r.category.hidden:
-            continue
-        if (
-            r.category
-            and r.category.category_group
-            and r.category.category_group.hidden
-        ):
-            continue
-
+    for r in recurrents:
         billing = compute_billing_date(r.anchor_date, r.cadence, today)
         if not (today <= billing <= end_date):
             continue
