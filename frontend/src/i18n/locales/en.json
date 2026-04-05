@@ -730,5 +730,78 @@
       "accountCreatedMessage": "You can now sign in.",
       "rateLimited": "Too many attempts. Please wait {{seconds}} seconds."
     }
+  },
+  "admin": {
+    "nav": {
+      "adminPanel": "Admin Panel",
+      "dashboard": "Dashboard",
+      "users": "Users",
+      "roles": "Roles & Permissions",
+      "backToApp": "Back to App"
+    },
+    "metrics": {
+      "title": "System Metrics",
+      "subtitle": "Real-time overview of all system activity.",
+      "totalUsers": "Total Users",
+      "activeUsers": "Active Users",
+      "totalTenants": "Tenants",
+      "totalTransactions": "Transactions",
+      "totalAccounts": "Accounts",
+      "totalBudgets": "Budget Allocations",
+      "userGrowth": "User Growth",
+      "userGrowthSubtitle": "New registrations over time",
+      "recentActivity": "Recent Activity",
+      "recentActivitySubtitle": "Latest system events",
+      "last30days": "Last 30 days",
+      "last60days": "Last 60 days",
+      "last90days": "Last 90 days"
+    },
+    "users": {
+      "title": "User Management",
+      "subtitle": "Manage all users across all tenants.",
+      "createUser": "Create User",
+      "editUser": "Edit User",
+      "deleteUser": "Delete User",
+      "confirmDelete": "Are you sure you want to delete this user? This action can be undone.",
+      "search": "Search users...",
+      "columns": {
+        "name": "Name",
+        "email": "Email",
+        "role": "Role",
+        "tenant": "Workspace",
+        "verified": "Verified",
+        "created": "Created",
+        "actions": "Actions"
+      },
+      "fields": {
+        "fullname": "Full Name",
+        "email": "Email",
+        "password": "Password",
+        "role": "Role",
+        "tenant": "Workspace",
+        "selectRole": "Select a role",
+        "selectTenant": "Select a workspace"
+      },
+      "notVerified": "Not verified",
+      "noTenant": "No workspace"
+    },
+    "roles": {
+      "title": "Roles & Permissions",
+      "subtitle": "Manage roles and their permission assignments.",
+      "createRole": "Create Role",
+      "editRole": "Edit Role",
+      "deleteRole": "Delete Role",
+      "confirmDelete": "Are you sure you want to delete this role?",
+      "protectedRole": "This is a protected system role and cannot be deleted.",
+      "permissions": "Permissions",
+      "noPermissions": "No permissions assigned",
+      "fields": {
+        "name": "Role Name",
+        "detailedName": "Display Name",
+        "description": "Description",
+        "descriptionPlaceholder": "Describe what this role can do..."
+      },
+      "selectRole": "Select a role to manage its permissions"
+    }
   }
 }

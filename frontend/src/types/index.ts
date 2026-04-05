@@ -166,3 +166,66 @@ export interface SpendingBreakdown {
   budgeted: number;
   percentTotal: number;
 }
+
+// Admin types
+export interface AdminMetrics {
+  total_users: number;
+  active_users: number;
+  total_tenants: number;
+  total_transactions: number;
+  total_accounts: number;
+  total_budget_allocations: number;
+}
+
+export interface UserGrowthPoint {
+  date: string;
+  count: number;
+}
+
+export interface RecentActivity {
+  id: number;
+  type: string;
+  description: string;
+  user_name: string;
+  tenant_name: string;
+  created_at: string;
+}
+
+export interface AdminRole {
+  id: number;
+  name: string;
+  detailed_name: string;
+  description: string | null;
+}
+
+export interface AdminPermission {
+  id: number;
+  name: string;
+  description: string | null;
+}
+
+export interface AdminRoleWithPermissions extends AdminRole {
+  permissions: AdminPermission[];
+}
+
+export interface AdminUser {
+  id: number;
+  fullname: string;
+  email: string;
+  role: AdminRole | null;
+  tenant_id: number;
+  tenant_name: string;
+  email_verified_at: string | null;
+  created_at: string;
+  deleted_at: string | null;
+}
+
+export interface PaginatedResponse<T> {
+  items: T[];
+  total: number;
+  page: number;
+  page_size: number;
+  total_pages: number;
+  has_next: boolean;
+  has_prev: boolean;
+}

@@ -5,6 +5,7 @@ from fastapi import FastAPI
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from src.account.router import router as account_router
+from src.admin.router import router as admin_router
 from src.auth.router import router as auth_router
 from src.budget_allocation.router import router as budget_router
 from src.category.router import category_group_router, category_router
@@ -85,6 +86,7 @@ app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)  # type: ignore[arg-type]
 
 app.include_router(auth_router)
+app.include_router(admin_router)
 app.include_router(tenant_router)
 app.include_router(account_router)
 app.include_router(category_group_router)

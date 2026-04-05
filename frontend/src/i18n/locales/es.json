@@ -730,5 +730,78 @@
       "accountCreatedMessage": "Ya puedes iniciar sesion.",
       "rateLimited": "Demasiados intentos. Espera {{seconds}} segundos."
     }
+  },
+  "admin": {
+    "nav": {
+      "adminPanel": "Panel de Admin",
+      "dashboard": "Dashboard",
+      "users": "Usuarios",
+      "roles": "Roles y Permisos",
+      "backToApp": "Volver a la App"
+    },
+    "metrics": {
+      "title": "Métricas del Sistema",
+      "subtitle": "Vista en tiempo real de toda la actividad del sistema.",
+      "totalUsers": "Usuarios Totales",
+      "activeUsers": "Usuarios Activos",
+      "totalTenants": "Espacios de Trabajo",
+      "totalTransactions": "Transacciones",
+      "totalAccounts": "Cuentas",
+      "totalBudgets": "Asignaciones de Presupuesto",
+      "userGrowth": "Crecimiento de Usuarios",
+      "userGrowthSubtitle": "Nuevos registros en el tiempo",
+      "recentActivity": "Actividad Reciente",
+      "recentActivitySubtitle": "Últimos eventos del sistema",
+      "last30days": "Últimos 30 días",
+      "last60days": "Últimos 60 días",
+      "last90days": "Últimos 90 días"
+    },
+    "users": {
+      "title": "Gestión de Usuarios",
+      "subtitle": "Administra todos los usuarios de todos los espacios.",
+      "createUser": "Crear Usuario",
+      "editUser": "Editar Usuario",
+      "deleteUser": "Eliminar Usuario",
+      "confirmDelete": "¿Estás seguro de eliminar este usuario? Esta acción se puede deshacer.",
+      "search": "Buscar usuarios...",
+      "columns": {
+        "name": "Nombre",
+        "email": "Correo",
+        "role": "Rol",
+        "tenant": "Espacio",
+        "verified": "Verificado",
+        "created": "Creado",
+        "actions": "Acciones"
+      },
+      "fields": {
+        "fullname": "Nombre Completo",
+        "email": "Correo",
+        "password": "Contraseña",
+        "role": "Rol",
+        "tenant": "Espacio de Trabajo",
+        "selectRole": "Selecciona un rol",
+        "selectTenant": "Selecciona un espacio"
+      },
+      "notVerified": "No verificado",
+      "noTenant": "Sin espacio"
+    },
+    "roles": {
+      "title": "Roles y Permisos",
+      "subtitle": "Gestiona los roles y sus permisos asignados.",
+      "createRole": "Crear Rol",
+      "editRole": "Editar Rol",
+      "deleteRole": "Eliminar Rol",
+      "confirmDelete": "¿Estás seguro de eliminar este rol?",
+      "protectedRole": "Este es un rol protegido del sistema y no puede eliminarse.",
+      "permissions": "Permisos",
+      "noPermissions": "Sin permisos asignados",
+      "fields": {
+        "name": "Nombre del Rol",
+        "detailedName": "Nombre para Mostrar",
+        "description": "Descripción",
+        "descriptionPlaceholder": "Describe qué puede hacer este rol..."
+      },
+      "selectRole": "Selecciona un rol para gestionar sus permisos"
+    }
   }
 }

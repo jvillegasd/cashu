@@ -38,6 +38,11 @@ export default function proxy(request: NextRequest) {
     return NextResponse.redirect(new URL("/login", request.url));
   }
 
+  // Admin paths: cookie presence checked here, role checked in layout
+  if (pathname.startsWith("/admin")) {
+    return NextResponse.next();
+  }
+
   return NextResponse.next();
 }
 
