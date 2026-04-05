@@ -78,7 +78,7 @@ async def valid_user_reset_password_confirmation(
 
 async def valid_refresh_token(
     uow: UnitOfWorkDependency,
-    refresh_token: str = Cookie(..., alias="refreshToken"),
+    refresh_token: str = Cookie(..., alias="refresh_token"),
 ) -> RefreshTokenOut:
     db_refresh_token = await service.get_refresh_token(refresh_token, uow)
     if not db_refresh_token:

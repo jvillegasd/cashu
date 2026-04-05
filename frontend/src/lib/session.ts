@@ -4,11 +4,9 @@ import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { serverApi } from "@/lib/api-client";
+import { ACCESS_TOKEN_COOKIE, REFRESH_TOKEN_COOKIE } from "@/lib/cookie-names";
 
-export const ACCESS_TOKEN_COOKIE = "access_token";
-export const REFRESH_TOKEN_COOKIE = "refreshToken";
-export const ACCESS_TOKEN_MAX_AGE = 3600; // 1 hour — matches backend JWT expiry
-export const REFRESH_TOKEN_MAX_AGE = 1814400; // 21 days
+export { ACCESS_TOKEN_COOKIE, REFRESH_TOKEN_COOKIE };
 
 interface User {
   id: number;
@@ -19,25 +17,46 @@ interface User {
   email_verified_at: string | null;
 }
 
+function getJwtExp(token: string): number | undefined {
+  try {
+    const payload = JSON.parse(
+      atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))
+    );
+    return typeof payload.exp === "number" ? payload.exp : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 // --- Cookie helpers ---
 
-export async function setAuthCookies(accessToken: string, refreshToken: string) {
+export async function setAuthCookies(
+  accessToken: string,
+  refreshToken: string,
+  refreshTokenMaxAge?: number
+) {
   const cookieStore = await cookies();
+  const isProduction = process.env.NODE_ENV === "production";
+
+  const exp = getJwtExp(accessToken);
+  const accessTokenMaxAge = exp
+    ? exp - Math.floor(Date.now() / 1000)
+    : undefined;
 
   cookieStore.set(ACCESS_TOKEN_COOKIE, accessToken, {
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    secure: isProduction,
     path: "/",
-    maxAge: ACCESS_TOKEN_MAX_AGE,
+    ...(accessTokenMaxAge !== undefined && { maxAge: accessTokenMaxAge }),
   });
 
   cookieStore.set(REFRESH_TOKEN_COOKIE, refreshToken, {
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    secure: isProduction,
     path: "/",
-    maxAge: REFRESH_TOKEN_MAX_AGE,
+    ...(refreshTokenMaxAge !== undefined && { maxAge: refreshTokenMaxAge }),
   });
 }
 
@@ -100,7 +119,7 @@ async function refreshSession(): Promise<boolean> {
   try {
     const response = await serverApi.raw("/auth/tokens", {
       method: "PUT",
-      headers: { Cookie: `refreshToken=${refreshToken}` },
+      headers: { Cookie: `refresh_token=${refreshToken}` },
     });
 
     if (!response.ok) return false;
@@ -109,12 +128,15 @@ async function refreshSession(): Promise<boolean> {
 
     const setCookie = response.headers.get("set-cookie");
     let newRefreshToken = refreshToken;
+    let refreshTokenMaxAge: number | undefined;
     if (setCookie) {
-      const match = setCookie.match(/refreshToken=([^;]+)/);
-      if (match) newRefreshToken = match[1];
+      const tokenMatch = setCookie.match(/refresh_token=([^;]+)/);
+      if (tokenMatch) newRefreshToken = tokenMatch[1];
+      const maxAgeMatch = setCookie.match(/Max-Age=(\d+)/i);
+      if (maxAgeMatch) refreshTokenMaxAge = parseInt(maxAgeMatch[1], 10);
     }
 
-    await setAuthCookies(data.access_token, newRefreshToken);
+    await setAuthCookies(data.access_token, newRefreshToken, refreshTokenMaxAge);
     return true;
   } catch {
     return false;

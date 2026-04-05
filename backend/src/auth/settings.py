@@ -20,7 +20,7 @@ class AuthSettings(BaseSettings):
     JWT_SECRET: str
     JWT_EXP: int = ACCESS_TOKEN_EXP_TIME_IN_SECONDS
 
-    REFRESH_TOKEN_KEY: str = "refreshToken"
+    REFRESH_TOKEN_KEY: str = "refresh_token"
     REFRESH_TOKEN_EXP: int = DAY_IN_SECONDS * 21  # 21 days
 
     RESET_PASSWORD_TOKEN_EXP: int = RESET_PASSWORD_TOKEN_EXP_TIME_IN_SECONDS

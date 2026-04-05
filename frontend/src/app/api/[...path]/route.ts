@@ -1,12 +1,8 @@
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 import { serverApi } from "@/lib/api-client";
-import {
-  ACCESS_TOKEN_COOKIE,
-  REFRESH_TOKEN_COOKIE,
-  ACCESS_TOKEN_MAX_AGE,
-  REFRESH_TOKEN_MAX_AGE,
-} from "@/lib/session";
+import { ACCESS_TOKEN_COOKIE, REFRESH_TOKEN_COOKIE } from "@/lib/cookie-names";
+import { setAuthCookies } from "@/lib/session";
 
 async function proxyRequest(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
@@ -23,7 +19,7 @@ async function proxyRequest(request: NextRequest) {
   }
 
   if (refreshToken) {
-    headers["cookie"] = `refreshToken=${refreshToken}`;
+    headers["cookie"] = `refresh_token=${refreshToken}`;
   }
 
   const contentType = request.headers.get("content-type") || "";
@@ -50,7 +46,7 @@ async function proxyRequest(request: NextRequest) {
   if (backendResponse.status === 401 && refreshToken) {
     const refreshResponse = await serverApi.raw("/auth/tokens", {
       method: "PUT",
-      headers: { Cookie: `refreshToken=${refreshToken}` },
+      headers: { Cookie: `refresh_token=${refreshToken}` },
     });
 
     if (refreshResponse.ok) {
@@ -58,10 +54,13 @@ async function proxyRequest(request: NextRequest) {
       const newAccessToken = refreshData.access_token;
 
       let newRefreshToken = refreshToken;
+      let refreshTokenMaxAge: number | undefined;
       const setCookieHeader = refreshResponse.headers.get("set-cookie");
       if (setCookieHeader) {
-        const match = setCookieHeader.match(/refreshToken=([^;]+)/);
-        if (match) newRefreshToken = match[1];
+        const tokenMatch = setCookieHeader.match(/refresh_token=([^;]+)/);
+        if (tokenMatch) newRefreshToken = tokenMatch[1];
+        const maxAgeMatch = setCookieHeader.match(/Max-Age=(\d+)/i);
+        if (maxAgeMatch) refreshTokenMaxAge = parseInt(maxAgeMatch[1], 10);
       }
 
       // Retry original request with new token
@@ -72,6 +71,8 @@ async function proxyRequest(request: NextRequest) {
         body: body || undefined,
       });
 
+      await setAuthCookies(newAccessToken, newRefreshToken, refreshTokenMaxAge);
+
       const responseBody = await readResponseBody(backendResponse);
       const response = new NextResponse(responseBody, {
         status: backendResponse.status,
@@ -79,22 +80,6 @@ async function proxyRequest(request: NextRequest) {
       });
 
       forwardHeaders(backendResponse, response);
-
-      response.cookies.set(ACCESS_TOKEN_COOKIE, newAccessToken, {
-        httpOnly: true,
-        sameSite: "lax",
-        secure: process.env.NODE_ENV === "production",
-        path: "/",
-        maxAge: ACCESS_TOKEN_MAX_AGE,
-      });
-
-      response.cookies.set(REFRESH_TOKEN_COOKIE, newRefreshToken, {
-        httpOnly: true,
-        sameSite: "lax",
-        secure: process.env.NODE_ENV === "production",
-        path: "/",
-        maxAge: REFRESH_TOKEN_MAX_AGE,
-      });
 
       return response;
     }

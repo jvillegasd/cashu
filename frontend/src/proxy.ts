@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { ACCESS_TOKEN_COOKIE } from "@/lib/cookie-names";
 
 const ENABLE_REGISTRATION = process.env.NEXT_PUBLIC_ENABLE_REGISTRATION === "true";
 
 export default function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  const hasSession = request.cookies.has("access_token");
+  const hasSession = request.cookies.has(ACCESS_TOKEN_COOKIE);
 
   // Block register route when registration is disabled
   if (pathname.startsWith("/register") && !ENABLE_REGISTRATION) {

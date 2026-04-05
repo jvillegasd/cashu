@@ -151,11 +151,11 @@ export default function PrivacyPolicyPage() {
                   <tr className="border-t border-outline-variant/10">
                     <td className="py-2 pr-4 font-mono text-xs">access_token</td>
                     <td className="py-2 pr-4">Authentication session</td>
-                    <td className="py-2 pr-4">1 hour</td>
+                    <td className="py-2 pr-4">1 day</td>
                     <td className="py-2">Yes</td>
                   </tr>
                   <tr className="border-t border-outline-variant/10">
-                    <td className="py-2 pr-4 font-mono text-xs">refreshToken</td>
+                    <td className="py-2 pr-4 font-mono text-xs">refresh_token</td>
                     <td className="py-2 pr-4">Session renewal</td>
                     <td className="py-2 pr-4">21 days</td>
                     <td className="py-2">Yes</td>
