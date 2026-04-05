@@ -1,10 +1,9 @@
 """Data privacy domain Pydantic schemas."""
 
-from datetime import date
 from typing import Optional
 
-from pydantic import ConfigDict
-
+from src.auth.schemas import UserOut, UserSettingOut
+from src.category.schemas import CategoryGroupOut
 from src.schemas import Schema, UTCDatetime
 
 
@@ -29,76 +28,14 @@ class ConsentUpdateIn(Schema):
 # ---------------------------------------------------------------------------
 
 
-class ExportUserSettings(Schema):
-    language: str
-    budget_name: str
-    primary_currency: str
-    supported_currencies: list[str]
-    theme: str
-    base_income: str
-
-
 class ExportProfile(Schema):
-    fullname: str
-    email: str
-    tenant_id: int
-    created_at: UTCDatetime
-    settings: Optional[ExportUserSettings] = None
+    """Wraps UserOut + UserSettingOut for the export profile.json."""
 
-
-class ExportAccount(Schema):
-    model_config = ConfigDict(from_attributes=True)
-
-    name: str
-    type: str
-    balance: float
-    currency: str
-    status: str
-    created_at: UTCDatetime
-
-
-class ExportCategory(Schema):
-    name: str
-    group: Optional[str] = None
-    treat_as_income: bool
-    hidden: bool
-
-
-class ExportCategoryGroup(Schema):
-    model_config = ConfigDict(from_attributes=True)
-
-    name: str
-    treat_as_income: bool
-    hidden: bool
+    user: UserOut
+    settings: Optional[UserSettingOut] = None
 
 
 class ExportCategories(Schema):
-    groups: list[ExportCategoryGroup]
-    categories: list[ExportCategory]
+    """Wraps groups (with nested categories) for the export categories.json."""
 
-
-class ExportBudget(Schema):
-    month: date
-    budgeted: float
-    category: Optional[str] = None
-
-
-class ExportRecurrent(Schema):
-    merchant: str
-    cadence: str
-    expected_amount: float
-    currency: str
-    status: str
-    start_date: date
-    end_date: Optional[date] = None
-    category: Optional[str] = None
-    account: Optional[str] = None
-
-
-class ExportNotification(Schema):
-    title: str
-    message: str
-    category: str
-    type: str
-    is_read: bool
-    created_at: UTCDatetime
+    groups: list[CategoryGroupOut]

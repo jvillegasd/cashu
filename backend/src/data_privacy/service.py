@@ -12,21 +12,17 @@ from src.audit.constants import AuditAction
 from src.audit.schemas import AuditEventIn
 from src.audit.service import log_audit_event
 from src.auth.models import AuthRefreshToken, AuthUser, UserSetting
-from src.data_privacy.schemas import (
-    ExportAccount,
-    ExportBudget,
-    ExportCategories,
-    ExportCategory,
-    ExportCategoryGroup,
-    ExportNotification,
-    ExportProfile,
-    ExportRecurrent,
-    ExportUserSettings,
-)
 from src.budget_allocation.models import Budget
 from src.category.models import Category, CategoryGroup
+from src.account.schemas import AccountOut
+from src.auth.schemas import UserOut, UserSettingOut
+from src.budget_allocation.schemas import BudgetOut
+from src.category.schemas import CategoryGroupOut
 from src.data_privacy.exceptions import ErasurePasswordMismatch
+from src.data_privacy.schemas import ExportCategories, ExportProfile
 from src.interfaces import IUnitOfWork
+from src.notification.schemas import NotificationOut
+from src.recurrent.schemas import RecurrentTransactionOut
 from src.notification.models import Notification
 from src.recurrent.models import RecurrentPayment, RecurrentTransaction
 from src.tenant.models import Tenant, TenantInvitation
@@ -152,58 +148,34 @@ async def export_user_data(
 
     all_results = PaginationParams(page=1, page_size=10000)
 
-    # Gather data from all domains
+    # Gather data from all domains using existing schemas
     user = await uow.auth_users.get_by_id(user_id)
+    user_out = UserOut.model_validate(user, from_attributes=True)
     settings = await uow.user_settings.find_one(filters=[])
-
-    profile = ExportProfile(
-        fullname=user.fullname,
-        email=user.email,
-        tenant_id=user.tenant_id,
-        created_at=user.created_at,
-        settings=ExportUserSettings(
-            language=settings.language,
-            budget_name=settings.budget_name,
-            primary_currency=settings.primary_currency,
-            supported_currencies=settings.supported_currencies,
-            theme=settings.theme,
-            base_income=settings.base_income,
-        )
+    settings_out = (
+        UserSettingOut.model_validate(settings, from_attributes=True)
         if settings
-        else None,
+        else None
     )
+    profile = ExportProfile(user=user_out, settings=settings_out)
 
     accounts_result = await uow.accounts.find_all(pagination=all_results)
     accounts = [
-        ExportAccount.model_validate(a, from_attributes=True)
+        AccountOut.model_validate(a, from_attributes=True)
         for a in accounts_result.items
     ]
 
     groups_result = await uow.category_groups.find_all(pagination=all_results)
-    categories_result = await uow.categories.find_all(pagination=all_results)
     categories_export = ExportCategories(
         groups=[
-            ExportCategoryGroup.model_validate(g, from_attributes=True)
+            CategoryGroupOut.model_validate(g, from_attributes=True)
             for g in groups_result.items
-        ],
-        categories=[
-            ExportCategory(
-                name=c.name,
-                group=c.category_group.name if c.category_group else None,
-                treat_as_income=c.treat_as_income,
-                hidden=c.hidden,
-            )
-            for c in categories_result.items
         ],
     )
 
     budgets_result = await uow.budgets.find_all(pagination=all_results)
     budgets = [
-        ExportBudget(
-            month=b.month,
-            budgeted=float(b.budgeted),
-            category=b.category.name if b.category else None,
-        )
+        BudgetOut.model_validate(b, from_attributes=True)
         for b in budgets_result.items
     ]
 
@@ -211,21 +183,11 @@ async def export_user_data(
         pagination=all_results
     )
     recurrents = [
-        ExportRecurrent(
-            merchant=r.merchant,
-            cadence=r.cadence,
-            expected_amount=float(r.expected_amount),
-            currency=r.currency,
-            status=r.status,
-            start_date=r.start_date,
-            end_date=r.end_date,
-            category=r.category.name if r.category else None,
-            account=r.account.name if r.account else None,
-        )
+        RecurrentTransactionOut.model_validate(r, from_attributes=True)
         for r in recurrents_result.items
     ]
 
-    # Transactions as CSV (no Pydantic needed — flat row output)
+    # Transactions as CSV (flat row output)
     txn_result = await uow.transactions.find_all(
         pagination=all_results, sort_by="date", sort_order="desc"
     )
@@ -249,14 +211,7 @@ async def export_user_data(
 
     notifications_result = await uow.notifications.find_all(pagination=all_results)
     notifications = [
-        ExportNotification(
-            title=n.title,
-            message=n.message,
-            category=n.category,
-            type=n.type,
-            is_read=n.is_read,
-            created_at=n.created_at,
-        )
+        NotificationOut.model_validate(n, from_attributes=True)
         for n in notifications_result.items
     ]
 
