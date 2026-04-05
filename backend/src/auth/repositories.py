@@ -1,6 +1,7 @@
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from src.auth.models import AuthRefreshToken, AuthUser, UserSetting
 from src.constants import BRACKET_OPERATORS
@@ -135,6 +136,16 @@ class AuthUserRepository(BaseRepository[AuthUser]):
         return await self.find_all(filters=filters, pagination=params)
 
 
+    async def count_by_tenant(self, tenant_id: int) -> int:
+        """Count non-deleted users in a tenant."""
+        stmt = select(func.count()).where(
+            AuthUser.tenant_id == tenant_id,
+            AuthUser.deleted_at.is_(None),
+        )
+        result = await self._session.execute(stmt)
+        return result.scalar_one()
+
+
 class UserSettingRepository(BaseRepository[UserSetting]):
     def __init__(self, session: AsyncSession):
         super().__init__(UserSetting, session)
@@ -148,6 +159,14 @@ class UserSettingRepository(BaseRepository[UserSetting]):
             )
         ]
         return await self.find_one(filters=filters)
+
+
+    async def hard_delete_by_user_id(self, user_id: int) -> int:
+        """Hard-delete all settings for a user."""
+        stmt = delete(UserSetting).where(UserSetting.user_id == user_id)
+        result = await self._session.execute(stmt)
+        await self._session.flush()
+        return result.rowcount  # type: ignore[attr-defined, no-any-return]
 
 
 class AuthRefreshTokenRepository(BaseRepository[AuthRefreshToken]):
@@ -254,3 +273,10 @@ class AuthRefreshTokenRepository(BaseRepository[AuthRefreshToken]):
             sort_order="desc",
         )
         return result.items
+
+    async def hard_delete_by_user_id(self, user_id: int) -> int:
+        """Hard-delete all refresh tokens for a user."""
+        stmt = delete(AuthRefreshToken).where(AuthRefreshToken.user_id == user_id)
+        result = await self._session.execute(stmt)
+        await self._session.flush()
+        return result.rowcount  # type: ignore[attr-defined, no-any-return]

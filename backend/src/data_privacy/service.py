@@ -7,14 +7,10 @@ import zipfile
 from datetime import UTC, date, datetime
 from typing import Optional
 
-from sqlalchemy import delete
+from src.account.schemas import AccountOut
 from src.audit.constants import AuditAction
 from src.audit.schemas import AuditEventIn
 from src.audit.service import log_audit_event
-from src.auth.models import AuthRefreshToken, AuthUser, UserSetting
-from src.budget_allocation.models import Budget
-from src.category.models import Category, CategoryGroup
-from src.account.schemas import AccountOut
 from src.auth.schemas import UserOut, UserSettingOut
 from src.budget_allocation.schemas import BudgetOut
 from src.category.schemas import CategoryGroupOut
@@ -23,10 +19,6 @@ from src.data_privacy.schemas import ExportCategories, ExportProfile
 from src.interfaces import IUnitOfWork
 from src.notification.schemas import NotificationOut
 from src.recurrent.schemas import RecurrentTransactionOut
-from src.notification.models import Notification
-from src.recurrent.models import RecurrentPayment, RecurrentTransaction
-from src.tenant.models import Tenant, TenantInvitation
-from src.transaction.models import Transaction
 
 logger = logging.getLogger(__name__)
 
@@ -52,7 +44,6 @@ async def erase_user_data(
         raise ErasurePasswordMismatch()
 
     tenant_id = user.tenant_id
-    session = uow.auth_users._session  # noqa: SLF001
 
     # Log audit event BEFORE deletion (with anonymized reference)
     await log_audit_event(
@@ -69,67 +60,25 @@ async def erase_user_data(
     )
 
     # Hard delete all tenant-scoped data in FK dependency order
-    # 1. RecurrentPayments (depends on Transaction + RecurrentTransaction)
-    await session.execute(
-        delete(RecurrentPayment).where(RecurrentPayment.tenant_id == tenant_id)
-    )
-
-    # 2. Transactions (depends on Account, Category, RecurrentTransaction)
-    await session.execute(delete(Transaction).where(Transaction.tenant_id == tenant_id))
-
-    # 3. Budgets (depends on Category)
-    await session.execute(delete(Budget).where(Budget.tenant_id == tenant_id))
-
-    # 4. RecurrentTransactions (depends on Category, Account)
-    await session.execute(
-        delete(RecurrentTransaction).where(RecurrentTransaction.tenant_id == tenant_id)
-    )
-
-    # 5. Categories (depends on CategoryGroup)
-    await session.execute(delete(Category).where(Category.tenant_id == tenant_id))
-
-    # 6. CategoryGroups
-    await session.execute(
-        delete(CategoryGroup).where(CategoryGroup.tenant_id == tenant_id)
-    )
-
-    # 7. Accounts (referenced by Transaction — already deleted above)
-    from src.account.models import Account
-
-    await session.execute(delete(Account).where(Account.tenant_id == tenant_id))
-
-    # 8. TenantInvitations
-    await session.execute(
-        delete(TenantInvitation).where(TenantInvitation.tenant_id == tenant_id)
-    )
-
-    # 9. Notifications
-    await session.execute(
-        delete(Notification).where(Notification.tenant_id == tenant_id)
-    )
+    await uow.recurrent_payments.hard_delete_all()
+    await uow.transactions.hard_delete_all()
+    await uow.budgets.hard_delete_all()
+    await uow.recurrent_transactions.hard_delete_all()
+    await uow.categories.hard_delete_all()
+    await uow.category_groups.hard_delete_all()
+    await uow.accounts.hard_delete_all()
+    await uow.tenant_invitations.hard_delete_all()
+    await uow.notifications.hard_delete_all()
 
     # Hard delete user-scoped data
-    # 10. UserSettings
-    await session.execute(delete(UserSetting).where(UserSetting.user_id == user_id))
+    await uow.user_settings.hard_delete_by_user_id(user_id)
+    await uow.auth_refresh_tokens.hard_delete_by_user_id(user_id)
+    await uow.auth_users.hard_delete_by_id(user_id)
 
-    # 11. RefreshTokens
-    await session.execute(
-        delete(AuthRefreshToken).where(AuthRefreshToken.user_id == user_id)
-    )
+    # Delete tenant if no more members
+    if await uow.auth_users.count_by_tenant(tenant_id) == 0:
+        await uow.tenants.hard_delete_by_id(tenant_id)
 
-    # 12. AuthUser
-    await session.execute(delete(AuthUser).where(AuthUser.id == user_id))
-
-    # 13. Delete tenant if no more members
-    from sqlalchemy import func, select
-
-    remaining_users = await session.execute(
-        select(func.count()).where(AuthUser.tenant_id == tenant_id)
-    )
-    if remaining_users.scalar_one() == 0:
-        await session.execute(delete(Tenant).where(Tenant.id == tenant_id))
-
-    await session.flush()
     logger.info("GDPR erasure completed for tenant_id=%s", tenant_id)
 
 
@@ -175,8 +124,7 @@ async def export_user_data(
 
     budgets_result = await uow.budgets.find_all(pagination=all_results)
     budgets = [
-        BudgetOut.model_validate(b, from_attributes=True)
-        for b in budgets_result.items
+        BudgetOut.model_validate(b, from_attributes=True) for b in budgets_result.items
     ]
 
     recurrents_result = await uow.recurrent_transactions.find_all(
