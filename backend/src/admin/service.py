@@ -31,7 +31,6 @@ from src.schemas import QueryFilter
 from src.security.models import SecurityRole
 from src.security.schemas import PermissionOut
 
-
 # ---------------------------------------------------------------------------
 # Metrics
 # ---------------------------------------------------------------------------
@@ -40,34 +39,52 @@ from src.security.schemas import PermissionOut
 async def get_admin_metrics(uow: IUnitOfWork) -> AdminMetricsOut:
     session = uow.session
 
-    total_users = await session.scalar(
-        text("SELECT COUNT(*) FROM auth_user WHERE deleted_at IS NULL")
-    ) or 0
+    total_users = (
+        await session.scalar(
+            text("SELECT COUNT(*) FROM auth_user WHERE deleted_at IS NULL")
+        )
+        or 0
+    )
 
     thirty_days_ago = datetime.now(timezone.utc) - timedelta(days=30)
-    active_users = await session.scalar(
-        text(
-            "SELECT COUNT(DISTINCT au.id) FROM auth_user au "
-            "WHERE au.deleted_at IS NULL AND au.created_at >= :cutoff"
-        ),
-        {"cutoff": thirty_days_ago},
-    ) or 0
+    active_users = (
+        await session.scalar(
+            text(
+                "SELECT COUNT(DISTINCT au.id) FROM auth_user au "
+                "WHERE au.deleted_at IS NULL AND au.created_at >= :cutoff"
+            ),
+            {"cutoff": thirty_days_ago},
+        )
+        or 0
+    )
 
-    total_tenants = await session.scalar(
-        text("SELECT COUNT(*) FROM tenant WHERE deleted_at IS NULL")
-    ) or 0
+    total_tenants = (
+        await session.scalar(
+            text("SELECT COUNT(*) FROM tenant WHERE deleted_at IS NULL")
+        )
+        or 0
+    )
 
-    total_transactions = await session.scalar(
-        text("SELECT COUNT(*) FROM transaction WHERE deleted_at IS NULL")
-    ) or 0
+    total_transactions = (
+        await session.scalar(
+            text("SELECT COUNT(*) FROM transaction WHERE deleted_at IS NULL")
+        )
+        or 0
+    )
 
-    total_accounts = await session.scalar(
-        text("SELECT COUNT(*) FROM account WHERE deleted_at IS NULL")
-    ) or 0
+    total_accounts = (
+        await session.scalar(
+            text("SELECT COUNT(*) FROM account WHERE deleted_at IS NULL")
+        )
+        or 0
+    )
 
-    total_budget_allocations = await session.scalar(
-        text("SELECT COUNT(*) FROM budget WHERE deleted_at IS NULL")
-    ) or 0
+    total_budget_allocations = (
+        await session.scalar(
+            text("SELECT COUNT(*) FROM budget WHERE deleted_at IS NULL")
+        )
+        or 0
+    )
 
     return AdminMetricsOut(
         total_users=int(total_users),
@@ -95,8 +112,7 @@ async def get_user_growth(uow: IUnitOfWork, days: int = 30) -> list[UserGrowthPo
     )
 
     return [
-        UserGrowthPointOut(date=str(row.date), count=int(row.count))
-        for row in rows
+        UserGrowthPointOut(date=str(row.date), count=int(row.count)) for row in rows
     ]
 
 
@@ -236,9 +252,7 @@ async def update_user(
     return await _build_admin_user_out(updated, uow)
 
 
-async def delete_user(
-    uow: IUnitOfWork, user_id: int, current_user_id: int
-) -> None:
+async def delete_user(uow: IUnitOfWork, user_id: int, current_user_id: int) -> None:
     if user_id == current_user_id:
         raise CannotDeleteOwnAccount()
 
@@ -329,9 +343,7 @@ async def list_permissions(uow: IUnitOfWork) -> list[PermissionOut]:
     return [PermissionOut.model_validate(p) for p in result.items]
 
 
-async def assign_permission(
-    uow: IUnitOfWork, role_id: int, permission_id: int
-) -> None:
+async def assign_permission(uow: IUnitOfWork, role_id: int, permission_id: int) -> None:
     role = await uow.security_roles.get_by_id(role_id)
     if not role:
         raise AdminRoleNotFound()
@@ -352,9 +364,7 @@ async def assign_permission(
     )
 
 
-async def revoke_permission(
-    uow: IUnitOfWork, role_id: int, permission_id: int
-) -> None:
+async def revoke_permission(uow: IUnitOfWork, role_id: int, permission_id: int) -> None:
     role = await uow.security_roles.get_by_id(role_id)
     if not role:
         raise AdminRoleNotFound()

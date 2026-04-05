@@ -14,7 +14,9 @@ class AdminMetricsOut(Schema):
     total_tenants: int = Field(description="Total non-deleted tenants")
     total_transactions: int = Field(description="Total non-deleted transactions")
     total_accounts: int = Field(description="Total non-deleted accounts")
-    total_budget_allocations: int = Field(description="Total non-deleted budget allocations")
+    total_budget_allocations: int = Field(
+        description="Total non-deleted budget allocations"
+    )
 
 
 class UserGrowthPointOut(Schema):

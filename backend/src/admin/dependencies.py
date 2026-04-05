@@ -1,4 +1,3 @@
-
 from fastapi import Depends
 from src.admin.constants import (
     CREATE_USER_PERMISSION,

@@ -135,7 +135,9 @@ async def delete_user(
     uow: UnitOfWorkDependency,
     current_user: JWTData = Depends(parse_jwt_user_data),
 ) -> None:
-    await service.delete_user(uow, user_id=user_id, current_user_id=current_user.user_id)
+    await service.delete_user(
+        uow, user_id=user_id, current_user_id=current_user.user_id
+    )
 
 
 # ---------------------------------------------------------------------------
