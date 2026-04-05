@@ -677,7 +677,9 @@
     },
     "footer": {
       "copy": "© {{year}} Cashu. All rights reserved.",
-      "tagline": "Financial clarity through structured design."
+      "tagline": "Financial clarity through structured design.",
+      "privacyPolicy": "Privacy Policy",
+      "terms": "Terms of Service"
     }
   },
   "auth": {
@@ -711,8 +713,10 @@
       "submitting": "Creating...",
       "hasAccount": "Already have an account?",
       "signIn": "Sign in",
-      "acceptPrivacyPolicy": "I accept the Privacy Policy",
-      "acceptTerms": "I accept the Terms of Service",
+      "acceptPrivacyPolicy": "I accept the",
+      "privacyPolicyLink": "Privacy Policy",
+      "acceptTerms": "I accept the",
+      "termsLink": "Terms of Service",
       "consentRequired": "You must accept the Privacy Policy and Terms of Service.",
       "passwordRequirements": "Password must contain:",
       "passwordMinLength": "At least 8 characters",

@@ -203,7 +203,10 @@ export default function RegisterPage() {
               className="mt-0.5 w-4 h-4 accent-primary shrink-0"
             />
             <span className="text-sm text-on-surface">
-              {t("auth.register.acceptPrivacyPolicy")}
+              {t("auth.register.acceptPrivacyPolicy")}{" "}
+              <Link href="/privacy" target="_blank" className="text-primary font-medium hover:underline">
+                {t("auth.register.privacyPolicyLink")}
+              </Link>
             </span>
           </label>
           <label className="flex items-start gap-3 bg-surface-container-low rounded-lg p-4 cursor-pointer">
@@ -214,7 +217,10 @@ export default function RegisterPage() {
               className="mt-0.5 w-4 h-4 accent-primary shrink-0"
             />
             <span className="text-sm text-on-surface">
-              {t("auth.register.acceptTerms")}
+              {t("auth.register.acceptTerms")}{" "}
+              <Link href="/terms" target="_blank" className="text-primary font-medium hover:underline">
+                {t("auth.register.termsLink")}
+              </Link>
             </span>
           </label>
           {consentError && (

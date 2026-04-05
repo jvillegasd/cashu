@@ -487,9 +487,17 @@ export function LandingContent() {
             </p>
           </div>
           <div className="flex items-center justify-between pt-6">
-            <span className="text-sm text-on-surface-variant">
-              {t("landing.footer.copy", { year: new Date().getFullYear() })}
-            </span>
+            <div className="flex items-center gap-4">
+              <span className="text-sm text-on-surface-variant">
+                {t("landing.footer.copy", { year: new Date().getFullYear() })}
+              </span>
+              <a href="/privacy" className="text-xs text-on-surface-variant hover:text-on-surface transition-colors">
+                {t("landing.footer.privacyPolicy")}
+              </a>
+              <a href="/terms" className="text-xs text-on-surface-variant hover:text-on-surface transition-colors">
+                {t("landing.footer.terms")}
+              </a>
+            </div>
             <div className="flex items-center gap-4">
               <LanguageSwitcher />
               <ThemeToggleCompact />
