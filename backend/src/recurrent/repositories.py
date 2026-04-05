@@ -121,6 +121,36 @@ class RecurrentTransactionRepository(TenantableRepository[RecurrentTransaction])
         result = await self._session.execute(stmt)
         return result.scalar_one()  # type: ignore[no-any-return]
 
+    async def get_projected_income(self) -> float:
+        """Sum of abs(expected_amount) for active, visible, non-expired income recurrents."""
+        today = date.today()
+        is_income = case(
+            (Category.treat_as_income.is_(True), True),
+            (CategoryGroup.treat_as_income.is_(True), True),
+            else_=False,
+        )
+
+        stmt = (
+            select(
+                func.coalesce(
+                    func.sum(func.abs(RecurrentTransaction.expected_amount)),
+                    Decimal(0),
+                )
+            )
+            .outerjoin(Category, RecurrentTransaction.category_id == Category.id)
+            .outerjoin(CategoryGroup, Category.category_group_id == CategoryGroup.id)
+            .where(
+                RecurrentTransaction.tenant_id == self._tenant_id,
+                RecurrentTransaction.status == "active",
+                RecurrentTransaction.deleted_at.is_(None),
+                is_income,
+                *_not_hidden(),
+                *_not_expired(today),
+            )
+        )
+        result = await self._session.execute(stmt)
+        return float(result.scalar_one())
+
     async def count_by_account(self, account_id: int) -> int:
         """Count non-deleted recurrent items for an account."""
         stmt = select(func.count()).where(

@@ -37,24 +37,9 @@ async def get_period_summary(month: date, uow: IUnitOfWork) -> PeriodSummaryOut:
         first_day, last_day
     )
 
-    # Get projected income from active recurrent transactions (small set)
-    recurrent_result = await uow.recurrent_transactions.find_all(
-        filters=[
-            QueryFilter(field_name="status", operation=eq, value="active"),
-        ],
-        pagination=PaginationParams(page=1, page_size=UPCOMING_PAYMENTS_PAGE_SIZE),
-    )
-    recurrents = recurrent_result.items
-
+    # Get projected income via SQL aggregation
     income_earned = totals.income
-    income_projected = sum(
-        abs(float(r.expected_amount))
-        for r in recurrents
-        if r.category
-        and r.category.treat_as_income
-        and not r.category.hidden
-        and not (r.category.category_group and r.category.category_group.hidden)
-    )
+    income_projected = await uow.recurrent_transactions.get_projected_income()
     if income_projected == 0:
         income_projected = income_earned
     income_remaining = income_projected - income_earned
