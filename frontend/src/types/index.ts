@@ -154,6 +154,12 @@ export interface Notification {
   createdAt: string;
 }
 
+export interface ConsentStatus {
+  privacyPolicyAcceptedAt: string | null;
+  termsAcceptedAt: string | null;
+  privacyPolicyVersion: string | null;
+}
+
 export interface SpendingBreakdown {
   category: string;
   actual: number;

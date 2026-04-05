@@ -1,21 +1,22 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { ACCESS_TOKEN_COOKIE } from "@/lib/cookie-names";
 
 const ENABLE_REGISTRATION = process.env.NEXT_PUBLIC_ENABLE_REGISTRATION === "true";
 
 export default function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  const hasSession = request.cookies.has("access_token");
+  const hasSession = request.cookies.has(ACCESS_TOKEN_COOKIE);
 
   // Block register route when registration is disabled
   if (pathname.startsWith("/register") && !ENABLE_REGISTRATION) {
     return NextResponse.redirect(new URL("/login", request.url));
   }
 
-  // Public paths — landing page, login, register
+  // Public paths — landing page, login, register, legal pages
   const publicPaths = ENABLE_REGISTRATION
-    ? ["/login", "/register"]
-    : ["/login"];
+    ? ["/login", "/register", "/privacy", "/terms"]
+    : ["/login", "/privacy", "/terms"];
 
   if (publicPaths.some((p) => pathname.startsWith(p))) {
     if (hasSession) {

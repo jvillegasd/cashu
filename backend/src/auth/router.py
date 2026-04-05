@@ -211,7 +211,7 @@ async def refresh_tokens(
 async def logout_user(
     response: Response,
     uow: UnitOfWorkDependency,
-    refresh_token: str = Cookie(None, alias="refreshToken"),
+    refresh_token: str = Cookie(None, alias="refresh_token"),
 ) -> None:
     if refresh_token:
         try:

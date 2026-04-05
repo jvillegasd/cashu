@@ -1,14 +1,16 @@
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 import { serverApi } from "@/lib/api-client";
+import { ACCESS_TOKEN_COOKIE, REFRESH_TOKEN_COOKIE } from "@/lib/cookie-names";
+import { setAuthCookies } from "@/lib/session";
 
 async function proxyRequest(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   const backendPath = pathname.replace(/^\/api/, "") + search;
 
   const cookieStore = await cookies();
-  const accessToken = cookieStore.get("access_token")?.value;
-  const refreshToken = cookieStore.get("refreshToken")?.value;
+  const accessToken = cookieStore.get(ACCESS_TOKEN_COOKIE)?.value;
+  const refreshToken = cookieStore.get(REFRESH_TOKEN_COOKIE)?.value;
 
   const headers: Record<string, string> = {};
 
@@ -17,7 +19,7 @@ async function proxyRequest(request: NextRequest) {
   }
 
   if (refreshToken) {
-    headers["cookie"] = `refreshToken=${refreshToken}`;
+    headers["cookie"] = `refresh_token=${refreshToken}`;
   }
 
   const contentType = request.headers.get("content-type") || "";
@@ -44,7 +46,7 @@ async function proxyRequest(request: NextRequest) {
   if (backendResponse.status === 401 && refreshToken) {
     const refreshResponse = await serverApi.raw("/auth/tokens", {
       method: "PUT",
-      headers: { Cookie: `refreshToken=${refreshToken}` },
+      headers: { Cookie: `refresh_token=${refreshToken}` },
     });
 
     if (refreshResponse.ok) {
@@ -52,10 +54,13 @@ async function proxyRequest(request: NextRequest) {
       const newAccessToken = refreshData.access_token;
 
       let newRefreshToken = refreshToken;
+      let refreshTokenMaxAge: number | undefined;
       const setCookieHeader = refreshResponse.headers.get("set-cookie");
       if (setCookieHeader) {
-        const match = setCookieHeader.match(/refreshToken=([^;]+)/);
-        if (match) newRefreshToken = match[1];
+        const tokenMatch = setCookieHeader.match(/refresh_token=([^;]+)/);
+        if (tokenMatch) newRefreshToken = tokenMatch[1];
+        const maxAgeMatch = setCookieHeader.match(/Max-Age=(\d+)/i);
+        if (maxAgeMatch) refreshTokenMaxAge = parseInt(maxAgeMatch[1], 10);
       }
 
       // Retry original request with new token
@@ -66,29 +71,15 @@ async function proxyRequest(request: NextRequest) {
         body: body || undefined,
       });
 
-      const responseBody = await backendResponse.text();
+      await setAuthCookies(newAccessToken, newRefreshToken, refreshTokenMaxAge);
+
+      const responseBody = await readResponseBody(backendResponse);
       const response = new NextResponse(responseBody, {
         status: backendResponse.status,
         statusText: backendResponse.statusText,
       });
 
       forwardHeaders(backendResponse, response);
-
-      response.cookies.set("access_token", newAccessToken, {
-        httpOnly: true,
-        sameSite: "lax",
-        secure: process.env.NODE_ENV === "production",
-        path: "/",
-        maxAge: 86400,
-      });
-
-      response.cookies.set("refreshToken", newRefreshToken, {
-        httpOnly: true,
-        sameSite: "lax",
-        secure: process.env.NODE_ENV === "production",
-        path: "/",
-        maxAge: 1814400,
-      });
 
       return response;
     }
@@ -98,7 +89,7 @@ async function proxyRequest(request: NextRequest) {
     return new NextResponse(null, { status: 204 });
   }
 
-  const responseBody = await backendResponse.text();
+  const responseBody = await readResponseBody(backendResponse);
   const response = new NextResponse(responseBody, {
     status: backendResponse.status,
     statusText: backendResponse.statusText,
@@ -107,6 +98,18 @@ async function proxyRequest(request: NextRequest) {
   forwardHeaders(backendResponse, response);
 
   return response;
+}
+
+function isBinaryResponse(response: Response): boolean {
+  const ct = response.headers.get("content-type") || "";
+  return ct.includes("application/zip") || ct.includes("application/octet-stream");
+}
+
+async function readResponseBody(response: Response): Promise<BodyInit> {
+  if (isBinaryResponse(response)) {
+    return await response.arrayBuffer();
+  }
+  return await response.text();
 }
 
 function forwardHeaders(from: Response, to: NextResponse) {

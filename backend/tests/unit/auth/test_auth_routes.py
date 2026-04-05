@@ -199,7 +199,7 @@ class TestAuthRoutes:
         ):
             response = test_client.put(
                 "/auth/tokens",
-                cookies={"refreshToken": sample_refresh_token.refresh_token},
+                cookies={"refresh_token": sample_refresh_token.refresh_token},
             )
 
             assert response.status_code == status.HTTP_201_CREATED
@@ -229,7 +229,7 @@ class TestAuthRoutes:
             "src.auth.router.valid_refresh_token", side_effect=RefreshTokenNotValid()
         ):
             response = test_client.put(
-                "/auth/tokens", cookies={"refreshToken": "invalid_token"}
+                "/auth/tokens", cookies={"refresh_token": "invalid_token"}
             )
 
             assert response.status_code == status.HTTP_401_UNAUTHORIZED
@@ -257,7 +257,7 @@ class TestAuthRoutes:
         ):
             response = test_client.delete(
                 "/auth/tokens",
-                cookies={"refreshToken": sample_refresh_token.refresh_token},
+                cookies={"refresh_token": sample_refresh_token.refresh_token},
             )
 
             assert response.status_code == status.HTTP_204_NO_CONTENT
@@ -270,7 +270,7 @@ class TestAuthRoutes:
     ):
         """Test logout with invalid refresh token still clears cookie."""
         response = test_client.delete(
-            "/auth/tokens", cookies={"refreshToken": "invalid_token"}
+            "/auth/tokens", cookies={"refresh_token": "invalid_token"}
         )
 
         assert response.status_code == status.HTTP_204_NO_CONTENT
@@ -561,7 +561,7 @@ class TestAuthRouteEdgeCases:
         ):
             response = test_client.put(
                 "/auth/tokens",
-                cookies={"refreshToken": sample_refresh_token.refresh_token},
+                cookies={"refresh_token": sample_refresh_token.refresh_token},
             )
 
             assert response.status_code == status.HTTP_201_CREATED
@@ -592,7 +592,7 @@ class TestAuthRouteEdgeCases:
             patch(
                 "src.auth.router.utils.get_refresh_token_cookie_settings",
                 return_value={
-                    "key": "refreshToken",
+                    "key": "refresh_token",
                     "value": sample_refresh_token.refresh_token,
                 },
             ),
@@ -605,7 +605,7 @@ class TestAuthRouteEdgeCases:
 
             assert response.status_code == status.HTTP_200_OK
             # Check that cookie is set in response
-            assert "refreshToken" in response.cookies
+            assert "refresh_token" in response.cookies
 
     @pytest.mark.asyncio
     async def test_cookie_handling_in_logout(
@@ -623,13 +623,13 @@ class TestAuthRouteEdgeCases:
             patch(
                 "src.auth.router.utils.get_refresh_token_cookie_settings",
                 return_value={
-                    "key": "refreshToken",
+                    "key": "refresh_token",
                 },
             ),
         ):
             response = test_client.delete(
                 "/auth/tokens",
-                cookies={"refreshToken": sample_refresh_token.refresh_token},
+                cookies={"refresh_token": sample_refresh_token.refresh_token},
             )
 
             assert response.status_code == status.HTTP_204_NO_CONTENT

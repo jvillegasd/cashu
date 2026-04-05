@@ -30,6 +30,11 @@ export async function login(
       body: JSON.stringify({ email, password }),
     });
 
+    if (response.status === 429) {
+      const retryAfter = response.headers.get("retry-after") || "60";
+      return { error: `Too many login attempts. Please try again in ${retryAfter} seconds.` };
+    }
+
     if (!response.ok) {
       return { error: "Invalid email or password" };
     }
@@ -38,12 +43,15 @@ export async function login(
 
     const setCookie = response.headers.get("set-cookie");
     let refreshToken = data.refresh_token;
+    let refreshTokenMaxAge: number | undefined;
     if (setCookie) {
-      const match = setCookie.match(/refreshToken=([^;]+)/);
-      if (match) refreshToken = match[1];
+      const tokenMatch = setCookie.match(/refresh_token=([^;]+)/);
+      if (tokenMatch) refreshToken = tokenMatch[1];
+      const maxAgeMatch = setCookie.match(/Max-Age=(\d+)/i);
+      if (maxAgeMatch) refreshTokenMaxAge = parseInt(maxAgeMatch[1], 10);
     }
 
-    await setAuthCookies(data.access_token, refreshToken);
+    await setAuthCookies(data.access_token, refreshToken, refreshTokenMaxAge);
   } catch {
     return { error: "Something went wrong. Please try again." };
   }
@@ -60,7 +68,7 @@ export async function logout(): Promise<void> {
       method: "DELETE",
       headers: {
         ...(accessToken && { Authorization: `Bearer ${accessToken}` }),
-        Cookie: `refreshToken=${refreshToken || ""}`,
+        Cookie: `refresh_token=${refreshToken || ""}`,
       },
     });
   } catch {

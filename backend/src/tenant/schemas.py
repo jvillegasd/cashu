@@ -1,8 +1,10 @@
 """Tenant-related Pydantic schemas."""
 
+import re
 from typing import Optional
 
 from pydantic import ConfigDict, EmailStr, Field, field_validator
+from src.auth.schemas import STRONG_PASSWORD_PATTERN
 from src.schemas import Schema, UTCDatetime, sanitize_input
 
 
@@ -50,6 +52,17 @@ class TenantWithUserCreateIn(Schema):
     user_password: str = Field(
         min_length=8, max_length=128, description="User's password"
     )
+
+    @field_validator("user_password", mode="after")
+    @classmethod
+    def validate_password_strength(cls, password: str) -> str:
+        if not re.match(STRONG_PASSWORD_PATTERN, password):
+            raise ValueError(
+                "Password must contain at least one uppercase letter, one lowercase letter, "
+                "one digit, and one special character."
+            )
+        return password
+
     accept_privacy_policy: bool = Field(
         default=False, description="User accepts the privacy policy"
     )
