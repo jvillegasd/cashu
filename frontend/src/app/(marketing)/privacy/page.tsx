@@ -161,7 +161,7 @@ export default function PrivacyPolicyPage() {
                     <td className="py-2">Yes</td>
                   </tr>
                   <tr className="border-t border-outline-variant/10">
-                    <td className="py-2 pr-4 font-mono text-xs">cashu_theme</td>
+                    <td className="py-2 pr-4 font-mono text-xs">cashu-theme</td>
                     <td className="py-2 pr-4">Theme preference</td>
                     <td className="py-2 pr-4">1 year</td>
                     <td className="py-2">No</td>
@@ -173,7 +173,7 @@ export default function PrivacyPolicyPage() {
             <h3 className="text-sm font-semibold text-on-surface mt-4">Local Storage</h3>
             <List items={[
               "cashu-language — Your language preference (English or Spanish)",
-              "cashu_theme — Your theme preference (light, dark, or system)",
+              "cashu-theme — Your theme preference (light, dark, or system)",
             ]} />
             <P>
               We do not use any tracking cookies, advertising cookies, or third-party analytics cookies.

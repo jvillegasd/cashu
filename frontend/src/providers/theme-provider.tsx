@@ -9,7 +9,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       defaultTheme="system"
       enableSystem
       disableTransitionOnChange
-      storageKey="cashu_theme"
+      storageKey="cashu-theme"
     >
       {children}
     </NextThemesProvider>
