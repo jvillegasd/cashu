@@ -30,6 +30,7 @@ services:
       - /app/.next
     environment:
       - BACKEND_URL=http://backend:8000
+      - NEXT_PUBLIC_ENABLE_REGISTRATION=true
     depends_on:
       - backend
     networks:
