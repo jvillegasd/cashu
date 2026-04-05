@@ -20,6 +20,7 @@ interface ImportDialogProps {
 }
 
 const ACCEPTED_TYPES = [".csv"];
+// Intentionally stricter than backend (10MB) for faster client-side feedback
 const MAX_SIZE = 5 * 1024 * 1024; // 5MB
 
 function formatFileSize(bytes: number): string {

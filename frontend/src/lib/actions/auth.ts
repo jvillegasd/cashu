@@ -30,6 +30,11 @@ export async function login(
       body: JSON.stringify({ email, password }),
     });
 
+    if (response.status === 429) {
+      const retryAfter = response.headers.get("retry-after") || "60";
+      return { error: `Too many login attempts. Please try again in ${retryAfter} seconds.` };
+    }
+
     if (!response.ok) {
       return { error: "Invalid email or password" };
     }

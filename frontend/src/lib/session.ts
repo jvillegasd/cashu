@@ -5,10 +5,10 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { serverApi } from "@/lib/api-client";
 
-const ACCESS_TOKEN_COOKIE = "access_token";
-const REFRESH_TOKEN_COOKIE = "refreshToken";
-const ACCESS_TOKEN_MAX_AGE = 86400; // 1 day
-const REFRESH_TOKEN_MAX_AGE = 1814400; // 21 days
+export const ACCESS_TOKEN_COOKIE = "access_token";
+export const REFRESH_TOKEN_COOKIE = "refreshToken";
+export const ACCESS_TOKEN_MAX_AGE = 3600; // 1 hour — matches backend JWT expiry
+export const REFRESH_TOKEN_MAX_AGE = 1814400; // 21 days
 
 interface User {
   id: number;

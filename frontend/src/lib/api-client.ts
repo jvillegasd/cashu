@@ -1,11 +1,15 @@
 export class ApiError extends Error {
+  retryAfter?: number;
+
   constructor(
     public status: number,
     public statusText: string,
-    public body?: unknown
+    public body?: unknown,
+    retryAfter?: number,
   ) {
     super(`${status} ${statusText}`);
     this.name = "ApiError";
+    this.retryAfter = retryAfter;
   }
 }
 
@@ -76,7 +80,10 @@ export class ApiClient {
       } catch {
         body = await response.text().catch(() => undefined);
       }
-      throw new ApiError(response.status, response.statusText, body);
+      const retryAfter = response.status === 429
+        ? parseInt(response.headers.get("retry-after") || "60", 10)
+        : undefined;
+      throw new ApiError(response.status, response.statusText, body, retryAfter);
     }
 
     if (response.status === 204) return undefined as T;

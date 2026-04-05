@@ -40,7 +40,7 @@
     "cancel": "Cancelar",
     "saved": {
       "profile": "Perfil actualizado exitosamente",
-      "security": "Contrasena cambiada exitosamente",
+      "security": "Configuracion de seguridad actualizada",
       "language": "Preferencias de idioma actualizadas",
       "appearance": "Apariencia actualizada",
       "notifications": "Preferencias de notificaciones actualizadas",
@@ -52,13 +52,31 @@
       "email": "Correo Electronico"
     },
     "security": {
-      "currentPassword": "Contrasena Actual",
-      "newPassword": "Nueva Contrasena",
-      "confirmPassword": "Confirmar Nueva Contrasena",
-      "currentPasswordPlaceholder": "Ingresa la contrasena actual",
-      "newPasswordPlaceholder": "Ingresa la nueva contrasena",
-      "confirmPasswordPlaceholder": "Confirma la nueva contrasena",
-      "passwordHint": "Min 8 caracteres, una mayuscula, un numero, un caracter especial."
+      "consentStatus": "Estado del Consentimiento",
+      "consentDescription": "Tu aceptacion de la Politica de Privacidad y los Terminos de Servicio.",
+      "privacyPolicyConsent": "Politica de Privacidad",
+      "termsConsent": "Terminos de Servicio",
+      "acceptedOn": "Aceptado el {{date}}",
+      "notAccepted": "No aceptado",
+      "version": "Version {{version}}",
+      "dataExport": "Exportar Datos",
+      "dataExportDescription": "Descarga todos tus datos incluyendo transacciones, cuentas, presupuestos y configuracion como un archivo ZIP.",
+      "exportData": "Exportar Mis Datos",
+      "exporting": "Preparando exportacion...",
+      "exportSuccess": "Exportacion Lista",
+      "exportSuccessMessage": "Tus datos han sido descargados.",
+      "exportFailed": "Error en la exportacion. Intenta de nuevo.",
+      "dangerZone": "Zona de Peligro",
+      "deleteAccount": "Eliminar Cuenta",
+      "deleteAccountDescription": "Eliminar permanentemente tu cuenta y todos los datos asociados. Esta accion no se puede deshacer.",
+      "deleteAccountButton": "Eliminar Mi Cuenta",
+      "deleteConfirmTitle": "Eliminar Tu Cuenta?",
+      "deleteConfirmMessage": "Esto eliminara permanentemente tu cuenta, todas las transacciones, presupuestos, cuentas y configuracion. Esta accion es irreversible.",
+      "deleteConfirmPassword": "Ingresa tu contrasena para confirmar",
+      "deleteConfirmButton": "Eliminar Cuenta Permanentemente",
+      "deleteSuccess": "Cuenta Eliminada",
+      "deleteFailed": "Error al eliminar la cuenta. Verifica tu contrasena e intenta de nuevo.",
+      "deleting": "Eliminando..."
     },
     "language": {
       "appLanguage": "Idioma de la App"
@@ -104,6 +122,8 @@
   "common": {
     "save": "Guardar Cambios",
     "cancel": "Cancelar",
+    "rateLimited": "Demasiadas solicitudes",
+    "rateLimitedMessage": "Intenta de nuevo en {{seconds}} segundos.",
     "delete": "Eliminar",
     "saving": "Guardando...",
     "loading": "Cargando...",
@@ -676,7 +696,35 @@
       "submit": "Iniciar Sesion",
       "submitting": "Iniciando sesion...",
       "noAccount": "No tienes una cuenta?",
-      "createAccount": "Crea una"
+      "createAccount": "Crea una",
+      "rateLimited": "Demasiados intentos. Espera {{seconds}} segundos."
+    },
+    "register": {
+      "title": "Crear cuenta",
+      "subtitle": "Comienza a rastrear tus finanzas con Cashu",
+      "workspace": "Nombre del Espacio",
+      "fullName": "Nombre Completo",
+      "email": "Correo Electronico",
+      "password": "Contrasena",
+      "passwordPlaceholder": "Min 8 caracteres",
+      "submit": "Crear Cuenta",
+      "submitting": "Creando...",
+      "hasAccount": "Ya tienes una cuenta?",
+      "signIn": "Inicia sesion",
+      "acceptPrivacyPolicy": "Acepto la Politica de Privacidad",
+      "acceptTerms": "Acepto los Terminos de Servicio",
+      "consentRequired": "Debes aceptar la Politica de Privacidad y los Terminos de Servicio.",
+      "passwordRequirements": "La contrasena debe contener:",
+      "passwordMinLength": "Al menos 8 caracteres",
+      "passwordLowercase": "Una letra minuscula",
+      "passwordUppercase": "Una letra mayuscula",
+      "passwordDigit": "Un digito",
+      "passwordSpecial": "Un caracter especial",
+      "registrationFailed": "Error en el Registro",
+      "emailTaken": "El correo o nombre del espacio ya podria estar en uso.",
+      "accountCreated": "Cuenta Creada",
+      "accountCreatedMessage": "Ya puedes iniciar sesion.",
+      "rateLimited": "Demasiados intentos. Espera {{seconds}} segundos."
     }
   }
 }

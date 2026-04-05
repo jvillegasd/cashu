@@ -1,14 +1,20 @@
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 import { serverApi } from "@/lib/api-client";
+import {
+  ACCESS_TOKEN_COOKIE,
+  REFRESH_TOKEN_COOKIE,
+  ACCESS_TOKEN_MAX_AGE,
+  REFRESH_TOKEN_MAX_AGE,
+} from "@/lib/session";
 
 async function proxyRequest(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   const backendPath = pathname.replace(/^\/api/, "") + search;
 
   const cookieStore = await cookies();
-  const accessToken = cookieStore.get("access_token")?.value;
-  const refreshToken = cookieStore.get("refreshToken")?.value;
+  const accessToken = cookieStore.get(ACCESS_TOKEN_COOKIE)?.value;
+  const refreshToken = cookieStore.get(REFRESH_TOKEN_COOKIE)?.value;
 
   const headers: Record<string, string> = {};
 
@@ -66,7 +72,7 @@ async function proxyRequest(request: NextRequest) {
         body: body || undefined,
       });
 
-      const responseBody = await backendResponse.text();
+      const responseBody = await readResponseBody(backendResponse);
       const response = new NextResponse(responseBody, {
         status: backendResponse.status,
         statusText: backendResponse.statusText,
@@ -74,20 +80,20 @@ async function proxyRequest(request: NextRequest) {
 
       forwardHeaders(backendResponse, response);
 
-      response.cookies.set("access_token", newAccessToken, {
+      response.cookies.set(ACCESS_TOKEN_COOKIE, newAccessToken, {
         httpOnly: true,
         sameSite: "lax",
         secure: process.env.NODE_ENV === "production",
         path: "/",
-        maxAge: 86400,
+        maxAge: ACCESS_TOKEN_MAX_AGE,
       });
 
-      response.cookies.set("refreshToken", newRefreshToken, {
+      response.cookies.set(REFRESH_TOKEN_COOKIE, newRefreshToken, {
         httpOnly: true,
         sameSite: "lax",
         secure: process.env.NODE_ENV === "production",
         path: "/",
-        maxAge: 1814400,
+        maxAge: REFRESH_TOKEN_MAX_AGE,
       });
 
       return response;
@@ -98,7 +104,7 @@ async function proxyRequest(request: NextRequest) {
     return new NextResponse(null, { status: 204 });
   }
 
-  const responseBody = await backendResponse.text();
+  const responseBody = await readResponseBody(backendResponse);
   const response = new NextResponse(responseBody, {
     status: backendResponse.status,
     statusText: backendResponse.statusText,
@@ -107,6 +113,18 @@ async function proxyRequest(request: NextRequest) {
   forwardHeaders(backendResponse, response);
 
   return response;
+}
+
+function isBinaryResponse(response: Response): boolean {
+  const ct = response.headers.get("content-type") || "";
+  return ct.includes("application/zip") || ct.includes("application/octet-stream");
+}
+
+async function readResponseBody(response: Response): Promise<BodyInit> {
+  if (isBinaryResponse(response)) {
+    return await response.arrayBuffer();
+  }
+  return await response.text();
 }
 
 function forwardHeaders(from: Response, to: NextResponse) {

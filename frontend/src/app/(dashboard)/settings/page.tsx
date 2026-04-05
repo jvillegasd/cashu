@@ -9,7 +9,17 @@ import { cn } from "@/lib/utils";
 import { useAuth } from "@/providers/auth-provider";
 import { useSettings } from "@/providers/user-settings-provider";
 import { useUpdateUserSettings } from "@/hooks/use-user-settings";
+import { useConsentStatus, useExportData, useDeleteAccount } from "@/hooks/use-privacy";
 import { ThemeToggle } from "@/components/shared/theme-toggle";
+import { ApiError } from "@/lib/api-client";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
+import { logout } from "@/lib/actions/auth";
 
 const tabs = [
   { id: "profile", label: "settings.tabs.profile", icon: "person" },
@@ -88,21 +98,195 @@ function ProfileSection() {
 
 function SecuritySection() {
   const { t } = useTranslation();
+  const { data: consent, isLoading: consentLoading } = useConsentStatus();
+  const exportData = useExportData();
+  const deleteAccount = useDeleteAccount();
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+  const [deletePassword, setDeletePassword] = useState("");
+  const [deleteError, setDeleteError] = useState("");
+
+  function formatDate(dateStr: string | null) {
+    if (!dateStr) return t("settings.security.notAccepted");
+    return t("settings.security.acceptedOn", {
+      date: new Date(dateStr).toLocaleDateString(undefined, {
+        year: "numeric", month: "long", day: "numeric",
+      }),
+    });
+  }
+
+  function handleExport() {
+    exportData.mutate(undefined, {
+      onSuccess: () => {
+        toast.custom(() => (
+          <div className="flex items-center gap-4 bg-surface-container-lowest shadow-ambient p-4 pr-6 rounded-xl border-l-4 border-[#4edea3]">
+            <div className="w-10 h-10 bg-tertiary-fixed rounded-lg flex items-center justify-center shrink-0">
+              <span className="material-symbols-outlined text-on-tertiary-fixed font-bold">check</span>
+            </div>
+            <div className="flex flex-col">
+              <p className="text-on-surface font-bold text-sm tracking-tight">{t("settings.security.exportSuccess")}</p>
+              <p className="text-on-surface-variant text-xs font-medium">{t("settings.security.exportSuccessMessage")}</p>
+            </div>
+          </div>
+        ), { position: "bottom-left", duration: 4000 });
+      },
+      onError: (err) => {
+        let message = t("settings.security.exportFailed");
+        if (err instanceof ApiError && err.status === 429) {
+          message = t("common.rateLimitedMessage", { seconds: err.retryAfter || 60 });
+        }
+        toast.custom(() => (
+          <div className="flex items-center gap-4 bg-surface-container-lowest shadow-ambient p-4 pr-6 rounded-xl border-l-4 border-error">
+            <div className="w-10 h-10 bg-error-container rounded-lg flex items-center justify-center shrink-0">
+              <span className="material-symbols-outlined text-on-error-container font-bold">error</span>
+            </div>
+            <div className="flex flex-col">
+              <p className="text-on-surface font-bold text-sm tracking-tight">{t("settings.security.exportFailed")}</p>
+              <p className="text-on-surface-variant text-xs font-medium">{message}</p>
+            </div>
+          </div>
+        ), { position: "bottom-left", duration: 4000 });
+      },
+    });
+  }
+
+  function handleDeleteAccount() {
+    if (!deletePassword) return;
+    setDeleteError("");
+
+    deleteAccount.mutate(deletePassword, {
+      onSuccess: async () => {
+        setShowDeleteDialog(false);
+        await logout();
+      },
+      onError: (err) => {
+        if (err instanceof ApiError && err.status === 429) {
+          setDeleteError(t("common.rateLimitedMessage", { seconds: err.retryAfter || 60 }));
+        } else {
+          setDeleteError(t("settings.security.deleteFailed"));
+        }
+      },
+    });
+  }
+
   return (
     <div className="space-y-8">
-      <div className="space-y-3">
-        <label className="block text-[10px] font-bold text-on-surface-variant uppercase tracking-widest">{t("settings.security.currentPassword")}</label>
-        <input type="password" placeholder={t("settings.security.currentPasswordPlaceholder")} className={inputClass} />
+      {/* Consent Status (read-only) */}
+      <div className="space-y-4">
+        <div>
+          <h4 className="text-sm font-semibold text-on-surface">{t("settings.security.consentStatus")}</h4>
+          <p className="text-xs text-on-surface-variant mt-0.5">{t("settings.security.consentDescription")}</p>
+        </div>
+        {consentLoading ? (
+          <p className="text-xs text-on-surface-variant">{t("common.loading")}</p>
+        ) : (
+          <div className="space-y-3">
+            <div className="flex items-center justify-between bg-surface-container-low rounded-lg p-4">
+              <div className="flex items-center gap-3">
+                <span className="material-symbols-outlined text-on-surface-variant text-lg">policy</span>
+                <span className="text-sm font-medium text-on-surface">{t("settings.security.privacyPolicyConsent")}</span>
+              </div>
+              <div className="text-right">
+                <p className="text-xs text-on-surface-variant">{formatDate(consent?.privacyPolicyAcceptedAt ?? null)}</p>
+                {consent?.privacyPolicyVersion && (
+                  <p className="text-[10px] text-on-surface-variant/70">{t("settings.security.version", { version: consent.privacyPolicyVersion })}</p>
+                )}
+              </div>
+            </div>
+            <div className="flex items-center justify-between bg-surface-container-low rounded-lg p-4">
+              <div className="flex items-center gap-3">
+                <span className="material-symbols-outlined text-on-surface-variant text-lg">gavel</span>
+                <span className="text-sm font-medium text-on-surface">{t("settings.security.termsConsent")}</span>
+              </div>
+              <p className="text-xs text-on-surface-variant">{formatDate(consent?.termsAcceptedAt ?? null)}</p>
+            </div>
+          </div>
+        )}
       </div>
-      <div className="space-y-3">
-        <label className="block text-[10px] font-bold text-on-surface-variant uppercase tracking-widest">{t("settings.security.newPassword")}</label>
-        <input type="password" placeholder={t("settings.security.newPasswordPlaceholder")} className={inputClass} />
-        <p className="text-[10px] text-on-surface-variant">{t("settings.security.passwordHint")}</p>
+
+      {/* Data Export */}
+      <div className="pt-6 border-t border-outline-variant/15 space-y-4">
+        <div>
+          <h4 className="text-sm font-semibold text-on-surface">{t("settings.security.dataExport")}</h4>
+          <p className="text-xs text-on-surface-variant mt-0.5">{t("settings.security.dataExportDescription")}</p>
+        </div>
+        <button
+          onClick={handleExport}
+          disabled={exportData.isPending}
+          className="flex items-center gap-2 bg-secondary-container text-on-secondary-container px-5 py-3 rounded-lg font-medium text-sm hover:opacity-80 active:scale-[0.98] transition-all disabled:opacity-50"
+        >
+          <span className="material-symbols-outlined text-sm">
+            {exportData.isPending ? "progress_activity" : "download"}
+          </span>
+          {exportData.isPending ? t("settings.security.exporting") : t("settings.security.exportData")}
+        </button>
       </div>
-      <div className="space-y-3">
-        <label className="block text-[10px] font-bold text-on-surface-variant uppercase tracking-widest">{t("settings.security.confirmPassword")}</label>
-        <input type="password" placeholder={t("settings.security.confirmPasswordPlaceholder")} className={inputClass} />
+
+      {/* Danger Zone */}
+      <div className="pt-6 border-t border-outline-variant/15">
+        <div className="bg-error/5 rounded-xl p-6 border border-error/10 space-y-4">
+          <div>
+            <h4 className="text-sm font-semibold text-error">{t("settings.security.dangerZone")}</h4>
+            <p className="text-xs text-on-surface-variant mt-1">{t("settings.security.deleteAccountDescription")}</p>
+          </div>
+          <button
+            onClick={() => setShowDeleteDialog(true)}
+            className="flex items-center gap-2 bg-error text-on-primary px-5 py-3 rounded-lg font-medium text-sm hover:opacity-90 active:scale-[0.98] transition-all"
+          >
+            <span className="material-symbols-outlined text-sm">delete_forever</span>
+            {t("settings.security.deleteAccountButton")}
+          </button>
+        </div>
       </div>
+
+      {/* Delete Confirmation Dialog */}
+      <Dialog open={showDeleteDialog} onOpenChange={(v) => { if (!v) { setShowDeleteDialog(false); setDeletePassword(""); setDeleteError(""); } }}>
+        <DialogContent className="bg-surface-container-lowest rounded-xl max-w-md p-0 border-none shadow-ambient">
+          <DialogHeader className="p-8 pb-4">
+            <DialogTitle className="text-xl font-bold tracking-tight text-on-surface">
+              {t("settings.security.deleteConfirmTitle")}
+            </DialogTitle>
+            <DialogDescription className="text-on-surface-variant text-sm mt-2">
+              {t("settings.security.deleteConfirmMessage")}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="px-8 pb-4 space-y-4">
+            <div className="space-y-2">
+              <label className="block text-[10px] font-bold text-on-surface-variant uppercase tracking-widest">
+                {t("settings.security.deleteConfirmPassword")}
+              </label>
+              <input
+                type="password"
+                value={deletePassword}
+                onChange={(e) => setDeletePassword(e.target.value)}
+                className={cn(inputClass, deleteError && "ring-2 ring-error/30")}
+                autoFocus
+              />
+              {deleteError && (
+                <p className="text-xs font-medium text-error">{deleteError}</p>
+              )}
+            </div>
+          </div>
+          <div className="p-8 pt-4 border-t border-outline-variant/10 flex gap-3">
+            <button
+              onClick={() => { setShowDeleteDialog(false); setDeletePassword(""); setDeleteError(""); }}
+              disabled={deleteAccount.isPending}
+              className="flex-1 py-3 bg-secondary-container text-on-secondary-container font-medium rounded-lg hover:opacity-80 active:scale-[0.98] transition-all"
+            >
+              {t("common.cancel")}
+            </button>
+            <button
+              onClick={handleDeleteAccount}
+              disabled={!deletePassword || deleteAccount.isPending}
+              className="flex-1 py-3 bg-error text-on-primary font-medium rounded-lg hover:opacity-90 active:scale-[0.98] transition-all disabled:opacity-50 flex items-center justify-center gap-2"
+            >
+              {deleteAccount.isPending && (
+                <span className="material-symbols-outlined text-sm animate-spin">progress_activity</span>
+              )}
+              {deleteAccount.isPending ? t("settings.security.deleting") : t("settings.security.deleteConfirmButton")}
+            </button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
@@ -465,7 +649,7 @@ function SettingsContent() {
             {activeTab === "budget" && <BudgetSection />}
 
             {/* Save — hidden for auto-save tabs */}
-            {activeTab !== "language" && activeTab !== "budget" && activeTab !== "appearance" && activeTab !== "notifications" && (
+            {activeTab !== "language" && activeTab !== "budget" && activeTab !== "appearance" && activeTab !== "notifications" && activeTab !== "security" && (
               <div className="mt-10 pt-6 border-t border-outline-variant/15 flex gap-4">
                 <button
                   onClick={() => showSaveToast(saveMessages[activeTab])}

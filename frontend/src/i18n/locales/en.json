@@ -40,7 +40,7 @@
     "cancel": "Cancel",
     "saved": {
       "profile": "Profile updated successfully",
-      "security": "Password changed successfully",
+      "security": "Security settings updated",
       "language": "Language preferences updated",
       "appearance": "Appearance updated",
       "notifications": "Notification preferences updated",
@@ -52,13 +52,31 @@
       "email": "Email"
     },
     "security": {
-      "currentPassword": "Current Password",
-      "newPassword": "New Password",
-      "confirmPassword": "Confirm New Password",
-      "currentPasswordPlaceholder": "Enter current password",
-      "newPasswordPlaceholder": "Enter new password",
-      "confirmPasswordPlaceholder": "Confirm new password",
-      "passwordHint": "Min 8 characters, one uppercase, one number, one special character."
+      "consentStatus": "Consent Status",
+      "consentDescription": "Your acceptance of the Privacy Policy and Terms of Service.",
+      "privacyPolicyConsent": "Privacy Policy",
+      "termsConsent": "Terms of Service",
+      "acceptedOn": "Accepted on {{date}}",
+      "notAccepted": "Not accepted",
+      "version": "Version {{version}}",
+      "dataExport": "Data Export",
+      "dataExportDescription": "Download all your data including transactions, accounts, budgets, and settings as a ZIP file.",
+      "exportData": "Export My Data",
+      "exporting": "Preparing export...",
+      "exportSuccess": "Data Export Ready",
+      "exportSuccessMessage": "Your data has been downloaded.",
+      "exportFailed": "Export failed. Please try again.",
+      "dangerZone": "Danger Zone",
+      "deleteAccount": "Delete Account",
+      "deleteAccountDescription": "Permanently delete your account and all associated data. This action cannot be undone.",
+      "deleteAccountButton": "Delete My Account",
+      "deleteConfirmTitle": "Delete Your Account?",
+      "deleteConfirmMessage": "This will permanently delete your account, all transactions, budgets, accounts, and settings. This action is irreversible.",
+      "deleteConfirmPassword": "Enter your password to confirm",
+      "deleteConfirmButton": "Permanently Delete Account",
+      "deleteSuccess": "Account Deleted",
+      "deleteFailed": "Failed to delete account. Check your password and try again.",
+      "deleting": "Deleting..."
     },
     "language": {
       "appLanguage": "App Language"
@@ -104,6 +122,8 @@
   "common": {
     "save": "Save Changes",
     "cancel": "Cancel",
+    "rateLimited": "Too many requests",
+    "rateLimitedMessage": "Please try again in {{seconds}} seconds.",
     "delete": "Delete",
     "saving": "Saving...",
     "loading": "Loading...",
@@ -676,7 +696,35 @@
       "submit": "Sign In",
       "submitting": "Signing in...",
       "noAccount": "Don't have an account?",
-      "createAccount": "Create one"
+      "createAccount": "Create one",
+      "rateLimited": "Too many login attempts. Please wait {{seconds}} seconds."
+    },
+    "register": {
+      "title": "Create account",
+      "subtitle": "Start tracking your finances with Cashu",
+      "workspace": "Workspace Name",
+      "fullName": "Full Name",
+      "email": "Email",
+      "password": "Password",
+      "passwordPlaceholder": "Min 8 characters",
+      "submit": "Create Account",
+      "submitting": "Creating...",
+      "hasAccount": "Already have an account?",
+      "signIn": "Sign in",
+      "acceptPrivacyPolicy": "I accept the Privacy Policy",
+      "acceptTerms": "I accept the Terms of Service",
+      "consentRequired": "You must accept the Privacy Policy and Terms of Service.",
+      "passwordRequirements": "Password must contain:",
+      "passwordMinLength": "At least 8 characters",
+      "passwordLowercase": "One lowercase letter",
+      "passwordUppercase": "One uppercase letter",
+      "passwordDigit": "One digit",
+      "passwordSpecial": "One special character",
+      "registrationFailed": "Registration Failed",
+      "emailTaken": "Email or workspace name may already be taken.",
+      "accountCreated": "Account Created",
+      "accountCreatedMessage": "You can now sign in.",
+      "rateLimited": "Too many attempts. Please wait {{seconds}} seconds."
     }
   }
 }
