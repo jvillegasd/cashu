@@ -8,6 +8,7 @@ implementations, ensuring consistent behavior across the codebase.
 from abc import ABC, abstractmethod
 
 from src.account.repositories import AccountRepository
+from src.audit.repositories import AuditLogRepository
 from src.auth.repositories import (
     AuthRefreshTokenRepository,
     AuthUserRepository,
@@ -86,6 +87,7 @@ class IUnitOfWork(ABC):
 
     # Repository attributes - these are initialized directly as instance attributes
     # when begin() is called, providing direct access to repository instances
+    audit_logs: AuditLogRepository
     auth_users: AuthUserRepository
     auth_refresh_tokens: AuthRefreshTokenRepository
     user_settings: UserSettingRepository

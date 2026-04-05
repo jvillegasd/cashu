@@ -50,6 +50,12 @@ class TenantWithUserCreateIn(Schema):
     user_password: str = Field(
         min_length=8, max_length=128, description="User's password"
     )
+    accept_privacy_policy: bool = Field(
+        default=False, description="User accepts the privacy policy"
+    )
+    accept_terms: bool = Field(
+        default=False, description="User accepts the terms of service"
+    )
 
 
 class TenantWithUserOut(Schema):

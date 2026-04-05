@@ -2,16 +2,20 @@ from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from slowapi import _rate_limit_exceeded_handler
+from slowapi.errors import RateLimitExceeded
 from src.account.router import router as account_router
 from src.auth.router import router as auth_router
 from src.budget_allocation.router import router as budget_router
 from src.category.router import category_group_router, category_router
 from src.dashboard.router import router as dashboard_router
+from src.data_privacy.router import router as data_privacy_router
 from src.middlewares import (
     ResponseTimeMiddleware,
     SecurityHeadersMiddleware,
 )
 from src.notification.router import router as notification_router
+from src.rate_limit import limiter
 from src.recurrent.router import router as recurrent_router
 from src.settings import app_configs, settings
 from src.tenant.router import router as tenant_router
@@ -24,12 +28,20 @@ from starlette_context.middleware import RawContextMiddleware
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
+    import logging
+
     from apscheduler.schedulers.asyncio import AsyncIOScheduler
     from apscheduler.triggers.cron import CronTrigger
     from src.notification.scheduler import (
         run_daily_notification_checks,
         run_notification_cleanup,
     )
+
+    if "*" in settings.CORS_ORIGINS and settings.API_ENV.is_deployed:
+        logging.getLogger(__name__).warning(
+            "CORS_ORIGINS contains '*' in a deployed environment. "
+            "This is a security risk — restrict to specific origins."
+        )
 
     scheduler = AsyncIOScheduler()
     scheduler.add_job(
@@ -69,6 +81,8 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)  # type: ignore[arg-type]
 
 app.include_router(auth_router)
 app.include_router(tenant_router)
@@ -80,6 +94,7 @@ app.include_router(recurrent_router)
 app.include_router(budget_router)
 app.include_router(dashboard_router)
 app.include_router(notification_router)
+app.include_router(data_privacy_router)
 
 
 @app.get("/healthcheck", include_in_schema=False)

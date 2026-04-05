@@ -3,7 +3,7 @@
 from datetime import UTC, datetime
 from typing import Any, List, Optional, Type, TypeVar
 
-from sqlalchemy import Select, and_, select, update
+from sqlalchemy import Select, and_, delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from src.constants import BRACKET_OPERATORS
 from src.exceptions import NotFound
@@ -114,6 +114,15 @@ class TenantableRepository(BaseRepository[TenantableT]):
     async def bulk_hard_delete(self, filters: List[QueryFilter]) -> int:
         """Hard-delete all records matching the given filters (tenant-scoped)."""
         return await super().bulk_hard_delete(self._add_tenant_filter(filters))
+
+    async def hard_delete_all(self) -> int:
+        """Hard-delete ALL records for the current tenant (includes soft-deleted)."""
+        stmt = delete(self.model_class).where(
+            self.model_class.tenant_id == self._tenant_id
+        )
+        result = await self._session.execute(stmt)
+        await self._session.flush()
+        return result.rowcount  # type: ignore[attr-defined, no-any-return]
 
     async def bulk_create(self, values: List[dict[str, Any]]) -> List[TenantableT]:
         # Add tenant_id to all records

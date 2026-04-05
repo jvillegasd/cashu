@@ -7,6 +7,7 @@ from fastapi import (
     Cookie,
     Depends,
     HTTPException,
+    Request,
     Response,
     status,
 )
@@ -31,6 +32,7 @@ from src.auth.schemas import (
 )
 from src.auth.settings import auth_settings
 from src.dependencies import UnitOfWorkDependency
+from src.rate_limit import limiter
 from src.schemas import GenericResponse
 from src.tenant.schemas import TenantWithUserCreateIn, TenantWithUserOut
 
@@ -50,7 +52,9 @@ router = APIRouter(
     Se crea primero el inquilino y luego el usuario que será el propietario
     con el rol 'Tenant Owner'. Se envía un correo de bienvenida.""",
 )
+@limiter.limit(auth_settings.REGISTRATION_RATE_LIMIT)
 async def register_user(
+    request: Request,
     worker: BackgroundTasks,
     uow: UnitOfWorkDependency,
     tenant_user_data: TenantWithUserCreateIn = Depends(valid_tenant_with_user_create),
@@ -65,6 +69,12 @@ async def register_user(
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Registration is currently disabled",
+        )
+
+    if not tenant_user_data.accept_privacy_policy or not tenant_user_data.accept_terms:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Debes aceptar la política de privacidad y los términos de servicio.",
         )
 
     result = await service.create_tenant_with_owner(tenant_user_data, uow)
@@ -150,8 +160,12 @@ async def get_my_account(
     response_model=AccessTokenOut,
     description="Autenticación del usuario, inicio de sesión.",
 )
+@limiter.limit(auth_settings.LOGIN_RATE_LIMIT)
 async def auth_user(
-    auth_data: UserLoginIn, response: Response, uow: UnitOfWorkDependency
+    request: Request,
+    auth_data: UserLoginIn,
+    response: Response,
+    uow: UnitOfWorkDependency,
 ) -> AccessTokenOut:
     user = await service.authenticate_user(auth_data, uow)
     refresh_token_value = await service.create_refresh_token(user_id=user.id, uow=uow)
@@ -218,7 +232,9 @@ async def logout_user(
     description="""Petición para reinicio de contraseña,
     si el usuario existe, se envia enlace para continuar con el proceso.""",
 )
+@limiter.limit(auth_settings.PASSWORD_RESET_RATE_LIMIT)
 async def request_password_reset(
+    request: Request,
     worker: BackgroundTasks,
     user: UserOut | None = Depends(valid_user_request_password_reset),
 ) -> GenericResponse:
@@ -302,7 +318,9 @@ async def update_settings(
     status_code=status.HTTP_202_ACCEPTED,
     description="Reenviar correo de verificación al usuario autenticado.",
 )
+@limiter.limit(auth_settings.VERIFICATION_RESEND_RATE_LIMIT)
 async def resend_verification_email(
+    request: Request,
     worker: BackgroundTasks,
     user: UserOut = Depends(valid_user),
 ) -> GenericResponse:

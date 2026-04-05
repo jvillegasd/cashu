@@ -275,3 +275,110 @@ def expense_recurrent_id(dashboard_test_data):
 @pytest.fixture
 def income_recurrent_id(dashboard_test_data):
     return dashboard_test_data["income_recurrent_id"]
+
+
+@pytest_asyncio.fixture
+async def dashboard_aggregation_data(dashboard_test_data, _test_session):
+    """Extended data for testing income detection, hidden exclusion, and trackability.
+
+    Adds:
+    - A transaction on the hidden group (should be excluded from totals)
+    - A hidden category inside a visible group (should be excluded)
+    - A visible category with no group (should be trackable)
+    """
+    tid = dashboard_test_data["tenant_id"]
+    acct_id = dashboard_test_data["account_id"]
+    hidden_cat_id = dashboard_test_data["hidden_category_id"]
+
+    # Transaction on hidden group — must be excluded from all totals
+    hidden_txn = Transaction(
+        date=date(2024, 3, 12),
+        payee="Hidden Transfer",
+        amount=-999,
+        currency="USD",
+        account_id=acct_id,
+        category_id=hidden_cat_id,
+        tenant_id=tid,
+    )
+    _test_session.add(hidden_txn)
+    await _test_session.flush()
+
+    # Hidden category inside the visible "Housing" group
+    housing_group_id = dashboard_test_data["category_group_id"]
+    secret_cat = Category(
+        name="Secret Expense",
+        description="Hidden category in visible group",
+        treat_as_income=False,
+        hidden=True,
+        category_group_id=housing_group_id,
+        tenant_id=tid,
+    )
+    _test_session.add(secret_cat)
+    await _test_session.flush()
+
+    secret_txn = Transaction(
+        date=date(2024, 3, 14),
+        payee="Secret Vendor",
+        amount=-777,
+        currency="USD",
+        account_id=acct_id,
+        category_id=secret_cat.id,
+        tenant_id=tid,
+    )
+    _test_session.add(secret_txn)
+    await _test_session.flush()
+
+    # Visible category with no group (ungrouped, should still be trackable)
+    ungrouped_cat = Category(
+        name="Ungrouped Expense",
+        description="No group assigned",
+        treat_as_income=False,
+        hidden=False,
+        category_group_id=None,
+        tenant_id=tid,
+    )
+    _test_session.add(ungrouped_cat)
+    await _test_session.flush()
+
+    ungrouped_txn = Transaction(
+        date=date(2024, 3, 16),
+        payee="Random Store",
+        amount=-50,
+        currency="USD",
+        account_id=acct_id,
+        category_id=ungrouped_cat.id,
+        tenant_id=tid,
+    )
+    _test_session.add(ungrouped_txn)
+    await _test_session.flush()
+
+    return {
+        **dashboard_test_data,
+        "hidden_transaction_id": hidden_txn.id,
+        "secret_category_id": secret_cat.id,
+        "ungrouped_category_id": ungrouped_cat.id,
+    }
+
+
+@pytest_asyncio.fixture
+async def dashboard_uncategorized_data(dashboard_test_data, _test_session):
+    """Data with an uncategorized transaction (category_id=None)."""
+    tid = dashboard_test_data["tenant_id"]
+    acct_id = dashboard_test_data["account_id"]
+
+    uncategorized_txn = Transaction(
+        date=date(2024, 3, 20),
+        payee="Unknown Vendor",
+        amount=-300,
+        currency="USD",
+        account_id=acct_id,
+        category_id=None,
+        tenant_id=tid,
+    )
+    _test_session.add(uncategorized_txn)
+    await _test_session.flush()
+
+    return {
+        **dashboard_test_data,
+        "uncategorized_transaction_id": uncategorized_txn.id,
+    }

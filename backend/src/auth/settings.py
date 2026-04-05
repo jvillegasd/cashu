@@ -35,5 +35,10 @@ class AuthSettings(BaseSettings):
     FEATURE_FLAG_REGISTRATION: bool = False
     FEATURE_FLAG_EMAIL_VERIFICATION: bool = False
 
+    LOGIN_RATE_LIMIT: str = "5/minute"
+    REGISTRATION_RATE_LIMIT: str = "3/minute"
+    PASSWORD_RESET_RATE_LIMIT: str = "3/minute"
+    VERIFICATION_RESEND_RATE_LIMIT: str = "3/minute"
+
 
 auth_settings = AuthSettings()  # type: ignore[call-arg]

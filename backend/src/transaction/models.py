@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import date
 from typing import TYPE_CHECKING, Optional
 
-from sqlalchemy import Date, ForeignKey, Integer, Numeric, String
+from sqlalchemy import Date, ForeignKey, Index, Integer, Numeric, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from src.tenant.models import TenantableBase
 
@@ -19,6 +19,13 @@ class Transaction(TenantableBase):
     """A single financial movement."""
 
     __tablename__ = "transaction"
+    __table_args__ = (
+        Index("ix_transaction_tenant_date", "tenant_id", "date"),
+        Index(
+            "ix_transaction_tenant_category_date", "tenant_id", "category_id", "date"
+        ),
+        Index("ix_transaction_tenant_account", "tenant_id", "account_id"),
+    )
 
     date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
     payee: Mapped[str] = mapped_column(String(255), nullable=False)
