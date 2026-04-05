@@ -10,6 +10,7 @@ from typing import Any, Optional
 
 from sqlalchemy import delete
 from src.audit.constants import AuditAction
+from src.audit.schemas import AuditEventIn
 from src.audit.service import log_audit_event
 from src.auth.models import AuthRefreshToken, AuthUser, UserSetting
 from src.budget_allocation.models import Budget
@@ -49,14 +50,16 @@ async def erase_user_data(
 
     # Log audit event BEFORE deletion (with anonymized reference)
     await log_audit_event(
-        uow=uow,
-        action=AuditAction.DATA_ERASURE,
-        resource_type="user",
-        user_id=user_id,
-        tenant_id=tenant_id,
-        ip_address=ip_address,
-        user_agent=user_agent,
-        details={"erasure_requested_at": datetime.now(UTC).isoformat()},
+        uow,
+        AuditEventIn(
+            action=AuditAction.DATA_ERASURE,
+            resource_type="user",
+            user_id=user_id,
+            tenant_id=tenant_id,
+            ip_address=ip_address,
+            user_agent=user_agent,
+            details={"erasure_requested_at": datetime.now(UTC).isoformat()},
+        ),
     )
 
     # Hard delete all tenant-scoped data in FK dependency order
@@ -298,13 +301,15 @@ async def export_user_data(
 
     # Log the export event
     await log_audit_event(
-        uow=uow,
-        action=AuditAction.DATA_EXPORT,
-        resource_type="user",
-        user_id=user_id,
-        tenant_id=user.tenant_id,
-        ip_address=ip_address,
-        user_agent=user_agent,
+        uow,
+        AuditEventIn(
+            action=AuditAction.DATA_EXPORT,
+            resource_type="user",
+            user_id=user_id,
+            tenant_id=user.tenant_id,
+            ip_address=ip_address,
+            user_agent=user_agent,
+        ),
     )
 
     zip_buf.seek(0)
