@@ -3,7 +3,7 @@
 from datetime import date
 from typing import Optional
 
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from src.budget_allocation.models import Budget
@@ -38,13 +38,10 @@ class BudgetRepository(TenantableRepository[Budget]):
 
         No pagination — returns the full map in a single query.
         """
-        stmt = (
-            select(Budget.category_id, Budget.budgeted)
-            .where(
-                Budget.month == month,
-                Budget.tenant_id == self._tenant_id,
-                Budget.deleted_at.is_(None),
-            )
+        stmt = select(Budget.category_id, Budget.budgeted).where(
+            Budget.month == month,
+            Budget.tenant_id == self._tenant_id,
+            Budget.deleted_at.is_(None),
         )
         result = await self._session.execute(stmt)
         return {row.category_id: float(row.budgeted) for row in result.all()}
