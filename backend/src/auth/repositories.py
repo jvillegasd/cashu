@@ -135,7 +135,6 @@ class AuthUserRepository(BaseRepository[AuthUser]):
 
         return await self.find_all(filters=filters, pagination=params)
 
-
     async def count_by_tenant(self, tenant_id: int) -> int:
         """Count non-deleted users in a tenant."""
         stmt = select(func.count()).where(
@@ -159,7 +158,6 @@ class UserSettingRepository(BaseRepository[UserSetting]):
             )
         ]
         return await self.find_one(filters=filters)
-
 
     async def hard_delete_by_user_id(self, user_id: int) -> int:
         """Hard-delete all settings for a user."""
