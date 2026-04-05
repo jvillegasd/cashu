@@ -2,17 +2,27 @@
 
 import csv
 import io
-import json
 import logging
 import zipfile
 from datetime import UTC, date, datetime
-from typing import Any, Optional
+from typing import Optional
 
 from sqlalchemy import delete
 from src.audit.constants import AuditAction
 from src.audit.schemas import AuditEventIn
 from src.audit.service import log_audit_event
 from src.auth.models import AuthRefreshToken, AuthUser, UserSetting
+from src.data_privacy.schemas import (
+    ExportAccount,
+    ExportBudget,
+    ExportCategories,
+    ExportCategory,
+    ExportCategoryGroup,
+    ExportNotification,
+    ExportProfile,
+    ExportRecurrent,
+    ExportUserSettings,
+)
 from src.budget_allocation.models import Budget
 from src.category.models import Category, CategoryGroup
 from src.data_privacy.exceptions import ErasurePasswordMismatch
@@ -127,13 +137,6 @@ async def erase_user_data(
     logger.info("GDPR erasure completed for tenant_id=%s", tenant_id)
 
 
-def _json_serial(obj: Any) -> str:
-    """JSON serializer for objects not serializable by default."""
-    if isinstance(obj, (datetime, date)):
-        return obj.isoformat()
-    raise TypeError(f"Type {type(obj)} not serializable")
-
-
 async def export_user_data(
     user_id: int,
     uow: IUnitOfWork,
@@ -151,94 +154,78 @@ async def export_user_data(
 
     # Gather data from all domains
     user = await uow.auth_users.get_by_id(user_id)
-    settings = await uow.user_settings.find_one(
-        filters=[],
-    )
+    settings = await uow.user_settings.find_one(filters=[])
 
-    # Profile
-    profile = {
-        "fullname": user.fullname,
-        "email": user.email,
-        "tenant_id": user.tenant_id,
-        "created_at": user.created_at,
-        "settings": {
-            "language": settings.language if settings else "en",
-            "budget_name": settings.budget_name if settings else "Cashu",
-            "primary_currency": settings.primary_currency if settings else "USD",
-            "supported_currencies": settings.supported_currencies if settings else [],
-            "theme": settings.theme if settings else "system",
-            "base_income": settings.base_income if settings else "expected",
-        }
+    profile = ExportProfile(
+        fullname=user.fullname,
+        email=user.email,
+        tenant_id=user.tenant_id,
+        created_at=user.created_at,
+        settings=ExportUserSettings(
+            language=settings.language,
+            budget_name=settings.budget_name,
+            primary_currency=settings.primary_currency,
+            supported_currencies=settings.supported_currencies,
+            theme=settings.theme,
+            base_income=settings.base_income,
+        )
         if settings
         else None,
-    }
+    )
 
-    # Accounts
     accounts_result = await uow.accounts.find_all(pagination=all_results)
     accounts = [
-        {
-            "name": a.name,
-            "type": a.type,
-            "balance": float(a.balance),
-            "currency": a.currency,
-            "status": a.status,
-            "created_at": a.created_at,
-        }
+        ExportAccount.model_validate(a, from_attributes=True)
         for a in accounts_result.items
     ]
 
-    # Categories and groups
     groups_result = await uow.category_groups.find_all(pagination=all_results)
     categories_result = await uow.categories.find_all(pagination=all_results)
-    categories = [
-        {
-            "name": c.name,
-            "group": c.category_group.name if c.category_group else None,
-            "treat_as_income": c.treat_as_income,
-            "hidden": c.hidden,
-        }
-        for c in categories_result.items
-    ]
-    category_groups = [
-        {
-            "name": g.name,
-            "treat_as_income": g.treat_as_income,
-            "hidden": g.hidden,
-        }
-        for g in groups_result.items
-    ]
+    categories_export = ExportCategories(
+        groups=[
+            ExportCategoryGroup.model_validate(g, from_attributes=True)
+            for g in groups_result.items
+        ],
+        categories=[
+            ExportCategory(
+                name=c.name,
+                group=c.category_group.name if c.category_group else None,
+                treat_as_income=c.treat_as_income,
+                hidden=c.hidden,
+            )
+            for c in categories_result.items
+        ],
+    )
 
-    # Budgets
     budgets_result = await uow.budgets.find_all(pagination=all_results)
     budgets = [
-        {
-            "month": b.month,
-            "budgeted": float(b.budgeted),
-            "category": b.category.name if b.category else None,
-        }
+        ExportBudget(
+            month=b.month,
+            budgeted=float(b.budgeted),
+            category=b.category.name if b.category else None,
+        )
         for b in budgets_result.items
     ]
 
-    # Recurrent transactions
     recurrents_result = await uow.recurrent_transactions.find_all(
         pagination=all_results
     )
     recurrents = [
-        {
-            "merchant": r.merchant,
-            "cadence": r.cadence,
-            "expected_amount": float(r.expected_amount),
-            "currency": r.currency,
-            "status": r.status,
-            "start_date": r.start_date,
-            "end_date": r.end_date,
-            "category": r.category.name if r.category else None,
-            "account": r.account.name if r.account else None,
-        }
+        ExportRecurrent(
+            merchant=r.merchant,
+            cadence=r.cadence,
+            expected_amount=float(r.expected_amount),
+            currency=r.currency,
+            status=r.status,
+            start_date=r.start_date,
+            end_date=r.end_date,
+            category=r.category.name if r.category else None,
+            account=r.account.name if r.account else None,
+        )
         for r in recurrents_result.items
     ]
 
-    # Transactions as CSV
+    # Transactions as CSV (no Pydantic needed — flat row output)
     txn_result = await uow.transactions.find_all(
         pagination=all_results, sort_by="date", sort_order="desc"
     )
@@ -260,44 +247,35 @@ async def export_user_data(
             ]
         )
 
-    # Notifications
     notifications_result = await uow.notifications.find_all(pagination=all_results)
     notifications = [
-        {
-            "title": n.title,
-            "message": n.message,
-            "category": n.category,
-            "type": n.type,
-            "is_read": n.is_read,
-            "created_at": n.created_at,
-        }
+        ExportNotification(
+            title=n.title,
+            message=n.message,
+            category=n.category,
+            type=n.type,
+            is_read=n.is_read,
+            created_at=n.created_at,
+        )
         for n in notifications_result.items
     ]
 
-    # Build ZIP
+    # Build ZIP using Pydantic's model_dump_json for serialization
+    def _dump(model_or_list):
+        """Serialize a Pydantic model or list of models to JSON string."""
+        if isinstance(model_or_list, list):
+            return f"[{', '.join(m.model_dump_json(indent=2) for m in model_or_list)}]"
+        return model_or_list.model_dump_json(indent=2)
+
     zip_buf = io.BytesIO()
     with zipfile.ZipFile(zip_buf, "w", zipfile.ZIP_DEFLATED) as zf:
-        zf.writestr("profile.json", json.dumps(profile, default=_json_serial, indent=2))
-        zf.writestr(
-            "accounts.json", json.dumps(accounts, default=_json_serial, indent=2)
-        )
-        zf.writestr(
-            "categories.json",
-            json.dumps(
-                {"groups": category_groups, "categories": categories},
-                default=_json_serial,
-                indent=2,
-            ),
-        )
-        zf.writestr("budgets.json", json.dumps(budgets, default=_json_serial, indent=2))
-        zf.writestr(
-            "recurrents.json", json.dumps(recurrents, default=_json_serial, indent=2)
-        )
+        zf.writestr("profile.json", _dump(profile))
+        zf.writestr("accounts.json", _dump(accounts))
+        zf.writestr("categories.json", _dump(categories_export))
+        zf.writestr("budgets.json", _dump(budgets))
+        zf.writestr("recurrents.json", _dump(recurrents))
         zf.writestr("transactions.csv", txn_csv_buf.getvalue())
-        zf.writestr(
-            "notifications.json",
-            json.dumps(notifications, default=_json_serial, indent=2),
-        )
+        zf.writestr("notifications.json", _dump(notifications))
 
     # Log the export event
     await log_audit_event(
