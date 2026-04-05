@@ -95,7 +95,7 @@ async def export_user_data(
     """
     from src.pagination import PaginationParams
 
-    all_results = PaginationParams(page=1, page_size=10000)
+    all_results = PaginationParams(page=-1)
 
     # Gather data from all domains using existing schemas
     user = await uow.auth_users.get_by_id(user_id)
