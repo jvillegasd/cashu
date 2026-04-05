@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useCreateAdminUser, useAdminRoles } from "@/hooks/use-admin";
 import { useQuery } from "@tanstack/react-query";
+import type { AxiosError } from "axios";
 import apiClient from "@/lib/api-client";
 import type { AdminUser } from "@/types";
 
@@ -65,7 +66,7 @@ export function UserCreateDialog({ open, onOpenChange }: UserCreateDialogProps) 
         onOpenChange(false);
         setForm({ fullname: "", email: "", password: "", role_id: 0, tenant_id: 0 });
       },
-      onError: (err: any) => {
+      onError: (err: AxiosError<{ detail?: string }>) => {
         toast.error(err?.response?.data?.detail ?? "Failed to create user");
       },
     });

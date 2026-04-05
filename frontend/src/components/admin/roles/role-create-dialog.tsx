@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import type { AxiosError } from "axios";
 import { useCreateAdminRole } from "@/hooks/use-admin";
 
 interface RoleCreateDialogProps {
@@ -35,7 +36,7 @@ export function RoleCreateDialog({ open, onOpenChange }: RoleCreateDialogProps) 
           onOpenChange(false);
           setForm({ name: "", detailed_name: "", description: "" });
         },
-        onError: (err: any) => toast.error(err?.response?.data?.detail ?? "Failed to create role"),
+        onError: (err: AxiosError<{ detail?: string }>) => toast.error(err?.response?.data?.detail ?? "Failed to create role"),
       }
     );
   }

@@ -22,7 +22,7 @@ from src.admin.schemas import (
     RoleWithPermissionsOut,
     UserGrowthPointOut,
 )
-from src.auth.dependencies import parse_jwt_user_data
+from src.auth.jwt_utils import parse_jwt_user_data
 from src.auth.schemas import JWTData
 from src.dependencies import PaginationDependency, UnitOfWorkDependency
 from src.pagination import PaginationResponse

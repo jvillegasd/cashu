@@ -4,7 +4,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
-import { useAuth } from "@/providers/auth-provider";
 import { CashuLogo } from "@/components/shared/cashu-logo";
 
 const adminNavItems = [
@@ -16,8 +15,6 @@ const adminNavItems = [
 export function AdminNav() {
   const { t } = useTranslation();
   const pathname = usePathname();
-  const { logout } = useAuth();
-
   return (
     <nav className="glass-nav shadow-ambient sticky top-0 z-50 flex items-center justify-between px-4 md:px-8 h-14 md:h-16">
       <div className="flex items-center gap-6 md:gap-10">

@@ -6,7 +6,6 @@ import { cn } from "@/lib/utils";
 import { useAdminRoles } from "@/hooks/use-admin";
 import { RoleDetail } from "./role-detail";
 import { RoleCreateDialog } from "./role-create-dialog";
-import type { AdminRoleWithPermissions } from "@/types";
 
 export function RolesManager() {
   const { t } = useTranslation();

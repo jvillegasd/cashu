@@ -11,6 +11,7 @@ import {
   useAssignPermission,
   useRevokePermission,
 } from "@/hooks/use-admin";
+import type { AxiosError } from "axios";
 import type { AdminRoleWithPermissions } from "@/types";
 
 const PROTECTED_ROLES = new Set(["admin", "user", "tenant_owner"]);
@@ -68,7 +69,7 @@ export function RoleDetail({ role, onDeleted }: RoleDetailProps) {
         toast.success(t("admin.roles.deleteRole"));
         onDeleted();
       },
-      onError: (err: any) =>
+      onError: (err: AxiosError<{ detail?: string }>) =>
         toast.error(err?.response?.data?.detail ?? "Failed to delete role"),
     });
   }
