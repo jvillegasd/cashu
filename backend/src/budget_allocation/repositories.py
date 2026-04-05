@@ -59,15 +59,14 @@ class BudgetRepository(TenantableRepository[Budget]):
             source_query,
         )
 
+        conflict_columns = ["month", "category_id", "tenant_id"]
         if overwrite:
             stmt = stmt.on_conflict_do_update(
-                constraint="uq_budget_month_category_tenant",
+                index_elements=conflict_columns,
                 set_={"budgeted": stmt.excluded.budgeted},
             )
         else:
-            stmt = stmt.on_conflict_do_nothing(
-                constraint="uq_budget_month_category_tenant"
-            )
+            stmt = stmt.on_conflict_do_nothing(index_elements=conflict_columns)
 
         result = await self._session.execute(stmt)
         await self._session.flush()
