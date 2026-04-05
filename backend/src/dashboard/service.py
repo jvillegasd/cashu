@@ -122,6 +122,14 @@ async def get_spending_breakdown(month: date, uow: IUnitOfWork) -> BreakdownOut:
 
 
 async def get_upcoming_payments(uow: IUnitOfWork) -> list[UpcomingPaymentOut]:
+    """Return the next 10 upcoming payments within 30 days.
+
+    NOTE: Loads up to UPCOMING_PAYMENTS_PAGE_SIZE (100) active recurrent
+    transactions, then filters in Python (expired, hidden, billing date
+    within range). Billing date computation (anchor_date + cadence) is
+    Python-side logic that cannot be pushed to SQL. If a tenant has more
+    than 100 active recurrents, those beyond the cap won't be considered.
+    """
     from src.recurrent.service import compute_billing_date
 
     today = date.today()
