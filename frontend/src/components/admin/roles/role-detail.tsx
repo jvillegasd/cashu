@@ -305,14 +305,14 @@ export function RoleDetail({ role, onDeleted }: RoleDetailProps) {
                       onClick={() => handleTogglePermission(perm.id, isAssigned)}
                       disabled={isPending}
                       className={cn(
-                        "w-10 h-5 rounded-full relative transition-colors duration-200 disabled:opacity-50",
-                        isAssigned ? "bg-primary-container" : "bg-surface-dim"
+                        "w-11 h-6 rounded-full relative transition-colors duration-200 disabled:opacity-50",
+                        isAssigned ? "bg-tertiary-fixed" : "bg-surface-dim"
                       )}
                     >
-                      <span
+                      <div
                         className={cn(
-                          "absolute top-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform duration-200 ease-in-out",
-                          isAssigned ? "translate-x-5" : "translate-x-0.5"
+                          "absolute top-1 left-1 w-4 h-4 rounded-full transition-transform duration-200 ease-in-out",
+                          isAssigned ? "translate-x-[18px] bg-on-tertiary-fixed" : "translate-x-0 bg-on-surface-variant"
                         )}
                       />
                     </button>
