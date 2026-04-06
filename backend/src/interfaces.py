@@ -8,6 +8,7 @@ implementations, ensuring consistent behavior across the codebase.
 from abc import ABC, abstractmethod
 
 from src.account.repositories import AccountRepository
+from src.admin.repositories import AdminAnalyticsRepository
 from src.audit.repositories import AuditLogRepository
 from src.auth.repositories import (
     AuthRefreshTokenRepository,
@@ -96,6 +97,7 @@ class IUnitOfWork(ABC):
     security_role_permissions: SecurityRolePermissionRepository
     tenants: TenantRepository
     global_tenant_invitations: GlobalTenantInvitationRepository
+    admin_analytics: AdminAnalyticsRepository
 
     @abstractmethod
     async def begin(self) -> None:

@@ -1,6 +1,5 @@
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from src.admin.constants import PROTECTED_ROLE_NAMES
 from src.admin.exceptions import (
@@ -37,114 +36,41 @@ from src.security.schemas import PermissionOut
 
 
 async def get_admin_metrics(uow: IUnitOfWork) -> AdminMetricsOut:
-    session = uow.session
-
-    total_users = (
-        await session.scalar(
-            text("SELECT COUNT(*) FROM auth_user WHERE deleted_at IS NULL")
-        )
-        or 0
-    )
-
     thirty_days_ago = datetime.now(timezone.utc) - timedelta(days=30)
-    active_users = (
-        await session.scalar(
-            text(
-                "SELECT COUNT(DISTINCT au.id) FROM auth_user au "
-                "WHERE au.deleted_at IS NULL AND au.created_at >= :cutoff"
-            ),
-            {"cutoff": thirty_days_ago},
-        )
-        or 0
-    )
-
-    total_tenants = (
-        await session.scalar(
-            text("SELECT COUNT(*) FROM tenant WHERE deleted_at IS NULL")
-        )
-        or 0
-    )
-
-    total_transactions = (
-        await session.scalar(
-            text("SELECT COUNT(*) FROM transaction WHERE deleted_at IS NULL")
-        )
-        or 0
-    )
-
-    total_accounts = (
-        await session.scalar(
-            text("SELECT COUNT(*) FROM account WHERE deleted_at IS NULL")
-        )
-        or 0
-    )
-
-    total_budget_allocations = (
-        await session.scalar(
-            text("SELECT COUNT(*) FROM budget WHERE deleted_at IS NULL")
-        )
-        or 0
+    snapshot = await uow.admin_analytics.get_metrics_snapshot(
+        active_since=thirty_days_ago
     )
 
     return AdminMetricsOut(
-        total_users=int(total_users),
-        active_users=int(active_users),
-        total_tenants=int(total_tenants),
-        total_transactions=int(total_transactions),
-        total_accounts=int(total_accounts),
-        total_budget_allocations=int(total_budget_allocations),
+        total_users=snapshot.total_users,
+        active_users=snapshot.active_users,
+        total_tenants=snapshot.total_tenants,
+        total_transactions=snapshot.total_transactions,
+        total_accounts=snapshot.total_accounts,
+        total_budget_allocations=snapshot.total_budget_allocations,
     )
 
 
 async def get_user_growth(uow: IUnitOfWork, days: int = 30) -> list[UserGrowthPointOut]:
-    session = uow.session
     cutoff = datetime.now(timezone.utc) - timedelta(days=days)
-
-    rows = await session.execute(
-        text(
-            "SELECT DATE(created_at) AS date, COUNT(*) AS count "
-            "FROM auth_user "
-            "WHERE deleted_at IS NULL AND created_at >= :cutoff "
-            "GROUP BY DATE(created_at) "
-            "ORDER BY DATE(created_at) ASC"
-        ),
-        {"cutoff": cutoff},
-    )
+    rows = await uow.admin_analytics.get_user_growth(created_since=cutoff)
 
     return [
-        UserGrowthPointOut(date=str(row.date), count=int(row.count)) for row in rows
+        UserGrowthPointOut(date=row.date, count=row.count) for row in rows
     ]
 
 
 async def get_recent_activity(
     uow: IUnitOfWork, limit: int = 20
 ) -> list[RecentActivityOut]:
-    session = uow.session
-
-    rows = await session.execute(
-        text(
-            "SELECT "
-            "  au.id, "
-            "  'user_registered' AS type, "
-            "  CONCAT('New user registered: ', au.fullname) AS description, "
-            "  au.fullname AS user_name, "
-            "  COALESCE(t.name, 'No tenant') AS tenant_name, "
-            "  au.created_at "
-            "FROM auth_user au "
-            "LEFT JOIN tenant t ON t.id = au.tenant_id AND t.deleted_at IS NULL "
-            "WHERE au.deleted_at IS NULL "
-            "ORDER BY au.created_at DESC "
-            "LIMIT :limit"
-        ),
-        {"limit": limit},
-    )
+    rows = await uow.admin_analytics.get_recent_activity(limit=limit)
 
     return [
         RecentActivityOut(
             id=row.id,
-            type=row.type,
-            description=row.description,
-            user_name=row.user_name,
+            type="user_registered",
+            description=f"New user registered: {row.fullname}",
+            user_name=row.fullname,
             tenant_name=row.tenant_name,
             created_at=row.created_at,
         )
@@ -191,7 +117,12 @@ async def list_users(
     for user in result.items:
         items.append(await _build_admin_user_out(user, uow))
 
-    return PaginationResponse.from_pagination_result(result, items)
+    return PaginationResponse[AdminUserOut](
+        items=items,
+        total=result.total,
+        page=result.page,
+        page_size=result.page_size,
+    )
 
 
 async def get_user(uow: IUnitOfWork, user_id: int) -> AdminUserOut:

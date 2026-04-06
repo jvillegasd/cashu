@@ -11,11 +11,13 @@ from collections.abc import AsyncGenerator
 from typing import TYPE_CHECKING, Annotated, Optional, TypeVar
 
 if TYPE_CHECKING:
+    from src.admin.repositories import AdminAnalyticsRepository
     from src.notification.repositories import NotificationRepository
 
 from fastapi import Depends
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from src.account.repositories import AccountRepository
+from src.admin.repositories import AdminAnalyticsRepository
 from src.audit.repositories import AuditLogRepository
 from src.auth.repositories import (
     AuthRefreshTokenRepository,
@@ -280,6 +282,7 @@ class UnitOfWork(IUnitOfWork):
     def _init_general_repositories(self):
         """Initialize repositories that don't require tenant context."""
         self.audit_logs = AuditLogRepository(self.session)
+        self.admin_analytics = AdminAnalyticsRepository(self.session)
         self.auth_users = AuthUserRepository(self.session)
         self.auth_refresh_tokens = AuthRefreshTokenRepository(self.session)
         self.user_settings = UserSettingRepository(self.session)
