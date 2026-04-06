@@ -8,7 +8,7 @@ export type Language = (typeof SUPPORTED_LANGUAGES)[number];
 export const DEFAULT_LANGUAGE: Language = "en";
 export const LANGUAGE_STORAGE_KEY = "cashu-language";
 
-function getStoredLanguage(): Language {
+export function getStoredLanguage(): Language {
   if (typeof window === "undefined") return DEFAULT_LANGUAGE;
   const stored = localStorage.getItem(LANGUAGE_STORAGE_KEY);
   if (stored && SUPPORTED_LANGUAGES.includes(stored as Language)) {
@@ -17,16 +17,18 @@ function getStoredLanguage(): Language {
   return DEFAULT_LANGUAGE;
 }
 
-i18n.use(initReactI18next).init({
-  resources: {
-    en: { translation: en },
-    es: { translation: es },
-  },
-  lng: getStoredLanguage(),
-  fallbackLng: DEFAULT_LANGUAGE,
-  interpolation: {
-    escapeValue: false,
-  },
-});
+if (!i18n.isInitialized) {
+  i18n.use(initReactI18next).init({
+    resources: {
+      en: { translation: en },
+      es: { translation: es },
+    },
+    lng: DEFAULT_LANGUAGE,
+    fallbackLng: DEFAULT_LANGUAGE,
+    interpolation: {
+      escapeValue: false,
+    },
+  });
+}
 
 export default i18n;

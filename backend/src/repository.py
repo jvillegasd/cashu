@@ -24,7 +24,7 @@ from sqlalchemy import (
     select,
 )
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import Mapper, aliased
+from sqlalchemy.orm import Mapper
 from sqlalchemy.sql import FromClause
 from sqlalchemy.sql.elements import OperatorExpression
 from src.exceptions import NotFound
@@ -659,10 +659,9 @@ class BaseRepository(Generic[T]):
                     if join_condition is None:
                         continue
 
-                    aliased_table = aliased(relation_model_class)
-                    joins[raw_filter.relation_table_name] = aliased_table
+                    joins[raw_filter.relation_table_name] = relation_model_class
                     query = cast(Select[tuple[Any, ...]], query).join(
-                        aliased_table, join_condition
+                        relation_model_class, join_condition
                     )
 
                 column = relation_column

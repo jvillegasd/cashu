@@ -47,6 +47,10 @@ jobs:
         working-directory: frontend
         run: pnpm lint
 
+      - name: Run TypeScript type check
+        working-directory: frontend
+        run: npx tsc --noEmit
+
       - name: Run unit tests
         working-directory: frontend
         run: npx vitest run --reporter=default --reporter=junit --outputFile=test-results/vitest-junit.xml

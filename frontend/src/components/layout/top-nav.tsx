@@ -133,6 +133,19 @@ function UserMenuPopover({ open, onClose }: { open: boolean; onClose: () => void
           <p className="text-sm font-semibold text-on-surface">{user?.fullname ?? "User"}</p>
           <p className="text-xs text-on-surface-variant">{user?.email ?? ""}</p>
         </div>
+        {/* Admin Panel link — only for admins */}
+        {user?.role.name === "admin" && (
+          <div className="py-1 border-b border-outline-variant/10">
+            <Link
+              href="/admin"
+              onClick={onClose}
+              className="flex items-center gap-3 px-4 py-2.5 text-sm text-on-surface hover:bg-surface-container-high/30 transition-colors"
+            >
+              <span className="material-symbols-outlined text-on-surface-variant text-lg">admin_panel_settings</span>
+              {t("admin.nav.adminPanel")}
+            </Link>
+          </div>
+        )}
         {/* Menu items */}
         <div className="py-1">
           <Link
