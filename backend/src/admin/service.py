@@ -2,7 +2,6 @@ from datetime import datetime, timedelta, timezone
 
 from sqlalchemy.exc import IntegrityError
 from src.admin.constants import PROTECTED_ROLE_NAMES
-from src.exceptions import NotFound
 from src.admin.exceptions import (
     AdminEmailTaken,
     AdminPermissionNotFound,
@@ -25,6 +24,7 @@ from src.admin.schemas import (
     UserGrowthPointOut,
 )
 from src.auth.security import hash_password
+from src.exceptions import NotFound
 from src.interfaces import IUnitOfWork
 from src.pagination import PaginationParams, PaginationResponse
 from src.schemas import QueryFilter
