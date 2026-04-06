@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 import { useAdminRoles } from "@/hooks/use-admin";
@@ -13,14 +13,9 @@ export function RolesManager() {
   const [createOpen, setCreateOpen] = useState(false);
   const { data: roles, isLoading } = useAdminRoles();
 
-  const selectedRole = roles?.find((r) => r.id === selectedRoleId) ?? null;
-
-  // Auto-select first role
-  useEffect(() => {
-    if (!selectedRoleId && roles && roles.length > 0) {
-      setSelectedRoleId(roles[0].id);
-    }
-  }, [roles, selectedRoleId]);
+  // Derive selected role: explicit selection, or fall back to first role
+  const selectedRole =
+    roles?.find((r) => r.id === selectedRoleId) ?? roles?.[0] ?? null;
 
   return (
     <div className="grid grid-cols-12 gap-6">
@@ -53,7 +48,7 @@ export function RolesManager() {
                 onClick={() => setSelectedRoleId(role.id)}
                 className={cn(
                   "w-full text-left p-4 rounded-xl transition-all",
-                  selectedRoleId === role.id
+                  selectedRole?.id === role.id
                     ? "bg-surface-container-high border border-outline-variant/15 shadow-ambient"
                     : "bg-surface-container-lowest hover:bg-surface-container-high border border-transparent"
                 )}
