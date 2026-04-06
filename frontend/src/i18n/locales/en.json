@@ -802,6 +802,21 @@
         "descriptionPlaceholder": "Describe what this role can do..."
       },
       "selectRole": "Select a role to manage its permissions"
+    },
+    "permissions": {
+      "title": "Permissions",
+      "createPermission": "New Permission",
+      "editPermission": "Edit Permission",
+      "deletePermission": "Delete Permission",
+      "confirmDelete": "Are you sure? This cannot be undone.",
+      "inUse": "This permission is assigned to roles and cannot be deleted.",
+      "nameTaken": "A permission with this name already exists.",
+      "fields": {
+        "name": "Permission Name",
+        "namePlaceholder": "e.g. manage_billing",
+        "description": "Description",
+        "descriptionPlaceholder": "What does this permission allow?"
+      }
     }
   }
 }

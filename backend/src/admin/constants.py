@@ -18,3 +18,5 @@ class ErrorCode:
     PERMISSION_ALREADY_ASSIGNED = "El permiso ya está asignado a este rol."
     CANNOT_DELETE_OWN_ACCOUNT = "No puedes eliminar tu propia cuenta de administrador."
     EMAIL_TAKEN = "El correo electrónico ya está en uso."
+    PERMISSION_NAME_TAKEN = "Ya existe un permiso con ese nombre."
+    PERMISSION_IN_USE = "No se puede eliminar un permiso que está asignado a roles."

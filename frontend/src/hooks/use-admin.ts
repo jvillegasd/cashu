@@ -149,6 +149,51 @@ export function useDeleteAdminRole() {
   });
 }
 
+export function useCreateAdminPermission() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (data: { name: string; description?: string }) =>
+      apiClient.post<AdminPermission>("/admin/permissions", data),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["admin", "permissions"] });
+      qc.invalidateQueries({ queryKey: ["admin", "roles"] });
+    },
+  });
+}
+
+export function useUpdateAdminPermission() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      permissionId,
+      data,
+    }: {
+      permissionId: number;
+      data: { name?: string; description?: string };
+    }) =>
+      apiClient.patch<AdminPermission>(
+        `/admin/permissions/${permissionId}`,
+        data
+      ),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["admin", "permissions"] });
+      qc.invalidateQueries({ queryKey: ["admin", "roles"] });
+    },
+  });
+}
+
+export function useDeleteAdminPermission() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (permissionId: number) =>
+      apiClient.delete(`/admin/permissions/${permissionId}`),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["admin", "permissions"] });
+      qc.invalidateQueries({ queryKey: ["admin", "roles"] });
+    },
+  });
+}
+
 export function useAssignPermission() {
   const qc = useQueryClient();
   return useMutation({

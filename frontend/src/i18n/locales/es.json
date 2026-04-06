@@ -802,6 +802,21 @@
         "descriptionPlaceholder": "Describe qué puede hacer este rol..."
       },
       "selectRole": "Selecciona un rol para gestionar sus permisos"
+    },
+    "permissions": {
+      "title": "Permisos",
+      "createPermission": "Nuevo Permiso",
+      "editPermission": "Editar Permiso",
+      "deletePermission": "Eliminar Permiso",
+      "confirmDelete": "¿Estás seguro? Esta acción no se puede deshacer.",
+      "inUse": "Este permiso está asignado a roles y no se puede eliminar.",
+      "nameTaken": "Ya existe un permiso con ese nombre.",
+      "fields": {
+        "name": "Nombre del Permiso",
+        "namePlaceholder": "ej. manage_billing",
+        "description": "Descripción",
+        "descriptionPlaceholder": "¿Qué permite este permiso?"
+      }
     }
   }
 }

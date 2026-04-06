@@ -10,9 +10,12 @@ import {
   useDeleteAdminRole,
   useAssignPermission,
   useRevokePermission,
+  useUpdateAdminPermission,
+  useDeleteAdminPermission,
 } from "@/hooks/use-admin";
 import { ApiError } from "@/lib/api-client";
-import type { AdminRoleWithPermissions } from "@/types";
+import type { AdminRoleWithPermissions, AdminPermission } from "@/types";
+import { PermissionCreateDialog } from "./permission-create-dialog";
 
 const PROTECTED_ROLES = new Set(["admin", "user", "tenant_owner"]);
 
@@ -33,8 +36,63 @@ export function RoleDetail({ role, onDeleted }: RoleDetailProps) {
   const assignPerm = useAssignPermission();
   const revokePerm = useRevokePermission();
 
+  const [createPermOpen, setCreatePermOpen] = useState(false);
+  const [editingPerm, setEditingPerm] = useState<AdminPermission | null>(null);
+  const [editPermName, setEditPermName] = useState("");
+  const [editPermDesc, setEditPermDesc] = useState("");
+  const [deletingPermId, setDeletingPermId] = useState<number | null>(null);
+
+  const updatePerm = useUpdateAdminPermission();
+  const deletePerm = useDeleteAdminPermission();
+
   const assignedIds = new Set(role.permissions.map((p) => p.id));
   const isProtected = PROTECTED_ROLES.has(role.name);
+
+  function startEditPerm(perm: AdminPermission) {
+    setEditingPerm(perm);
+    setEditPermName(perm.name);
+    setEditPermDesc(perm.description ?? "");
+  }
+
+  function handleSavePerm() {
+    if (!editingPerm) return;
+    updatePerm.mutate(
+      {
+        permissionId: editingPerm.id,
+        data: {
+          name: editPermName.trim() || undefined,
+          description: editPermDesc.trim() || undefined,
+        },
+      },
+      {
+        onSuccess: () => {
+          toast.success(t("admin.permissions.editPermission"));
+          setEditingPerm(null);
+        },
+        onError: (error) =>
+          toast.error(
+            error instanceof ApiError
+              ? ((error.body as { detail?: string } | undefined)?.detail ?? "Failed to update permission")
+              : "Failed to update permission"
+          ),
+      }
+    );
+  }
+
+  function handleDeletePerm(permId: number) {
+    deletePerm.mutate(permId, {
+      onSuccess: () => {
+        toast.success(t("admin.permissions.deletePermission"));
+        setDeletingPermId(null);
+      },
+      onError: (error) =>
+        toast.error(
+          error instanceof ApiError
+            ? ((error.body as { detail?: string } | undefined)?.detail ?? "Failed to delete permission")
+            : "Failed to delete permission"
+        ),
+    });
+  }
 
   function handleSave() {
     updateRole.mutate(
@@ -132,46 +190,133 @@ export function RoleDetail({ role, onDeleted }: RoleDetailProps) {
 
       {/* Permissions grid */}
       <div>
-        <h3 className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant mb-3">
-          {t("admin.roles.permissions")}
-        </h3>
+        <div className="flex items-center justify-between mb-3">
+          <h3 className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant">
+            {t("admin.roles.permissions")}
+          </h3>
+          <button
+            onClick={() => setCreatePermOpen(true)}
+            className="flex items-center gap-1 text-[10px] font-semibold text-on-surface-variant hover:text-on-surface transition-colors"
+            title={t("admin.permissions.createPermission")}
+          >
+            <span className="material-symbols-outlined text-sm">add</span>
+            {t("admin.permissions.createPermission")}
+          </button>
+        </div>
         {allPermissions && allPermissions.length > 0 ? (
           <div className="space-y-2">
             {allPermissions.map((perm) => {
               const isAssigned = assignedIds.has(perm.id);
-              const isPending =
-                (assignPerm.isPending || revokePerm.isPending);
+              const isPending = assignPerm.isPending || revokePerm.isPending;
+              const isEditing = editingPerm?.id === perm.id;
+              const isDeleting = deletingPermId === perm.id;
+
+              if (isEditing) {
+                return (
+                  <div key={perm.id} className="p-3 rounded-xl bg-surface-container-low border border-primary-container/20 space-y-2">
+                    <input
+                      value={editPermName}
+                      onChange={(e) => setEditPermName(e.target.value)}
+                      className="w-full bg-surface-container-lowest rounded-lg py-2 px-3 text-xs font-semibold text-on-surface focus:ring-2 focus:ring-primary-container/10 border-none"
+                      autoFocus
+                    />
+                    <input
+                      value={editPermDesc}
+                      onChange={(e) => setEditPermDesc(e.target.value)}
+                      placeholder={t("admin.permissions.fields.descriptionPlaceholder")}
+                      className="w-full bg-surface-container-lowest rounded-lg py-2 px-3 text-[10px] text-on-surface-variant focus:ring-2 focus:ring-primary-container/10 border-none"
+                    />
+                    <div className="flex gap-2 justify-end">
+                      <button
+                        onClick={() => setEditingPerm(null)}
+                        className="px-3 py-1.5 text-[10px] font-medium text-on-surface-variant hover:bg-surface-container-high rounded-lg transition-colors"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        onClick={handleSavePerm}
+                        disabled={!editPermName.trim() || updatePerm.isPending}
+                        className="px-3 py-1.5 text-[10px] font-semibold text-on-primary bg-primary-container rounded-lg hover:opacity-95 disabled:opacity-50 transition-all"
+                      >
+                        Save
+                      </button>
+                    </div>
+                  </div>
+                );
+              }
+
+              if (isDeleting) {
+                return (
+                  <div key={perm.id} className="p-3 rounded-xl bg-error-container/10 border border-error/20 space-y-2">
+                    <p className="text-xs text-on-surface">{t("admin.permissions.confirmDelete")}</p>
+                    <div className="flex gap-2 justify-end">
+                      <button
+                        onClick={() => setDeletingPermId(null)}
+                        className="px-3 py-1.5 text-[10px] font-medium text-on-surface-variant hover:bg-surface-container-high rounded-lg transition-colors"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        onClick={() => handleDeletePerm(perm.id)}
+                        disabled={deletePerm.isPending}
+                        className="px-3 py-1.5 text-[10px] font-semibold text-on-error bg-error rounded-lg hover:opacity-90 disabled:opacity-50 transition-all"
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  </div>
+                );
+              }
+
               return (
                 <div
                   key={perm.id}
                   className={cn(
-                    "flex items-center justify-between p-3 rounded-xl transition-colors",
+                    "group flex items-center justify-between p-3 rounded-xl transition-colors",
                     isAssigned
                       ? "bg-primary-container/5 border border-primary-container/10"
                       : "bg-surface-container-low"
                   )}
                 >
-                  <div>
+                  <div className="flex-1 min-w-0">
                     <p className="text-xs font-semibold text-on-surface">{perm.name}</p>
                     {perm.description && (
                       <p className="text-[10px] text-on-surface-variant mt-0.5">{perm.description}</p>
                     )}
                   </div>
-                  <button
-                    onClick={() => handleTogglePermission(perm.id, isAssigned)}
-                    disabled={isPending}
-                    className={cn(
-                      "w-10 h-5 rounded-full relative transition-colors duration-200 disabled:opacity-50",
-                      isAssigned ? "bg-primary-container" : "bg-surface-dim"
-                    )}
-                  >
-                    <span
+                  <div className="flex items-center gap-2">
+                    <div className="hidden group-hover:flex items-center gap-1">
+                      <button
+                        onClick={() => startEditPerm(perm)}
+                        className="w-6 h-6 flex items-center justify-center rounded text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors"
+                        title={t("admin.permissions.editPermission")}
+                      >
+                        <span className="material-symbols-outlined text-sm">edit</span>
+                      </button>
+                      <button
+                        onClick={() => setDeletingPermId(perm.id)}
+                        className="w-6 h-6 flex items-center justify-center rounded text-on-surface-variant hover:text-error hover:bg-error-container/20 transition-colors"
+                        title={t("admin.permissions.deletePermission")}
+                      >
+                        <span className="material-symbols-outlined text-sm">delete</span>
+                      </button>
+                    </div>
+                    <button
+                      onClick={() => handleTogglePermission(perm.id, isAssigned)}
+                      disabled={isPending}
                       className={cn(
-                        "absolute top-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform duration-200 ease-in-out",
-                        isAssigned ? "translate-x-5" : "translate-x-0.5"
+                        "w-10 h-5 rounded-full relative transition-colors duration-200 disabled:opacity-50",
+                        isAssigned ? "bg-primary-container" : "bg-surface-dim"
                       )}
-                    />
-                  </button>
+                    >
+                      <span
+                        className={cn(
+                          "absolute top-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform duration-200 ease-in-out",
+                          isAssigned ? "translate-x-5" : "translate-x-0.5"
+                        )}
+                      />
+                    </button>
+                  </div>
                 </div>
               );
             })}
@@ -180,6 +325,8 @@ export function RoleDetail({ role, onDeleted }: RoleDetailProps) {
           <p className="text-xs text-on-surface-variant">{t("admin.roles.noPermissions")}</p>
         )}
       </div>
+
+      <PermissionCreateDialog open={createPermOpen} onOpenChange={setCreatePermOpen} />
 
       {/* Delete */}
       {!isProtected && (

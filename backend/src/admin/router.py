@@ -13,6 +13,8 @@ from src.admin.dependencies import (
 )
 from src.admin.schemas import (
     AdminMetricsOut,
+    AdminPermissionCreateIn,
+    AdminPermissionUpdateIn,
     AdminRoleCreateIn,
     AdminRoleUpdateIn,
     AdminUserCreateIn,
@@ -196,6 +198,41 @@ async def delete_role(role_id: int, uow: UnitOfWorkDependency) -> None:
 )
 async def list_permissions(uow: UnitOfWorkDependency) -> list[PermissionOut]:
     return await service.list_permissions(uow)
+
+
+@router.post(
+    "/permissions",
+    response_model=PermissionOut,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[require_manage_roles],
+)
+async def create_permission(
+    data: AdminPermissionCreateIn,
+    uow: UnitOfWorkDependency,
+) -> PermissionOut:
+    return await service.create_permission(uow, data=data)
+
+
+@router.patch(
+    "/permissions/{permission_id}",
+    response_model=PermissionOut,
+    dependencies=[require_manage_roles],
+)
+async def update_permission(
+    permission_id: int,
+    data: AdminPermissionUpdateIn,
+    uow: UnitOfWorkDependency,
+) -> PermissionOut:
+    return await service.update_permission(uow, permission_id=permission_id, data=data)
+
+
+@router.delete(
+    "/permissions/{permission_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[require_manage_roles],
+)
+async def delete_permission(permission_id: int, uow: UnitOfWorkDependency) -> None:
+    await service.delete_permission(uow, permission_id=permission_id)
 
 
 @router.post(

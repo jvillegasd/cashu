@@ -4,6 +4,7 @@ from sqlalchemy.exc import IntegrityError
 from src.admin.constants import PROTECTED_ROLE_NAMES
 from src.admin.exceptions import (
     AdminEmailTaken,
+    AdminPermissionNameTaken,
     AdminPermissionNotFound,
     AdminRoleNotFound,
     AdminTenantNotFound,
@@ -11,9 +12,12 @@ from src.admin.exceptions import (
     CannotDeleteOwnAccount,
     CannotDeleteProtectedRole,
     PermissionAlreadyAssigned,
+    PermissionInUse,
 )
 from src.admin.schemas import (
     AdminMetricsOut,
+    AdminPermissionCreateIn,
+    AdminPermissionUpdateIn,
     AdminRoleCreateIn,
     AdminRoleUpdateIn,
     AdminUserCreateIn,
@@ -317,3 +321,58 @@ async def revoke_permission(uow: IUnitOfWork, role_id: int, permission_id: int) 
         raise AdminPermissionNotFound()
 
     await uow.security_role_permissions.hard_delete_by_id(existing.id)
+
+
+# ---------------------------------------------------------------------------
+# Permission CRUD
+# ---------------------------------------------------------------------------
+
+
+async def create_permission(
+    uow: IUnitOfWork, data: AdminPermissionCreateIn
+) -> PermissionOut:
+    existing = await uow.security_permissions.get_by_name(data.name)
+    if existing:
+        raise AdminPermissionNameTaken()
+
+    perm = await uow.security_permissions.create(
+        name=data.name,
+        description=data.description,
+    )
+    return PermissionOut.model_validate(perm)
+
+
+async def update_permission(
+    uow: IUnitOfWork, permission_id: int, data: AdminPermissionUpdateIn
+) -> PermissionOut:
+    try:
+        await uow.security_permissions.get_by_id(permission_id)
+    except NotFound:
+        raise AdminPermissionNotFound()
+
+    if data.name is not None:
+        existing = await uow.security_permissions.get_by_name(data.name)
+        if existing and existing.id != permission_id:
+            raise AdminPermissionNameTaken()
+
+    update_fields = data.model_dump(exclude_none=True)
+    if update_fields:
+        await uow.security_permissions.update_by_id(permission_id, **update_fields)
+
+    updated = await uow.security_permissions.get_by_id(permission_id)
+    return PermissionOut.model_validate(updated)
+
+
+async def delete_permission(uow: IUnitOfWork, permission_id: int) -> None:
+    try:
+        await uow.security_permissions.get_by_id(permission_id)
+    except NotFound:
+        raise AdminPermissionNotFound()
+
+    roles_using = await uow.security_role_permissions.get_roles_by_permission(
+        permission_id
+    )
+    if roles_using.items:
+        raise PermissionInUse()
+
+    await uow.security_permissions.delete_by_id(permission_id)

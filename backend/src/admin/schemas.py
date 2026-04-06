@@ -141,3 +141,17 @@ class AdminRoleUpdateIn(Schema):
 
     detailed_name: Optional[str] = Field(default=None, min_length=1, max_length=255)
     description: Optional[str] = Field(default=None, max_length=500)
+
+
+class AdminPermissionCreateIn(Schema):
+    """Schema for creating a new permission."""
+
+    name: str = Field(min_length=1, max_length=100)
+    description: Optional[str] = Field(default=None, max_length=500)
+
+
+class AdminPermissionUpdateIn(Schema):
+    """Schema for updating an existing permission."""
+
+    name: Optional[str] = Field(default=None, min_length=1, max_length=100)
+    description: Optional[str] = Field(default=None, max_length=500)

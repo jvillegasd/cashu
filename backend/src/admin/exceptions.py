@@ -32,3 +32,11 @@ class CannotDeleteOwnAccount(BadRequest):
 
 class AdminEmailTaken(Conflict):
     DETAIL = ErrorCode.EMAIL_TAKEN
+
+
+class AdminPermissionNameTaken(Conflict):
+    DETAIL = ErrorCode.PERMISSION_NAME_TAKEN
+
+
+class PermissionInUse(BadRequest):
+    DETAIL = ErrorCode.PERMISSION_IN_USE
