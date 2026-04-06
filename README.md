@@ -1,7 +1,8 @@
 <p align="center">
-  <h1 align="center">Cashu</h1>
-  <p align="center">A modern budget and expense tracker built with FastAPI and Next.js</p>
+  <img src="icon.svg" alt="Cashu" width="120" height="120">
 </p>
+<h1 align="center">Cashu</h1>
+<p align="center">A modern budget and expense tracker built with FastAPI and Next.js</p>
 
 <p align="center">
   <a href="https://github.com/jvillegasd/cashu/actions/workflows/ci.yml">
