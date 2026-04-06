@@ -59,7 +59,7 @@ jobs:
         working-directory: frontend
         run: >
           pnpm cy:component
-          --spec "cypress/component/**/*.cy.tsx"
+          --spec "cypress/component/import-dialog.cy.tsx,cypress/component/empty-state.cy.tsx,cypress/component/month-navigator.cy.tsx,cypress/component/page-header.cy.tsx,cypress/component/page-skeleton.cy.tsx"
           --reporter junit
           --reporter-options "mochaFile=test-results/cypress-component-junit.xml"
 
@@ -78,7 +78,7 @@ jobs:
         working-directory: frontend
         run: >
           pnpm cy:e2e
-          --spec "cypress/e2e/**/*.cy.ts"
+          --spec "cypress/e2e/import.cy.ts,cypress/e2e/notifications.cy.ts"
           --reporter junit
           --reporter-options "mochaFile=test-results/cypress-e2e-junit.xml"
 

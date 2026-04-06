@@ -22,7 +22,9 @@ class AdminAnalyticsRepository:
     def __init__(self, session: AsyncSession):
         self._session = session
 
-    async def get_metrics_snapshot(self, active_since: datetime) -> AdminMetricsSnapshot:
+    async def get_metrics_snapshot(
+        self, active_since: datetime
+    ) -> AdminMetricsSnapshot:
         total_users = await self._count_non_deleted(AuthUser)
         total_tenants = await self._count_non_deleted(Tenant)
         total_transactions = await self._count_non_deleted(Transaction)
@@ -44,7 +46,9 @@ class AdminAnalyticsRepository:
             total_budget_allocations=total_budget_allocations,
         )
 
-    async def get_user_growth(self, created_since: datetime) -> list[UserGrowthPointRow]:
+    async def get_user_growth(
+        self, created_since: datetime
+    ) -> list[UserGrowthPointRow]:
         date_bucket = func.date(AuthUser.created_at)
         stmt = (
             select(
@@ -94,7 +98,9 @@ class AdminAnalyticsRepository:
             for row in result.all()
         ]
 
-    async def _count_non_deleted(self, model: type[AuthUser | Tenant | Transaction | Account | Budget]) -> int:
+    async def _count_non_deleted(
+        self, model: type[AuthUser | Tenant | Transaction | Account | Budget]
+    ) -> int:
         stmt = select(func.count()).select_from(model).where(model.deleted_at.is_(None))
         result = await self._session.execute(stmt)
         return result.scalar_one()

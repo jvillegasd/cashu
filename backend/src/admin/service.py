@@ -55,9 +55,7 @@ async def get_user_growth(uow: IUnitOfWork, days: int = 30) -> list[UserGrowthPo
     cutoff = datetime.now(timezone.utc) - timedelta(days=days)
     rows = await uow.admin_analytics.get_user_growth(created_since=cutoff)
 
-    return [
-        UserGrowthPointOut(date=row.date, count=row.count) for row in rows
-    ]
+    return [UserGrowthPointOut(date=row.date, count=row.count) for row in rows]
 
 
 async def get_recent_activity(
