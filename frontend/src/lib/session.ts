@@ -110,6 +110,22 @@ export const getUser = cache(async (): Promise<User | null> => {
   }
 });
 
+// --- User language (for SSR hydration consistency) ---
+
+export const getUserLanguage = cache(async (): Promise<string> => {
+  try {
+    const accessToken = await getAccessToken();
+    if (!accessToken) return "en";
+
+    const settings = await serverApi.get<{ language?: string }>("/auth/settings", {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+    return settings.language || "en";
+  } catch {
+    return "en";
+  }
+});
+
 // --- Token refresh ---
 
 async function refreshSession(): Promise<boolean> {

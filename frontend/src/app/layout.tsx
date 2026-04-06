@@ -4,6 +4,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { QueryProvider } from "@/providers/query-provider";
 import { I18nProvider } from "@/providers/i18n-provider";
 import { ThemeProvider } from "@/providers/theme-provider";
+import { getUserLanguage } from "@/lib/session";
 import "./globals.css";
 
 const inter = Inter({
@@ -16,13 +17,15 @@ export const metadata: Metadata = {
   description: "Budget and expense tracker",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const lang = await getUserLanguage();
+
   return (
-    <html lang="en" className={`${inter.variable} h-full antialiased`} suppressHydrationWarning>
+    <html lang={lang} className={`${inter.variable} h-full antialiased`} suppressHydrationWarning>
       <head>
         {/* eslint-disable-next-line @next/next/no-page-custom-font -- Material Symbols icon font is not available via next/font */}
         <link
@@ -33,7 +36,7 @@ export default function RootLayout({
       <body className="min-h-full flex flex-col font-sans">
         <ThemeProvider>
           <QueryProvider>
-            <I18nProvider>
+            <I18nProvider initialLanguage={lang}>
               {children}
             </I18nProvider>
             <Toaster />
