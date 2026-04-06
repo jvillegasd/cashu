@@ -2,6 +2,7 @@ from datetime import datetime, timedelta, timezone
 
 from sqlalchemy.exc import IntegrityError
 from src.admin.constants import PROTECTED_ROLE_NAMES
+from src.exceptions import NotFound
 from src.admin.exceptions import (
     AdminEmailTaken,
     AdminPermissionNotFound,
@@ -124,8 +125,9 @@ async def list_users(
 
 
 async def get_user(uow: IUnitOfWork, user_id: int) -> AdminUserOut:
-    user = await uow.auth_users.get_by_id(user_id)
-    if not user:
+    try:
+        user = await uow.auth_users.get_by_id(user_id)
+    except NotFound:
         raise AdminUserNotFound()
     return await _build_admin_user_out(user, uow)
 
@@ -134,12 +136,14 @@ async def create_user(uow: IUnitOfWork, data: AdminUserCreateIn) -> AdminUserOut
     if await uow.auth_users.email_exists(data.email):
         raise AdminEmailTaken()
 
-    role = await uow.security_roles.get_by_id(data.role_id)
-    if not role:
+    try:
+        await uow.security_roles.get_by_id(data.role_id)
+    except NotFound:
         raise AdminRoleNotFound()
 
-    tenant = await uow.tenants.get_by_id(data.tenant_id)
-    if not tenant:
+    try:
+        await uow.tenants.get_by_id(data.tenant_id)
+    except NotFound:
         raise AdminTenantNotFound()
 
     hashed = hash_password(data.password)
@@ -160,8 +164,9 @@ async def create_user(uow: IUnitOfWork, data: AdminUserCreateIn) -> AdminUserOut
 async def update_user(
     uow: IUnitOfWork, user_id: int, data: AdminUserUpdateIn
 ) -> AdminUserOut:
-    user = await uow.auth_users.get_by_id(user_id)
-    if not user:
+    try:
+        user = await uow.auth_users.get_by_id(user_id)
+    except NotFound:
         raise AdminUserNotFound()
 
     if data.email and data.email != user.email:
@@ -169,8 +174,9 @@ async def update_user(
             raise AdminEmailTaken()
 
     if data.role_id is not None:
-        role = await uow.security_roles.get_by_id(data.role_id)
-        if not role:
+        try:
+            await uow.security_roles.get_by_id(data.role_id)
+        except NotFound:
             raise AdminRoleNotFound()
 
     update_fields = data.model_dump(exclude_none=True)
@@ -185,8 +191,9 @@ async def delete_user(uow: IUnitOfWork, user_id: int, current_user_id: int) -> N
     if user_id == current_user_id:
         raise CannotDeleteOwnAccount()
 
-    user = await uow.auth_users.get_by_id(user_id)
-    if not user:
+    try:
+        await uow.auth_users.get_by_id(user_id)
+    except NotFound:
         raise AdminUserNotFound()
 
     await uow.auth_users.delete_by_id(user_id)
@@ -244,8 +251,9 @@ async def create_role(
 async def update_role(
     uow: IUnitOfWork, role_id: int, data: AdminRoleUpdateIn
 ) -> RoleWithPermissionsOut:
-    role = await uow.security_roles.get_by_id(role_id)
-    if not role:
+    try:
+        await uow.security_roles.get_by_id(role_id)
+    except NotFound:
         raise AdminRoleNotFound()
 
     update_fields = data.model_dump(exclude_none=True)
@@ -257,8 +265,9 @@ async def update_role(
 
 
 async def delete_role(uow: IUnitOfWork, role_id: int) -> None:
-    role = await uow.security_roles.get_by_id(role_id)
-    if not role:
+    try:
+        role = await uow.security_roles.get_by_id(role_id)
+    except NotFound:
         raise AdminRoleNotFound()
 
     if role.name in PROTECTED_ROLE_NAMES:
@@ -273,12 +282,14 @@ async def list_permissions(uow: IUnitOfWork) -> list[PermissionOut]:
 
 
 async def assign_permission(uow: IUnitOfWork, role_id: int, permission_id: int) -> None:
-    role = await uow.security_roles.get_by_id(role_id)
-    if not role:
+    try:
+        await uow.security_roles.get_by_id(role_id)
+    except NotFound:
         raise AdminRoleNotFound()
 
-    permission = await uow.security_permissions.get_by_id(permission_id)
-    if not permission:
+    try:
+        await uow.security_permissions.get_by_id(permission_id)
+    except NotFound:
         raise AdminPermissionNotFound()
 
     existing = await uow.security_role_permissions.get_by_role_and_permission(
@@ -294,8 +305,9 @@ async def assign_permission(uow: IUnitOfWork, role_id: int, permission_id: int) 
 
 
 async def revoke_permission(uow: IUnitOfWork, role_id: int, permission_id: int) -> None:
-    role = await uow.security_roles.get_by_id(role_id)
-    if not role:
+    try:
+        await uow.security_roles.get_by_id(role_id)
+    except NotFound:
         raise AdminRoleNotFound()
 
     existing = await uow.security_role_permissions.get_by_role_and_permission(

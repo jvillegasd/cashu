@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 import { useAdminRoles } from "@/hooks/use-admin";
@@ -16,9 +16,11 @@ export function RolesManager() {
   const selectedRole = roles?.find((r) => r.id === selectedRoleId) ?? null;
 
   // Auto-select first role
-  if (!selectedRoleId && roles && roles.length > 0) {
-    setSelectedRoleId(roles[0].id);
-  }
+  useEffect(() => {
+    if (!selectedRoleId && roles && roles.length > 0) {
+      setSelectedRoleId(roles[0].id);
+    }
+  }, [roles, selectedRoleId]);
 
   return (
     <div className="grid grid-cols-12 gap-6">
@@ -75,6 +77,7 @@ export function RolesManager() {
       <div className="col-span-12 lg:col-span-9">
         {selectedRole ? (
           <RoleDetail
+            key={selectedRole.id}
             role={selectedRole}
             onDeleted={() => setSelectedRoleId(null)}
           />

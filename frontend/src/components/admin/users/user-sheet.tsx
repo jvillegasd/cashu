@@ -126,7 +126,7 @@ export function UserSheet({ open, onOpenChange, user }: UserSheetProps) {
               </p>
               <select
                 value={selectedRoleId ?? user.role?.id ?? ""}
-                onChange={(e) => setSelectedRoleId(Number(e.target.value))}
+                onChange={(e) => setSelectedRoleId(e.target.value ? Number(e.target.value) : null)}
                 className="w-full bg-surface-container-low border-none rounded-lg py-3 px-4 text-sm text-on-surface focus:ring-2 focus:ring-primary-container/10 appearance-none"
               >
                 <option value="">{t("admin.users.fields.selectRole")}</option>
