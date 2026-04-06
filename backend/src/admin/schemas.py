@@ -19,11 +19,33 @@ class AdminMetricsOut(Schema):
     )
 
 
+class AdminMetricsSnapshot(Schema):
+    """Internal repository result for admin dashboard KPI totals."""
+
+    model_config = ConfigDict(frozen=True)
+
+    total_users: int
+    active_users: int
+    total_tenants: int
+    total_transactions: int
+    total_accounts: int
+    total_budget_allocations: int
+
+
 class UserGrowthPointOut(Schema):
     """Single data point for user growth chart."""
 
     date: str = Field(description="Date in YYYY-MM-DD format")
     count: int = Field(description="Number of new users on this date")
+
+
+class UserGrowthPointRow(Schema):
+    """Internal repository row for admin user growth queries."""
+
+    model_config = ConfigDict(frozen=True)
+
+    date: str
+    count: int
 
 
 class RecentActivityOut(Schema):
@@ -33,6 +55,17 @@ class RecentActivityOut(Schema):
     type: str = Field(description="Event type: user_registered or transaction_created")
     description: str
     user_name: str
+    tenant_name: str
+    created_at: UTCDatetime
+
+
+class RecentActivityRow(Schema):
+    """Internal repository row for admin recent activity queries."""
+
+    model_config = ConfigDict(frozen=True)
+
+    id: int
+    fullname: str
     tenant_name: str
     created_at: UTCDatetime
 

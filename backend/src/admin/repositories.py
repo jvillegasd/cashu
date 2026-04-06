@@ -1,39 +1,19 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
 from datetime import datetime
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from src.admin.schemas import (
+    AdminMetricsSnapshot,
+    RecentActivityRow,
+    UserGrowthPointRow,
+)
 from src.account.models import Account
 from src.auth.models import AuthUser
 from src.budget_allocation.models import Budget
 from src.tenant.models import Tenant
 from src.transaction.models import Transaction
-
-
-@dataclass(frozen=True)
-class AdminMetricsSnapshot:
-    total_users: int
-    active_users: int
-    total_tenants: int
-    total_transactions: int
-    total_accounts: int
-    total_budget_allocations: int
-
-
-@dataclass(frozen=True)
-class UserGrowthPointRow:
-    date: str
-    count: int
-
-
-@dataclass(frozen=True)
-class RecentActivityRow:
-    id: int
-    fullname: str
-    tenant_name: str
-    created_at: datetime
 
 
 class AdminAnalyticsRepository:
