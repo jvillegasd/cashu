@@ -1085,9 +1085,10 @@ class BaseRepository(Generic[T]):
         if not self._is_audit_enabled():
             return
 
-        # ``_audit_context`` is guaranteed non-None here by ``_is_audit_enabled``.
-        context = self._audit_context
-        assert context is not None
+        # ``_audit_context`` is guaranteed non-None here by ``_is_audit_enabled``;
+        # ``cast`` narrows the type without a runtime ``assert`` (bandit B101
+        # flags asserts in production because ``python -O`` strips them).
+        context = cast("AuditContext", self._audit_context)
 
         effective_resource_id: int | None = resource_id
         if effective_resource_id is None and instance is not None:
