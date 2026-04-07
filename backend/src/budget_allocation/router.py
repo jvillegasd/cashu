@@ -20,7 +20,13 @@ from src.dependencies import (
 from src.pagination import PaginationResponse
 from src.schemas import QueryFilter
 
-from .dependencies import BudgetFilterSet
+from .dependencies import (
+    BudgetFilterSet,
+    require_create_budget,
+    require_delete_budget,
+    require_read_budget,
+    require_update_budget,
+)
 
 BudgetFiltersDep = Annotated[
     list[QueryFilter], Depends(get_filters_with_filter_set(BudgetFilterSet))
@@ -29,7 +35,11 @@ BudgetFiltersDep = Annotated[
 router = APIRouter(prefix="/budgets", tags=["Budgets"])
 
 
-@router.get("", response_model=PaginationResponse[BudgetOut])
+@router.get(
+    "",
+    response_model=PaginationResponse[BudgetOut],
+    dependencies=[require_read_budget],
+)
 async def list_budgets(
     uow: TenantableUnitOfWorkDependency,
     pagination: PaginationDependency,
@@ -59,7 +69,11 @@ async def list_budgets(
     return PaginationResponse.from_pagination_result(result, budget_outs)
 
 
-@router.get("/summary", response_model=BudgetSummaryOut)
+@router.get(
+    "/summary",
+    response_model=BudgetSummaryOut,
+    dependencies=[require_read_budget],
+)
 async def budget_summary(
     uow: TenantableUnitOfWorkDependency,
     month: date = Query(..., description="Month to summarize (yyyy-MM-dd)"),
@@ -68,7 +82,11 @@ async def budget_summary(
     return await get_budget_summary(month, uow)
 
 
-@router.get("/activity", response_model=Dict[int, float])
+@router.get(
+    "/activity",
+    response_model=Dict[int, float],
+    dependencies=[require_read_budget],
+)
 async def get_month_activity(
     uow: TenantableUnitOfWorkDependency,
     month: date = Query(..., description="Month to compute activity for (yyyy-MM-dd)"),
@@ -79,7 +97,12 @@ async def get_month_activity(
     return await compute_activity(uow, month, category_ids)
 
 
-@router.post("", status_code=status.HTTP_201_CREATED, response_model=BudgetOut)
+@router.post(
+    "",
+    status_code=status.HTTP_201_CREATED,
+    response_model=BudgetOut,
+    dependencies=[require_create_budget],
+)
 async def create_budget(data: BudgetCreateIn, uow: TenantableUnitOfWorkDependency):
     # Upsert: update if exists, create if not
     existing = await uow.budgets.find_by_month_and_category(
@@ -96,7 +119,11 @@ async def create_budget(data: BudgetCreateIn, uow: TenantableUnitOfWorkDependenc
     return out
 
 
-@router.put("/{budget_id}", response_model=BudgetOut)
+@router.put(
+    "/{budget_id}",
+    response_model=BudgetOut,
+    dependencies=[require_update_budget],
+)
 async def update_budget(
     budget_id: int, data: BudgetUpdateIn, uow: TenantableUnitOfWorkDependency
 ):
@@ -110,14 +137,22 @@ async def update_budget(
     return out
 
 
-@router.post("/copy", response_model=List[BudgetOut])
+@router.post(
+    "/copy",
+    response_model=List[BudgetOut],
+    dependencies=[require_create_budget],
+)
 async def copy_budget(data: BudgetCopyIn, uow: TenantableUnitOfWorkDependency):
     from src.budget_allocation import service
 
     return await service.copy_budget(data, uow)
 
 
-@router.delete("/clear", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/clear",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[require_delete_budget],
+)
 async def clear_budgets(
     uow: TenantableUnitOfWorkDependency,
     month: date = Query(..., description="Month to clear (yyyy-MM-dd)"),
@@ -134,6 +169,10 @@ async def clear_budgets(
     await uow.budgets.bulk_hard_delete(filters)
 
 
-@router.delete("/{budget_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/{budget_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[require_delete_budget],
+)
 async def delete_budget(budget_id: int, uow: TenantableUnitOfWorkDependency):
     await uow.budgets.delete_by_id(budget_id)

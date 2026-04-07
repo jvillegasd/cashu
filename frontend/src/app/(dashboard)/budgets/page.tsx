@@ -7,6 +7,7 @@ import type { BudgetGroup } from "@/types";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { useBudgetsForDisplay, useCopyBudget, useCreateBudget, useUpdateBudget, useClearBudgets } from "@/hooks/use-budgets";
 import { useSettings } from "@/providers/user-settings-provider";
+import { usePermissions } from "@/hooks/use-permissions";
 
 import { TableSkeleton, QueryError } from "@/components/shared/page-skeleton";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -338,6 +339,8 @@ function BudgetSection({
 /* ─── Main Page ─── */
 export default function BudgetsPage() {
   const { t } = useTranslation();
+  const { canCreateBudget, canUpdateBudget, canDeleteBudget } = usePermissions();
+  const canEditBudget = canCreateBudget || canUpdateBudget;
   const [month, setMonth] = useState(() => startOfMonth(new Date()));
   const [copyOpen, setCopyOpen] = useState(false);
   const [clearOpen, setClearOpen] = useState(false);
@@ -412,14 +415,14 @@ export default function BudgetsPage() {
             groups={budgetInflow}
             columnLabels={{ budgeted: t("budgets.expected"), activity: t("budgets.activity"), available: t("budgets.budgetable") }}
             availableTooltip={t(`budgets.budgetableTooltip${settings.baseIncome === "expected" ? "Expected" : settings.baseIncome === "current" ? "Current" : "Larger"}`)}
-            editable
+            editable={canEditBudget}
             month={monthStr}
           />
           <BudgetSection
             title={t("budgets.outflow")}
             groups={budgetOutflow}
             columnLabels={{ budgeted: t("budgets.budgeted"), activity: t("budgets.activity"), available: t("budgets.available") }}
-            editable
+            editable={canEditBudget}
             month={monthStr}
           />
         </div>
@@ -470,22 +473,28 @@ export default function BudgetsPage() {
           </div>
 
           {/* Action Buttons */}
-          <div className="flex flex-col gap-3">
-            <button
-              onClick={() => setCopyOpen(true)}
-              className="flex items-center justify-center gap-2 px-4 py-3 rounded-lg bg-surface-container-lowest text-on-surface font-semibold text-sm hover:bg-surface-container-low transition-colors shadow-ambient"
-            >
-              <span className="material-symbols-outlined text-lg">content_copy</span>
-              {t("budgets.copyBudget")}
-            </button>
-            <button
-              onClick={() => setClearOpen(true)}
-              className="flex items-center justify-center gap-2 px-4 py-3 rounded-lg bg-surface-container-lowest text-error font-semibold text-sm hover:bg-error-container/20 transition-colors shadow-ambient"
-            >
-              <span className="material-symbols-outlined text-lg">layers_clear</span>
-              {t("budgets.clearPeriod")}
-            </button>
-          </div>
+          {(canCreateBudget || canDeleteBudget) && (
+            <div className="flex flex-col gap-3">
+              {canCreateBudget && (
+                <button
+                  onClick={() => setCopyOpen(true)}
+                  className="flex items-center justify-center gap-2 px-4 py-3 rounded-lg bg-surface-container-lowest text-on-surface font-semibold text-sm hover:bg-surface-container-low transition-colors shadow-ambient"
+                >
+                  <span className="material-symbols-outlined text-lg">content_copy</span>
+                  {t("budgets.copyBudget")}
+                </button>
+              )}
+              {canDeleteBudget && (
+                <button
+                  onClick={() => setClearOpen(true)}
+                  className="flex items-center justify-center gap-2 px-4 py-3 rounded-lg bg-surface-container-lowest text-error font-semibold text-sm hover:bg-error-container/20 transition-colors shadow-ambient"
+                >
+                  <span className="material-symbols-outlined text-lg">layers_clear</span>
+                  {t("budgets.clearPeriod")}
+                </button>
+              )}
+            </div>
+          )}
         </aside>
       </div>
 

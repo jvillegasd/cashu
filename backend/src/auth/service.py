@@ -235,7 +235,14 @@ async def create_user_from_invitation(
 
 async def get_user_by_id(user_id: int, uow: IUnitOfWork) -> UserOut:
     user = await uow.auth_users.get_by_id(user_id)
-    return UserOut.model_validate(user)
+    user_out = UserOut.model_validate(user)
+    if user.role_id:
+        user_out.permissions = (
+            await uow.security_role_permissions.get_permission_names_for_role(
+                user.role_id
+            )
+        )
+    return user_out
 
 
 async def get_user_by_email(email: str, uow: IUnitOfWork) -> UserOut | None:

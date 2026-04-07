@@ -1,8 +1,16 @@
-"""Recurrent transaction domain filter sets."""
+"""Recurrent transaction domain filter sets and RBAC dependencies."""
 
 from typing import ClassVar
 
+from fastapi import Depends
+from src.recurrent.constants import (
+    CREATE_RECURRENT_PERMISSION,
+    DELETE_RECURRENT_PERMISSION,
+    READ_RECURRENT_PERMISSION,
+    UPDATE_RECURRENT_PERMISSION,
+)
 from src.schemas import BaseFilterSet, FilterField
+from src.security.dependencies import RBACAuthorizer
 
 
 class RecurrentTransactionFilterSet(BaseFilterSet):
@@ -25,3 +33,9 @@ class RecurrentTransactionFilterSet(BaseFilterSet):
         field_name="anchor_date",
         allowed_operators=["[eq]", "[gt]", "[lt]", "[ge]", "[le]"],
     )
+
+
+require_read_recurrent = Depends(RBACAuthorizer(READ_RECURRENT_PERMISSION))
+require_create_recurrent = Depends(RBACAuthorizer(CREATE_RECURRENT_PERMISSION))
+require_update_recurrent = Depends(RBACAuthorizer(UPDATE_RECURRENT_PERMISSION))
+require_delete_recurrent = Depends(RBACAuthorizer(DELETE_RECURRENT_PERMISSION))

@@ -63,6 +63,174 @@
             "description": "Permiso de acceso al panel de administración",
             "created_at": "2024-05-17T00:00:00",
             "updated_at": null
+        },
+        {
+            "id": 10,
+            "name": "read_account",
+            "description": "Permiso para leer cuentas",
+            "created_at": "2026-04-06T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 11,
+            "name": "create_account",
+            "description": "Permiso para crear cuentas",
+            "created_at": "2026-04-06T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 12,
+            "name": "update_account",
+            "description": "Permiso para actualizar cuentas",
+            "created_at": "2026-04-06T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 13,
+            "name": "delete_account",
+            "description": "Permiso para eliminar, cerrar o reabrir cuentas",
+            "created_at": "2026-04-06T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 14,
+            "name": "read_category",
+            "description": "Permiso para leer categorías y grupos de categorías",
+            "created_at": "2026-04-06T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 15,
+            "name": "create_category",
+            "description": "Permiso para crear categorías y grupos",
+            "created_at": "2026-04-06T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 16,
+            "name": "update_category",
+            "description": "Permiso para actualizar categorías y grupos",
+            "created_at": "2026-04-06T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 17,
+            "name": "delete_category",
+            "description": "Permiso para eliminar categorías y grupos",
+            "created_at": "2026-04-06T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 18,
+            "name": "read_transaction",
+            "description": "Permiso para leer transacciones",
+            "created_at": "2026-04-06T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 19,
+            "name": "create_transaction",
+            "description": "Permiso para crear transacciones",
+            "created_at": "2026-04-06T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 20,
+            "name": "update_transaction",
+            "description": "Permiso para actualizar transacciones",
+            "created_at": "2026-04-06T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 21,
+            "name": "delete_transaction",
+            "description": "Permiso para eliminar transacciones",
+            "created_at": "2026-04-06T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 22,
+            "name": "export_transaction",
+            "description": "Permiso para exportar transacciones a CSV",
+            "created_at": "2026-04-06T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 23,
+            "name": "import_transaction",
+            "description": "Permiso para importar transacciones desde CSV",
+            "created_at": "2026-04-06T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 24,
+            "name": "read_budget",
+            "description": "Permiso para leer asignaciones de presupuesto",
+            "created_at": "2026-04-06T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 25,
+            "name": "create_budget",
+            "description": "Permiso para crear o asignar presupuestos",
+            "created_at": "2026-04-06T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 26,
+            "name": "update_budget",
+            "description": "Permiso para actualizar presupuestos",
+            "created_at": "2026-04-06T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 27,
+            "name": "delete_budget",
+            "description": "Permiso para eliminar o limpiar presupuestos",
+            "created_at": "2026-04-06T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 28,
+            "name": "read_recurrent",
+            "description": "Permiso para leer transacciones recurrentes",
+            "created_at": "2026-04-06T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 29,
+            "name": "create_recurrent",
+            "description": "Permiso para crear transacciones recurrentes",
+            "created_at": "2026-04-06T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 30,
+            "name": "update_recurrent",
+            "description": "Permiso para actualizar transacciones recurrentes",
+            "created_at": "2026-04-06T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 31,
+            "name": "delete_recurrent",
+            "description": "Permiso para eliminar transacciones recurrentes",
+            "created_at": "2026-04-06T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 32,
+            "name": "read_dashboard",
+            "description": "Permiso para ver el dashboard",
+            "created_at": "2026-04-06T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 33,
+            "name": "manage_notifications",
+            "description": "Permiso para gestionar notificaciones del usuario",
+            "created_at": "2026-04-06T00:00:00",
+            "updated_at": null
         }
     ]
 }

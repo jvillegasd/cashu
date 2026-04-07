@@ -42,6 +42,7 @@ def mock_uow():
     uow.auth_users = AsyncMock()
     uow.auth_refresh_tokens = AsyncMock()
     uow.security_roles = AsyncMock()
+    uow.security_role_permissions = AsyncMock()
     uow.tenants = AsyncMock()
 
     return uow

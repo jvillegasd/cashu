@@ -3,7 +3,13 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, status
-from src.account.dependencies import AccountFilterSet
+from src.account.dependencies import (
+    AccountFilterSet,
+    require_create_account,
+    require_delete_account,
+    require_read_account,
+    require_update_account,
+)
 from src.account.schemas import (
     AccountCloseIn,
     AccountCloseOut,
@@ -38,7 +44,11 @@ AccountFiltersDep = Annotated[
 router = APIRouter(prefix="/accounts", tags=["Accounts"])
 
 
-@router.get("", response_model=PaginationResponse[AccountOut])
+@router.get(
+    "",
+    response_model=PaginationResponse[AccountOut],
+    dependencies=[require_read_account],
+)
 async def list_accounts(
     uow: TenantableUnitOfWorkDependency,
     pagination: PaginationDependency,
@@ -56,7 +66,12 @@ async def list_accounts(
     )
 
 
-@router.post("", status_code=status.HTTP_201_CREATED, response_model=AccountOut)
+@router.post(
+    "",
+    status_code=status.HTTP_201_CREATED,
+    response_model=AccountOut,
+    dependencies=[require_create_account],
+)
 async def create_account_endpoint(
     data: AccountCreateIn, uow: TenantableUnitOfWorkDependency
 ):
@@ -67,13 +82,21 @@ async def create_account_endpoint(
     return AccountOut.model_validate(account, from_attributes=True)
 
 
-@router.get("/{account_id}", response_model=AccountOut)
+@router.get(
+    "/{account_id}",
+    response_model=AccountOut,
+    dependencies=[require_read_account],
+)
 async def get_account(account_id: int, uow: TenantableUnitOfWorkDependency):
     account = await uow.accounts.get_by_id(account_id)
     return AccountOut.model_validate(account, from_attributes=True)
 
 
-@router.put("/{account_id}", response_model=AccountOut)
+@router.put(
+    "/{account_id}",
+    response_model=AccountOut,
+    dependencies=[require_update_account],
+)
 async def update_account_endpoint(
     account_id: int, data: AccountUpdateIn, uow: TenantableUnitOfWorkDependency
 ):
@@ -81,7 +104,11 @@ async def update_account_endpoint(
     return AccountOut.model_validate(account, from_attributes=True)
 
 
-@router.post("/{account_id}/close", response_model=AccountCloseOut)
+@router.post(
+    "/{account_id}/close",
+    response_model=AccountCloseOut,
+    dependencies=[require_delete_account],
+)
 async def close_account_endpoint(
     account_id: int, data: AccountCloseIn, uow: TenantableUnitOfWorkDependency
 ):
@@ -94,7 +121,11 @@ async def close_account_endpoint(
     )
 
 
-@router.post("/{account_id}/reopen", response_model=AccountOut)
+@router.post(
+    "/{account_id}/reopen",
+    response_model=AccountOut,
+    dependencies=[require_update_account],
+)
 async def reopen_account_endpoint(account_id: int, uow: TenantableUnitOfWorkDependency):
     account = await reopen_account(account_id, uow)
     await _notify_account(
@@ -103,7 +134,11 @@ async def reopen_account_endpoint(account_id: int, uow: TenantableUnitOfWorkDepe
     return AccountOut.model_validate(account, from_attributes=True)
 
 
-@router.get("/{account_id}/delete-preview", response_model=AccountDeletePreviewOut)
+@router.get(
+    "/{account_id}/delete-preview",
+    response_model=AccountDeletePreviewOut,
+    dependencies=[require_delete_account],
+)
 async def delete_account_preview_endpoint(
     account_id: int, uow: TenantableUnitOfWorkDependency
 ):
@@ -111,7 +146,11 @@ async def delete_account_preview_endpoint(
     return AccountDeletePreviewOut(**result)
 
 
-@router.post("/{account_id}/delete", response_model=AccountDeleteOut)
+@router.post(
+    "/{account_id}/delete",
+    response_model=AccountDeleteOut,
+    dependencies=[require_delete_account],
+)
 async def delete_account_endpoint(
     account_id: int, data: AccountDeleteIn, uow: TenantableUnitOfWorkDependency
 ):

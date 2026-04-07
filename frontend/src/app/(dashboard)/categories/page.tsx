@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { PageHeader } from "@/components/layout/page-header";
 import { cn } from "@/lib/utils";
 import { useAllCategoryGroups, useStandaloneCategories } from "@/hooks/use-categories";
+import { usePermissions } from "@/hooks/use-permissions";
 import { TableSkeleton, QueryError } from "@/components/shared/page-skeleton";
 import { EmptyState } from "@/components/shared/empty-state";
 import { CategorySheet } from "@/components/categories/category-sheet";
@@ -21,6 +22,7 @@ export default function CategoriesPage() {
   const { t } = useTranslation();
   const { data: categoryGroups = [], isLoading: groupsLoading, isError: groupsError, refetch: refetchGroups } = useAllCategoryGroups();
   const { data: standaloneCategories = [], isLoading: standaloneLoading, isError: standaloneError } = useStandaloneCategories();
+  const { canCreateCategory } = usePermissions();
 
   const isLoading = groupsLoading || (standaloneLoading && !standaloneError);
 
@@ -84,31 +86,33 @@ export default function CategoriesPage() {
         title={t("categories.title")}
         subtitle={t("categories.subtitle")}
         actions={
-          <DropdownMenu>
-            <DropdownMenuTrigger>
-              <div className="bg-primary-container text-on-primary px-5 py-2.5 rounded-lg text-xs font-bold uppercase tracking-wider hover:opacity-95 transition-all flex items-center gap-2 shadow-ambient cursor-pointer">
-                <span className="material-symbols-outlined text-sm">add</span>
-                {t("categories.addCategory")}
-                <span className="material-symbols-outlined text-sm">expand_more</span>
-              </div>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent className="bg-surface-container-lowest shadow-ambient border-none rounded-lg p-1">
-              <DropdownMenuItem
-                onClick={() => setAddCategoryOpen(true)}
-                className="flex items-center gap-2 px-4 py-3 rounded-lg text-sm font-medium cursor-pointer hover:bg-surface-container-high"
-              >
-                <span className="material-symbols-outlined text-base text-on-surface-variant">add</span>
-                {t("categories.addCategory")}
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onClick={() => setAddGroupOpen(true)}
-                className="flex items-center gap-2 px-4 py-3 rounded-lg text-sm font-medium cursor-pointer hover:bg-surface-container-high"
-              >
-                <span className="material-symbols-outlined text-base text-on-surface-variant">create_new_folder</span>
-                {t("categories.addCategoryGroup")}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          canCreateCategory ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger>
+                <div className="bg-primary-container text-on-primary px-5 py-2.5 rounded-lg text-xs font-bold uppercase tracking-wider hover:opacity-95 transition-all flex items-center gap-2 shadow-ambient cursor-pointer">
+                  <span className="material-symbols-outlined text-sm">add</span>
+                  {t("categories.addCategory")}
+                  <span className="material-symbols-outlined text-sm">expand_more</span>
+                </div>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent className="bg-surface-container-lowest shadow-ambient border-none rounded-lg p-1">
+                <DropdownMenuItem
+                  onClick={() => setAddCategoryOpen(true)}
+                  className="flex items-center gap-2 px-4 py-3 rounded-lg text-sm font-medium cursor-pointer hover:bg-surface-container-high"
+                >
+                  <span className="material-symbols-outlined text-base text-on-surface-variant">add</span>
+                  {t("categories.addCategory")}
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={() => setAddGroupOpen(true)}
+                  className="flex items-center gap-2 px-4 py-3 rounded-lg text-sm font-medium cursor-pointer hover:bg-surface-container-high"
+                >
+                  <span className="material-symbols-outlined text-base text-on-surface-variant">create_new_folder</span>
+                  {t("categories.addCategoryGroup")}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : undefined
         }
       />
 
@@ -121,7 +125,11 @@ export default function CategoriesPage() {
           icon="category"
           title={t("categories.emptyTitle")}
           description={t("categories.emptyDescription")}
-          action={{ label: t("categories.addCategory"), onClick: () => setAddCategoryOpen(true) }}
+          action={
+            canCreateCategory
+              ? { label: t("categories.addCategory"), onClick: () => setAddCategoryOpen(true) }
+              : undefined
+          }
         />
       ) : (
       <>

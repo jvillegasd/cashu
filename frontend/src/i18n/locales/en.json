@@ -1,4 +1,7 @@
 {
+  "errors": {
+    "permissionDenied": "You don't have permission to perform this action"
+  },
   "nav": {
     "dashboard": "Dashboard",
     "transactions": "Transactions",

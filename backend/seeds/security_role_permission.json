@@ -126,6 +126,398 @@
             "permission_id": 8,
             "created_at": "2024-06-12T00:00:00",
             "updated_at": null
+        },
+        {
+            "id": 19,
+            "role_id": 1,
+            "permission_id": 10,
+            "created_at": "2026-04-06T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 20,
+            "role_id": 1,
+            "permission_id": 11,
+            "created_at": "2026-04-06T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 21,
+            "role_id": 1,
+            "permission_id": 12,
+            "created_at": "2026-04-06T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 22,
+            "role_id": 1,
+            "permission_id": 13,
+            "created_at": "2026-04-06T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 23,
+            "role_id": 1,
+            "permission_id": 14,
+            "created_at": "2026-04-06T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 24,
+            "role_id": 1,
+            "permission_id": 15,
+            "created_at": "2026-04-06T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 25,
+            "role_id": 1,
+            "permission_id": 16,
+            "created_at": "2026-04-06T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 26,
+            "role_id": 1,
+            "permission_id": 17,
+            "created_at": "2026-04-06T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 27,
+            "role_id": 1,
+            "permission_id": 18,
+            "created_at": "2026-04-06T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 28,
+            "role_id": 1,
+            "permission_id": 19,
+            "created_at": "2026-04-06T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 29,
+            "role_id": 1,
+            "permission_id": 20,
+            "created_at": "2026-04-06T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 30,
+            "role_id": 1,
+            "permission_id": 21,
+            "created_at": "2026-04-06T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 31,
+            "role_id": 1,
+            "permission_id": 22,
+            "created_at": "2026-04-06T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 32,
+            "role_id": 1,
+            "permission_id": 23,
+            "created_at": "2026-04-06T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 33,
+            "role_id": 1,
+            "permission_id": 24,
+            "created_at": "2026-04-06T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 34,
+            "role_id": 1,
+            "permission_id": 25,
+            "created_at": "2026-04-06T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 35,
+            "role_id": 1,
+            "permission_id": 26,
+            "created_at": "2026-04-06T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 36,
+            "role_id": 1,
+            "permission_id": 27,
+            "created_at": "2026-04-06T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 37,
+            "role_id": 1,
+            "permission_id": 28,
+            "created_at": "2026-04-06T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 38,
+            "role_id": 1,
+            "permission_id": 29,
+            "created_at": "2026-04-06T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 39,
+            "role_id": 1,
+            "permission_id": 30,
+            "created_at": "2026-04-06T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 40,
+            "role_id": 1,
+            "permission_id": 31,
+            "created_at": "2026-04-06T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 41,
+            "role_id": 1,
+            "permission_id": 32,
+            "created_at": "2026-04-06T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 42,
+            "role_id": 1,
+            "permission_id": 33,
+            "created_at": "2026-04-06T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 43,
+            "role_id": 3,
+            "permission_id": 10,
+            "created_at": "2026-04-06T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 44,
+            "role_id": 3,
+            "permission_id": 11,
+            "created_at": "2026-04-06T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 45,
+            "role_id": 3,
+            "permission_id": 12,
+            "created_at": "2026-04-06T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 46,
+            "role_id": 3,
+            "permission_id": 13,
+            "created_at": "2026-04-06T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 47,
+            "role_id": 3,
+            "permission_id": 14,
+            "created_at": "2026-04-06T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 48,
+            "role_id": 3,
+            "permission_id": 15,
+            "created_at": "2026-04-06T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 49,
+            "role_id": 3,
+            "permission_id": 16,
+            "created_at": "2026-04-06T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 50,
+            "role_id": 3,
+            "permission_id": 17,
+            "created_at": "2026-04-06T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 51,
+            "role_id": 3,
+            "permission_id": 18,
+            "created_at": "2026-04-06T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 52,
+            "role_id": 3,
+            "permission_id": 19,
+            "created_at": "2026-04-06T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 53,
+            "role_id": 3,
+            "permission_id": 20,
+            "created_at": "2026-04-06T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 54,
+            "role_id": 3,
+            "permission_id": 21,
+            "created_at": "2026-04-06T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 55,
+            "role_id": 3,
+            "permission_id": 22,
+            "created_at": "2026-04-06T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 56,
+            "role_id": 3,
+            "permission_id": 23,
+            "created_at": "2026-04-06T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 57,
+            "role_id": 3,
+            "permission_id": 24,
+            "created_at": "2026-04-06T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 58,
+            "role_id": 3,
+            "permission_id": 25,
+            "created_at": "2026-04-06T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 59,
+            "role_id": 3,
+            "permission_id": 26,
+            "created_at": "2026-04-06T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 60,
+            "role_id": 3,
+            "permission_id": 27,
+            "created_at": "2026-04-06T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 61,
+            "role_id": 3,
+            "permission_id": 28,
+            "created_at": "2026-04-06T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 62,
+            "role_id": 3,
+            "permission_id": 29,
+            "created_at": "2026-04-06T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 63,
+            "role_id": 3,
+            "permission_id": 30,
+            "created_at": "2026-04-06T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 64,
+            "role_id": 3,
+            "permission_id": 31,
+            "created_at": "2026-04-06T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 65,
+            "role_id": 3,
+            "permission_id": 32,
+            "created_at": "2026-04-06T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 66,
+            "role_id": 3,
+            "permission_id": 33,
+            "created_at": "2026-04-06T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 67,
+            "role_id": 2,
+            "permission_id": 10,
+            "created_at": "2026-04-06T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 68,
+            "role_id": 2,
+            "permission_id": 14,
+            "created_at": "2026-04-06T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 69,
+            "role_id": 2,
+            "permission_id": 18,
+            "created_at": "2026-04-06T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 70,
+            "role_id": 2,
+            "permission_id": 22,
+            "created_at": "2026-04-06T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 71,
+            "role_id": 2,
+            "permission_id": 24,
+            "created_at": "2026-04-06T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 72,
+            "role_id": 2,
+            "permission_id": 28,
+            "created_at": "2026-04-06T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 73,
+            "role_id": 2,
+            "permission_id": 32,
+            "created_at": "2026-04-06T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 74,
+            "role_id": 2,
+            "permission_id": 33,
+            "created_at": "2026-04-06T00:00:00",
+            "updated_at": null
         }
     ]
 }

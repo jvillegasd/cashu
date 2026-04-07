@@ -10,7 +10,13 @@ from src.dependencies import (
     get_filters_with_filter_set,
 )
 from src.pagination import PaginationResponse
-from src.recurrent.dependencies import RecurrentTransactionFilterSet
+from src.recurrent.dependencies import (
+    RecurrentTransactionFilterSet,
+    require_create_recurrent,
+    require_delete_recurrent,
+    require_read_recurrent,
+    require_update_recurrent,
+)
 from src.recurrent.schemas import (
     CycleOut,
     RecurrentBurnOut,
@@ -32,7 +38,11 @@ RecurrentFiltersDep = Annotated[
 router = APIRouter(prefix="/recurrent-transactions", tags=["Recurrent Transactions"])
 
 
-@router.get("", response_model=PaginationResponse[RecurrentTransactionOut])
+@router.get(
+    "",
+    response_model=PaginationResponse[RecurrentTransactionOut],
+    dependencies=[require_read_recurrent],
+)
 async def list_recurrent_transactions(
     request: Request,
     uow: TenantableUnitOfWorkDependency,
@@ -71,7 +81,11 @@ async def list_recurrent_transactions(
     return PaginationResponse.from_pagination_result(result, items)
 
 
-@router.get("/burn", response_model=RecurrentBurnOut)
+@router.get(
+    "/burn",
+    response_model=RecurrentBurnOut,
+    dependencies=[require_read_recurrent],
+)
 async def get_monthly_burn(uow: TenantableUnitOfWorkDependency):
     today = date.today()
     prev_month = (today.replace(day=1) - timedelta(days=1)).replace(day=1)
@@ -92,7 +106,10 @@ async def get_monthly_burn(uow: TenantableUnitOfWorkDependency):
 
 
 @router.post(
-    "", status_code=status.HTTP_201_CREATED, response_model=RecurrentTransactionOut
+    "",
+    status_code=status.HTTP_201_CREATED,
+    response_model=RecurrentTransactionOut,
+    dependencies=[require_create_recurrent],
 )
 async def create_recurrent_transaction(
     data: RecurrentTransactionCreateIn, uow: TenantableUnitOfWorkDependency
@@ -101,7 +118,11 @@ async def create_recurrent_transaction(
     return RecurrentTransactionOut.model_validate(recurrent, from_attributes=True)
 
 
-@router.get("/{recurrent_id}", response_model=RecurrentTransactionOut)
+@router.get(
+    "/{recurrent_id}",
+    response_model=RecurrentTransactionOut,
+    dependencies=[require_read_recurrent],
+)
 async def get_recurrent_transaction(
     recurrent_id: int, uow: TenantableUnitOfWorkDependency
 ):
@@ -109,7 +130,11 @@ async def get_recurrent_transaction(
     return RecurrentTransactionOut.model_validate(recurrent, from_attributes=True)
 
 
-@router.put("/{recurrent_id}", response_model=RecurrentTransactionOut)
+@router.put(
+    "/{recurrent_id}",
+    response_model=RecurrentTransactionOut,
+    dependencies=[require_update_recurrent],
+)
 async def update_recurrent_transaction(
     recurrent_id: int,
     data: RecurrentTransactionUpdateIn,
@@ -121,7 +146,11 @@ async def update_recurrent_transaction(
     return RecurrentTransactionOut.model_validate(recurrent, from_attributes=True)
 
 
-@router.delete("/{recurrent_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/{recurrent_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[require_delete_recurrent],
+)
 async def delete_recurrent_transaction(
     recurrent_id: int, uow: TenantableUnitOfWorkDependency
 ):

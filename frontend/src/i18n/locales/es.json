@@ -1,4 +1,7 @@
 {
+  "errors": {
+    "permissionDenied": "No tienes permiso para realizar esta acción"
+  },
   "nav": {
     "dashboard": "Panel",
     "transactions": "Transacciones",

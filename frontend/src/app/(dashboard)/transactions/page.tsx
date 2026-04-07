@@ -14,6 +14,7 @@ import { UpdateTransactionSheet } from "@/components/transactions/update-transac
 import { DeleteTransactionDialog } from "@/components/transactions/delete-transaction-dialog";
 import { useTransactionsForDisplay } from "@/hooks/use-transactions";
 import { usePeriodSummary } from "@/hooks/use-dashboard";
+import { usePermissions } from "@/hooks/use-permissions";
 import { TrendBadge } from "@/components/shared/trend-badge";
 import { TableSkeleton, QueryError } from "@/components/shared/page-skeleton";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -78,23 +79,29 @@ function TableControls({
   hasActiveFilters?: boolean;
 }) {
   const { t } = useTranslation();
+  const { canCreateTransaction, canImportTransaction, canExportTransaction } =
+    usePermissions();
   return (
     <div className="flex items-center justify-between mb-4">
       <div className="flex items-center gap-3">
-        <button
-          onClick={onAdd}
-          className="px-5 py-2.5 bg-primary-container text-on-primary-container rounded-lg text-xs font-bold uppercase tracking-wider hover:opacity-95 active:scale-[0.98] transition-all flex items-center gap-2 shadow-ambient"
-        >
-          <span className="material-symbols-outlined text-sm">add</span>
-          {t("transactions.addTransaction")}
-        </button>
-        <button
-          onClick={onImport}
-          className="px-5 py-2.5 bg-secondary-container text-on-secondary-container rounded-lg text-xs font-bold uppercase tracking-wider hover:opacity-90 transition-all flex items-center gap-2"
-        >
-          <span className="material-symbols-outlined text-sm">upload</span>
-          {t("common.import")}
-        </button>
+        {canCreateTransaction && (
+          <button
+            onClick={onAdd}
+            className="px-5 py-2.5 bg-primary-container text-on-primary-container rounded-lg text-xs font-bold uppercase tracking-wider hover:opacity-95 active:scale-[0.98] transition-all flex items-center gap-2 shadow-ambient"
+          >
+            <span className="material-symbols-outlined text-sm">add</span>
+            {t("transactions.addTransaction")}
+          </button>
+        )}
+        {canImportTransaction && (
+          <button
+            onClick={onImport}
+            className="px-5 py-2.5 bg-secondary-container text-on-secondary-container rounded-lg text-xs font-bold uppercase tracking-wider hover:opacity-90 transition-all flex items-center gap-2"
+          >
+            <span className="material-symbols-outlined text-sm">upload</span>
+            {t("common.import")}
+          </button>
+        )}
       </div>
       <div className="flex items-center gap-3">
         <button
@@ -110,13 +117,15 @@ function TableControls({
           {t("common.filter")}
           {hasActiveFilters && <span className="w-1.5 h-1.5 rounded-full bg-tertiary-fixed" />}
         </button>
-        <button
-          onClick={onExport}
-          className="p-2.5 bg-surface-container-lowest rounded-lg text-on-surface-variant hover:bg-surface-container-high transition-all flex items-center justify-center shadow-ambient"
-          title={t("common.export")}
-        >
-          <span className="material-symbols-outlined text-lg">download</span>
-        </button>
+        {canExportTransaction && (
+          <button
+            onClick={onExport}
+            className="p-2.5 bg-surface-container-lowest rounded-lg text-on-surface-variant hover:bg-surface-container-high transition-all flex items-center justify-center shadow-ambient"
+            title={t("common.export")}
+          >
+            <span className="material-symbols-outlined text-lg">download</span>
+          </button>
+        )}
       </div>
     </div>
   );
@@ -160,6 +169,7 @@ function TransactionTable({
   onPageSizeChange: (s: number) => void;
 }) {
   const { t } = useTranslation();
+  const { canCreateTransaction, canDeleteTransaction } = usePermissions();
   const total = pagination?.total ?? 0;
   const totalPages = pagination?.totalPages ?? 0;
   const start = (page - 1) * pageSize;
@@ -179,7 +189,11 @@ function TransactionTable({
           icon="receipt_long"
           title={t("transactions.emptyTitle")}
           description={t("transactions.emptyDescription")}
-          action={{ label: t("transactions.addTransaction"), onClick: onAdd }}
+          action={
+            canCreateTransaction
+              ? { label: t("transactions.addTransaction"), onClick: onAdd }
+              : undefined
+          }
         />
       </div>
     );
@@ -240,12 +254,14 @@ function TransactionTable({
                 <td className="py-4 pr-6 text-on-surface-variant">
                   <div className="flex items-center justify-between">
                     <span className="truncate">{tx.notes}</span>
-                    <button
-                      onClick={(e) => { e.stopPropagation(); onDelete(tx); }}
-                      className="p-1.5 rounded-lg text-on-surface-variant opacity-0 group-hover:opacity-100 hover:bg-error-container/30 hover:text-error transition-all shrink-0 ml-2"
-                    >
-                      <span className="material-symbols-outlined text-[18px]">delete</span>
-                    </button>
+                    {canDeleteTransaction && (
+                      <button
+                        onClick={(e) => { e.stopPropagation(); onDelete(tx); }}
+                        className="p-1.5 rounded-lg text-on-surface-variant opacity-0 group-hover:opacity-100 hover:bg-error-container/30 hover:text-error transition-all shrink-0 ml-2"
+                      >
+                        <span className="material-symbols-outlined text-[18px]">delete</span>
+                      </button>
+                    )}
                   </div>
                 </td>
               </tr>

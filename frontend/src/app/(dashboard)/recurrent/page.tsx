@@ -4,6 +4,7 @@ import { useState, Fragment } from "react";
 import { useTranslation } from "react-i18next";
 import { PageHeader } from "@/components/layout/page-header";
 import { useRecurrentForDisplay, useDeleteRecurrent, useRecurrentBurn } from "@/hooks/use-recurrent";
+import { usePermissions } from "@/hooks/use-permissions";
 import { TableSkeleton, QueryError } from "@/components/shared/page-skeleton";
 import { EmptyState } from "@/components/shared/empty-state";
 import { formatCurrency } from "@/lib/currency";
@@ -86,6 +87,7 @@ function BurnIndicator({ monthlyBurn, totalRecurrentIncome, currentMonthPaid, pr
 
 export default function RecurrentPage() {
   const { t } = useTranslation();
+  const { canCreateRecurrent, canDeleteRecurrent } = usePermissions();
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [addOpen, setAddOpen] = useState(false);
@@ -183,7 +185,9 @@ export default function RecurrentPage() {
           }
           action={hasActiveFilters
             ? { label: t("recurrent.clearFilters"), onClick: () => { setFilterMerchant(""); setFilterCadence(null); setFilterCurrentMonth(false); } }
-            : { label: t("recurrent.newItem"), onClick: () => setAddOpen(true) }
+            : canCreateRecurrent
+              ? { label: t("recurrent.newItem"), onClick: () => setAddOpen(true) }
+              : undefined
           }
         />
         <RecurrentItemSheet key="add" open={addOpen} onOpenChange={setAddOpen} />
@@ -218,13 +222,15 @@ export default function RecurrentPage() {
           {t("common.filter")}
           {hasActiveFilters && <span className="w-1.5 h-1.5 rounded-full bg-tertiary-fixed" />}
         </button>
-        <button
-          onClick={() => setAddOpen(true)}
-          className="flex items-center gap-2 px-5 py-2 bg-primary-container text-on-primary rounded-lg text-sm font-semibold shadow-ambient hover:opacity-90 transition-opacity"
-        >
-          <span className="material-symbols-outlined text-sm">add</span>
-          {t("recurrent.newItem")}
-        </button>
+        {canCreateRecurrent && (
+          <button
+            onClick={() => setAddOpen(true)}
+            className="flex items-center gap-2 px-5 py-2 bg-primary-container text-on-primary rounded-lg text-sm font-semibold shadow-ambient hover:opacity-90 transition-opacity"
+          >
+            <span className="material-symbols-outlined text-sm">add</span>
+            {t("recurrent.newItem")}
+          </button>
+        )}
       </div>
 
       <div className="grid grid-cols-12 gap-8 items-start">
@@ -319,12 +325,14 @@ export default function RecurrentPage() {
                               </span>
                             );
                           })()}
-                          <button
-                            onClick={(e) => { e.stopPropagation(); setDeleteItem(tx); }}
-                            className="p-1.5 rounded-lg text-on-surface-variant opacity-0 group-hover:opacity-100 hover:bg-error-container/30 hover:text-error transition-all"
-                          >
-                            <span className="material-symbols-outlined text-[18px]">delete</span>
-                          </button>
+                          {canDeleteRecurrent && (
+                            <button
+                              onClick={(e) => { e.stopPropagation(); setDeleteItem(tx); }}
+                              className="p-1.5 rounded-lg text-on-surface-variant opacity-0 group-hover:opacity-100 hover:bg-error-container/30 hover:text-error transition-all"
+                            >
+                              <span className="material-symbols-outlined text-[18px]">delete</span>
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
