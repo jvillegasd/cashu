@@ -814,6 +814,20 @@
       "confirmDelete": "¿Estás seguro? Esta acción no se puede deshacer.",
       "inUse": "Este permiso está asignado a roles y no se puede eliminar.",
       "nameTaken": "Ya existe un permiso con ese nombre.",
+      "searchPlaceholder": "Buscar permisos…",
+      "noMatches": "Ningún permiso coincide con tu búsqueda",
+      "groups": {
+        "account": "Cuentas",
+        "category": "Categorías",
+        "transaction": "Transacciones",
+        "budget": "Presupuestos",
+        "recurrent": "Transacciones recurrentes",
+        "dashboard": "Dashboard",
+        "notification": "Notificaciones",
+        "admin": "Administración",
+        "profile": "Perfil propio",
+        "other": "Otros"
+      },
       "fields": {
         "name": "Nombre del Permiso",
         "namePlaceholder": "ej. manage_billing",

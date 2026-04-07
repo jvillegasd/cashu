@@ -814,6 +814,20 @@
       "confirmDelete": "Are you sure? This cannot be undone.",
       "inUse": "This permission is assigned to roles and cannot be deleted.",
       "nameTaken": "A permission with this name already exists.",
+      "searchPlaceholder": "Search permissions…",
+      "noMatches": "No permissions match your search",
+      "groups": {
+        "account": "Accounts",
+        "category": "Categories",
+        "transaction": "Transactions",
+        "budget": "Budgets",
+        "recurrent": "Recurrent transactions",
+        "dashboard": "Dashboard",
+        "notification": "Notifications",
+        "admin": "Administration",
+        "profile": "Own profile",
+        "other": "Other"
+      },
       "fields": {
         "name": "Permission Name",
         "namePlaceholder": "e.g. manage_billing",
