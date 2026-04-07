@@ -239,9 +239,7 @@ async def test_bulk_update_records_actual_changed_columns(
         _test_session, action=AuditAction.UPDATE, resource_type="account"
     )
     by_id = {
-        row.resource_id: row
-        for row in rows
-        if row.resource_id in {first.id, second.id}
+        row.resource_id: row for row in rows if row.resource_id in {first.id, second.id}
     }
     assert set(by_id.keys()) == {first.id, second.id}
 
@@ -416,9 +414,7 @@ async def test_notification_hard_delete_all_emits_audit_per_row(
         _test_session, action=AuditAction.DELETE, resource_type="notification"
     )
     by_id = {
-        row.resource_id: row
-        for row in rows
-        if row.resource_id in {first.id, second.id}
+        row.resource_id: row for row in rows if row.resource_id in {first.id, second.id}
     }
     assert set(by_id.keys()) == {first.id, second.id}
     assert (by_id[first.id].details or {})["before"]["title"] == "First"
