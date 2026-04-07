@@ -87,29 +87,11 @@ class TenantableRepository(BaseRepository[TenantableT]):
             raise NotFound()
         return instance
 
-    async def update_by_id(self, id: Any, **kwargs) -> TenantableT:
-        instance = await self.get_by_id(id)
-
-        for key, value in kwargs.items():
-            setattr(instance, key, value)
-
-        await self._session.flush()
-        await self._session.refresh(instance)
-        return instance
-
-    async def delete_by_id(self, id: Any) -> bool:
-        instance = await self.get_by_id(id)
-
-        instance.soft_delete()
-        await self._session.flush()
-        return True
-
-    async def hard_delete_by_id(self, id: Any) -> bool:
-        instance = await self.get_by_id(id)
-
-        await self._session.delete(instance)
-        await self._session.flush()
-        return True
+    # ``update_by_id`` / ``delete_by_id`` / ``hard_delete_by_id`` intentionally
+    # inherit from ``BaseRepository``: they call ``self.get_by_id``, which
+    # Python's MRO dispatches to the tenant-aware override above, so the rows
+    # they touch are already tenant-scoped. Inheriting the base versions also
+    # gives us the auto-audit hook for free.
 
     async def bulk_hard_delete(self, filters: List[QueryFilter]) -> int:
         """Hard-delete all records matching the given filters (tenant-scoped)."""

@@ -11,6 +11,12 @@ from src.tenant.models import Tenant
 
 
 class AuditLogRepository(BaseRepository[AuditLog]):
+    # The audit log is the trail; it must never audit its own writes. The
+    # auto-audit hook in ``BaseRepository`` checks this flag and bails so any
+    # ``audit_logs.create(...)`` call (or, defensively, any future explicit
+    # write that goes through this repository) does not recurse.
+    __audit_skip__ = True
+
     def __init__(self, session: AsyncSession):
         super().__init__(AuditLog, session)
 

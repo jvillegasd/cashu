@@ -3,10 +3,19 @@ Base repository class providing common database operations.
 
 This module implements the repository pattern with a base class that provides
 standard CRUD operations and advanced querying capabilities for SQLAlchemy models.
+
+It also hosts the **auto-audit hook**: every ``create``/``update``/``delete``
+that flows through this base class writes an ``AuditLog`` row automatically
+when an :class:`~src.audit.context.AuditContext` has been stamped onto the
+repository (the ``UnitOfWork`` does this when it is built from a request that
+carries an authenticated user). Routers no longer need to call
+``log_audit_event`` for vanilla CRUD; semantic events such as login, password
+change, or budget copy still call it explicitly because their meaning cannot
+be inferred from a row mutation alone.
 """
 
 from inspect import signature
-from typing import Any, Generic, List, Optional, Type, TypeVar, Union, cast
+from typing import TYPE_CHECKING, Any, Generic, List, Optional, Type, TypeVar, Union, cast
 
 from sqlalchemy import (
     ColumnElement,
@@ -27,10 +36,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapper
 from sqlalchemy.sql import FromClause
 from sqlalchemy.sql.elements import OperatorExpression
+from src.audit.constants import AuditAction
+from src.audit.schemas import AuditEventIn
+from src.audit.service import emit_audit_in_savepoint
+from src.audit.snapshots import diff_snapshots, snapshot_columns
 from src.exceptions import NotFound
 from src.models import Base
 from src.pagination import PaginationParams, PaginationResult
 from src.schemas import QueryFilter
+
+if TYPE_CHECKING:
+    from src.audit.context import AuditContext
 
 # Type variable for ORM models
 T = TypeVar("T", bound=Base)
@@ -81,6 +97,11 @@ class BaseRepository(Generic[T]):
 
     model_class: Type[T]
 
+    #: When True, this repository never emits audit rows from its CRUD methods.
+    #: Set on ``AuditLogRepository`` itself (to prevent recursive audit writes)
+    #: and on high-volume / low-signal tables such as refresh tokens.
+    __audit_skip__: bool = False
+
     def __init__(self, model_class: Type[T], session: AsyncSession):
         """
         Initialize the repository with a model class and session.
@@ -99,10 +120,18 @@ class BaseRepository(Generic[T]):
 
         self.model_class = model_class
         self._session = session
+        # Stamped externally by ``UnitOfWork`` after construction. Left as
+        # ``None`` for repositories that operate outside a request lifecycle
+        # (e.g. background tasks, tests that bypass the UoW factory) — in
+        # which case the auto-audit hook silently no-ops.
+        self._audit_context: "AuditContext | None" = None
 
     async def create(self, **kwargs) -> T:
         """
         Create a new model instance and save it to the database.
+
+        Emits a generic ``CREATE`` audit row with a full snapshot of the
+        persisted columns when an audit context is stamped on the repository.
 
         Args:
             **kwargs: Attributes to set on the model instance
@@ -119,6 +148,12 @@ class BaseRepository(Generic[T]):
         self._session.add(instance)
         await self._session.flush()
         await self._session.refresh(instance)
+
+        await self._emit_audit(
+            action=AuditAction.CREATE,
+            instance=instance,
+            after=snapshot_columns(instance),
+        )
         return instance
 
     async def get_by_id(self, id: Any) -> T:
@@ -151,6 +186,10 @@ class BaseRepository(Generic[T]):
         """
         Update a model instance by its primary key ID.
 
+        Emits a generic ``UPDATE`` audit row with before/after column
+        snapshots when an audit context is stamped. No-op updates (no
+        column actually changed) are skipped to keep the log signal high.
+
         Args:
             id: Primary key value of the record to update
             **kwargs: Attributes to update on the model instance
@@ -166,16 +205,31 @@ class BaseRepository(Generic[T]):
         """
         instance = await self.get_by_id(id)
 
+        before = snapshot_columns(instance) if self._is_audit_enabled() else None
+
         for key, value in kwargs.items():
             setattr(instance, key, value)
 
         await self._session.flush()
         await self._session.refresh(instance)
+
+        if before is not None:
+            after = snapshot_columns(instance)
+            if diff_snapshots(before, after):
+                await self._emit_audit(
+                    action=AuditAction.UPDATE,
+                    instance=instance,
+                    before=before,
+                    after=after,
+                )
         return instance
 
     async def delete_by_id(self, id: Any) -> bool:
         """
         Soft delete a model instance by its primary key ID.
+
+        Emits a generic ``DELETE`` audit row with the pre-deletion column
+        snapshot when an audit context is stamped.
 
         Args:
             id: Primary key value of the record to delete
@@ -190,14 +244,25 @@ class BaseRepository(Generic[T]):
                 print("User soft deleted successfully")
         """
         instance = await self.get_by_id(id)
+        before = snapshot_columns(instance) if self._is_audit_enabled() else None
 
         instance.soft_delete()
         await self._session.flush()
+
+        await self._emit_audit(
+            action=AuditAction.DELETE,
+            instance=instance,
+            before=before,
+        )
         return True
 
     async def hard_delete_by_id(self, id: Any) -> bool:
         """
         Hard delete a model instance by its primary key ID (permanently removes from database).
+
+        Emits a generic ``DELETE`` audit row with the pre-deletion column
+        snapshot when an audit context is stamped. ``resource_id`` is captured
+        before the row is removed.
 
         Args:
             id: Primary key value of the record to delete
@@ -212,9 +277,18 @@ class BaseRepository(Generic[T]):
                 print("User permanently deleted")
         """
         instance = await self.get_by_id(id)
+        before = snapshot_columns(instance) if self._is_audit_enabled() else None
+        deleted_id = instance.id
 
         await self._session.delete(instance)
         await self._session.flush()
+
+        await self._emit_audit(
+            action=AuditAction.DELETE,
+            instance=None,
+            before=before,
+            resource_id=deleted_id,
+        )
         return True
 
     async def bulk_hard_delete(self, filters: List[QueryFilter]) -> int:
@@ -222,7 +296,9 @@ class BaseRepository(Generic[T]):
         Hard-delete all records matching the given filters in a single query.
 
         Passes a DELETE statement to _build_index_query so the same filter
-        logic as find_all is applied directly to the DELETE.
+        logic as find_all is applied directly to the DELETE. When auditing
+        is enabled, the DELETE uses a ``RETURNING id`` clause so one audit
+        row is emitted per affected record.
 
         Args:
             filters: List of QueryFilter conditions to match records for deletion
@@ -235,13 +311,31 @@ class BaseRepository(Generic[T]):
             query=delete(self.model_class),
             include_deleted=True,
         )
-        result = await self._session.execute(stmt)
+
+        if not self._is_audit_enabled():
+            result = await self._session.execute(stmt)
+            await self._session.flush()
+            return result.rowcount  # type: ignore[attr-defined, no-any-return]
+
+        stmt_with_returning = cast(Delete, stmt).returning(self.model_class.id)
+        result = await self._session.execute(stmt_with_returning)
+        deleted_ids = [row[0] for row in result.all()]
         await self._session.flush()
-        return result.rowcount  # type: ignore[attr-defined, no-any-return]
+
+        for deleted_id in deleted_ids:
+            await self._emit_audit(
+                action=AuditAction.DELETE,
+                instance=None,
+                resource_id=deleted_id,
+            )
+        return len(deleted_ids)
 
     async def bulk_create(self, values: List[dict[str, Any]]) -> List[T]:
         """
         Insert multiple records into the database in a single operation.
+
+        Emits one ``CREATE`` audit row per inserted instance when an audit
+        context is stamped on the repository.
 
         Args:
             values: List of dictionaries containing the data to insert
@@ -272,11 +366,24 @@ class BaseRepository(Generic[T]):
         for instance in instances:
             await self._session.refresh(instance)
 
+        for instance in instances:
+            await self._emit_audit(
+                action=AuditAction.CREATE,
+                instance=instance,
+                after=snapshot_columns(instance),
+            )
+
         return instances
 
     async def bulk_update(self, values: List[dict[str, Any]]):
         """
         Update multiple records in the database in a single operation.
+
+        Emits one ``UPDATE`` audit row per row id in ``values`` when an audit
+        context is stamped. Because ``bulk_update_mappings`` does not load
+        instances, the audit row records only the changed column names — no
+        before/after snapshot. Domains that need full diffs should call
+        ``update_by_id`` per row instead.
 
         Args:
             values: List of dictionaries containing the data to update
@@ -294,6 +401,21 @@ class BaseRepository(Generic[T]):
             lambda sync_session: sync_session.bulk_update_mappings(mapper, values)
         )
         await self._session.flush()
+
+        if not self._is_audit_enabled():
+            return
+
+        for value in values:
+            row_id = value.get("id")
+            if row_id is None:
+                continue
+            changed = sorted(key for key in value.keys() if key != "id")
+            await self._emit_audit(
+                action=AuditAction.UPDATE,
+                instance=None,
+                resource_id=row_id,
+                after={"changed": changed},
+            )
 
     async def find_one(
         self, filters: List[QueryFilter], include_deleted: bool = False
@@ -915,3 +1037,68 @@ class BaseRepository(Generic[T]):
             page=pagination_params.page,
             page_size=pagination_params.page_size,
         )
+
+    def _is_audit_enabled(self) -> bool:
+        """Whether the auto-audit hook should fire on the next CRUD call.
+
+        Auditing is off when no context has been stamped (e.g. background
+        task, raw test instantiation) or when the repository class opts out
+        via ``__audit_skip__``. The latter is how we prevent the audit log
+        repository from auditing its own writes and how we keep noisy
+        token-rotation tables out of the trail.
+        """
+
+        if self._audit_context is None:
+            return False
+        if getattr(type(self), "__audit_skip__", False):
+            return False
+        return True
+
+    async def _emit_audit(
+        self,
+        *,
+        action: str,
+        instance: T | None,
+        before: dict[str, Any] | None = None,
+        after: dict[str, Any] | None = None,
+        resource_id: int | None = None,
+    ) -> None:
+        """Build and persist an audit row for a repository-level mutation.
+
+        The repository never raises out of this helper: a missing context, a
+        skipped model, or a SAVEPOINT failure all collapse to "no audit row
+        written" so the caller's mutation is never poisoned by an audit
+        problem. The actual SAVEPOINT lives in
+        :func:`src.audit.service.emit_audit_in_savepoint`.
+        """
+
+        if not self._is_audit_enabled():
+            return
+
+        # ``_audit_context`` is guaranteed non-None here by ``_is_audit_enabled``.
+        context = self._audit_context
+        assert context is not None
+
+        effective_resource_id: int | None = resource_id
+        if effective_resource_id is None and instance is not None:
+            effective_resource_id = getattr(instance, "id", None)
+
+        details: dict[str, Any] = {}
+        if before is not None:
+            details["before"] = before
+        if after is not None:
+            details["after"] = after
+        if before is not None or after is not None:
+            details["changed"] = diff_snapshots(before, after)
+
+        event = AuditEventIn(
+            action=action,
+            resource_type=self.model_class.__tablename__,
+            user_id=context.user_id,
+            tenant_id=context.tenant_id,
+            resource_id=effective_resource_id,
+            ip_address=context.ip_address,
+            user_agent=context.user_agent,
+            details=details or None,
+        )
+        await emit_audit_in_savepoint(self._session, event)
