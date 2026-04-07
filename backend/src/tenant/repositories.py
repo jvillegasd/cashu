@@ -95,7 +95,6 @@ class TenantableRepository(BaseRepository[TenantableT]):
             raise NotFound()
         return instance
 
-
     async def bulk_hard_delete(self, filters: List[QueryFilter]) -> int:
         """Hard-delete all records matching the given filters (tenant-scoped)."""
         return await super().bulk_hard_delete(self._add_tenant_filter(filters))
