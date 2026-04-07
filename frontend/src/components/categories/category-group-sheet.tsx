@@ -12,6 +12,14 @@ interface CategoryGroupSheetProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   group?: CategoryGroup | null;
+  /**
+   * When `true`, all inputs are disabled and the Save button is hidden.
+   * Pages should pass `readOnly={!canUpdateCategory}` for the edit instance
+   * — the backend `PUT /category-groups/{id}` endpoint is gated by
+   * `require_update_category`, so users without that permission would
+   * otherwise hit a 403 on submit.
+   */
+  readOnly?: boolean;
 }
 
 function showSuccessToast(title: string, subtitle: string) {
@@ -42,9 +50,12 @@ function showErrorToast(message: string, title?: string) {
   ), { position: "bottom-left", duration: 4000 });
 }
 
-export function CategoryGroupSheet({ open, onOpenChange, group }: CategoryGroupSheetProps) {
+export function CategoryGroupSheet({ open, onOpenChange, group, readOnly = false }: CategoryGroupSheetProps) {
   const { t } = useTranslation();
   const isEditing = !!group;
+  // Read-only only applies in edit mode — create is gated by canCreateCategory
+  // at the page level (the trigger button is hidden).
+  const isReadOnly = readOnly && isEditing;
   const { data: categoryGroups = [] } = useAllCategoryGroups();
   const createGroup = useCreateCategoryGroup();
   const updateGroup = useUpdateCategoryGroup();
@@ -116,15 +127,22 @@ export function CategoryGroupSheet({ open, onOpenChange, group }: CategoryGroupS
         </SheetHeader>
 
         <div className="flex-1 px-8 overflow-y-auto space-y-6 py-4">
+          {isReadOnly && (
+            <div className="flex items-start gap-3 rounded-lg bg-surface-container-low px-4 py-3 text-xs text-on-surface-variant">
+              <span className="material-symbols-outlined text-base">lock</span>
+              <span>{t("common.readOnly")}</span>
+            </div>
+          )}
           {/* Name */}
           <div className="space-y-2">
             <label className="text-xs font-bold text-on-surface-variant uppercase tracking-widest">{t("categories.groupSheet.groupName")}</label>
             <input
               value={name}
               onChange={(e) => { setName(e.target.value); setError(""); }}
-              className={cn(inputClass, error && "ring-2 ring-error/30")}
+              className={cn(inputClass, error && "ring-2 ring-error/30", isReadOnly && "opacity-70 cursor-not-allowed")}
               placeholder={t("categories.groupSheet.groupNamePlaceholder")}
               type="text"
+              disabled={isReadOnly}
             />
             {error && <p className="text-xs font-medium text-error">{error}</p>}
           </div>
@@ -135,9 +153,10 @@ export function CategoryGroupSheet({ open, onOpenChange, group }: CategoryGroupS
             <textarea
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              className={cn(inputClass, "resize-none")}
+              className={cn(inputClass, "resize-none", isReadOnly && "opacity-70 cursor-not-allowed")}
               placeholder={t("categories.groupSheet.descriptionPlaceholder")}
               rows={3}
+              disabled={isReadOnly}
             />
           </div>
 
@@ -149,7 +168,8 @@ export function CategoryGroupSheet({ open, onOpenChange, group }: CategoryGroupS
             </div>
             <button
               onClick={() => setTreatAsIncome(!treatAsIncome)}
-              className={cn("w-11 h-6 rounded-full relative shrink-0 transition-colors duration-200", treatAsIncome ? "bg-tertiary-fixed" : "bg-surface-dim")}
+              disabled={isReadOnly}
+              className={cn("w-11 h-6 rounded-full relative shrink-0 transition-colors duration-200", treatAsIncome ? "bg-tertiary-fixed" : "bg-surface-dim", isReadOnly && "opacity-70 cursor-not-allowed")}
             >
               <div className={cn("absolute top-1 left-1 w-4 h-4 rounded-full transition-transform duration-200 ease-in-out", treatAsIncome ? "translate-x-[18px] bg-on-tertiary-fixed" : "translate-x-0 bg-on-surface-variant")} />
             </button>
@@ -163,7 +183,8 @@ export function CategoryGroupSheet({ open, onOpenChange, group }: CategoryGroupS
             </div>
             <button
               onClick={() => setHidden(!hidden)}
-              className={cn("w-11 h-6 rounded-full relative shrink-0 transition-colors duration-200", hidden ? "bg-error" : "bg-surface-dim")}
+              disabled={isReadOnly}
+              className={cn("w-11 h-6 rounded-full relative shrink-0 transition-colors duration-200", hidden ? "bg-error" : "bg-surface-dim", isReadOnly && "opacity-70 cursor-not-allowed")}
             >
               <div className={cn("absolute top-1 left-1 w-4 h-4 rounded-full transition-transform duration-200 ease-in-out", hidden ? "translate-x-[18px] bg-on-primary" : "translate-x-0 bg-on-surface-variant")} />
             </button>
@@ -185,7 +206,8 @@ export function CategoryGroupSheet({ open, onOpenChange, group }: CategoryGroupS
                 <label
                   key={cat.id}
                   className={cn(
-                    "flex items-center p-4 hover:bg-surface-container-high cursor-pointer transition-colors",
+                    "flex items-center p-4 hover:bg-surface-container-high transition-colors",
+                    isReadOnly ? "cursor-not-allowed opacity-70" : "cursor-pointer",
                     i < unassigned.length - 1 && "border-b border-outline-variant/10"
                   )}
                 >
@@ -193,6 +215,7 @@ export function CategoryGroupSheet({ open, onOpenChange, group }: CategoryGroupS
                     type="checkbox"
                     checked={linkedCategories.has(cat.id)}
                     onChange={() => toggleCategory(cat.id)}
+                    disabled={isReadOnly}
                     className="w-4 h-4 rounded border-outline-variant text-primary-container focus:ring-primary-container/20"
                   />
                   <div className="ml-4">
@@ -206,11 +229,19 @@ export function CategoryGroupSheet({ open, onOpenChange, group }: CategoryGroupS
         </div>
 
         <div className="px-8 py-8 border-t border-outline-variant/10 glass-nav flex items-center gap-4">
-          <button onClick={handleSave} disabled={isSaving} className="flex-1 py-4 bg-primary-container text-on-primary font-bold text-sm rounded-lg hover:shadow-lg transition-all active:scale-[0.98] uppercase tracking-widest disabled:opacity-60">
-            {isSaving ? t("common.saving") : isEditing ? t("categories.groupSheet.updateGroup") : t("categories.groupSheet.createGroup")}
-          </button>
-          <button onClick={() => onOpenChange(false)} className="px-6 py-4 bg-secondary-container text-on-secondary-container font-medium rounded-lg hover:bg-surface-container-high transition-all uppercase tracking-widest text-sm">
-            {t("common.cancel")}
+          {!isReadOnly && (
+            <button onClick={handleSave} disabled={isSaving} className="flex-1 py-4 bg-primary-container text-on-primary font-bold text-sm rounded-lg hover:shadow-lg transition-all active:scale-[0.98] uppercase tracking-widest disabled:opacity-60">
+              {isSaving ? t("common.saving") : isEditing ? t("categories.groupSheet.updateGroup") : t("categories.groupSheet.createGroup")}
+            </button>
+          )}
+          <button
+            onClick={() => onOpenChange(false)}
+            className={cn(
+              "px-6 py-4 bg-secondary-container text-on-secondary-container font-medium rounded-lg hover:bg-surface-container-high transition-all uppercase tracking-widest text-sm",
+              isReadOnly && "flex-1"
+            )}
+          >
+            {isReadOnly ? t("common.close") : t("common.cancel")}
           </button>
         </div>
       </SheetContent>

@@ -306,7 +306,13 @@ export default function CategoriesPage() {
         readOnly={!canUpdateCategory}
       />
       <CategoryGroupSheet key="add-group" open={addGroupOpen} onOpenChange={setAddGroupOpen} />
-      <CategoryGroupSheet key={editGroup?.id ?? "edit-group"} open={!!editGroup} onOpenChange={(v) => { if (!v) setEditGroup(null); }} group={editGroup} />
+      <CategoryGroupSheet
+        key={editGroup?.id ?? "edit-group"}
+        open={!!editGroup}
+        onOpenChange={(v) => { if (!v) setEditGroup(null); }}
+        group={editGroup}
+        readOnly={!canUpdateCategory}
+      />
     </div>
   );
 }
