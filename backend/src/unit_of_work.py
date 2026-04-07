@@ -318,8 +318,6 @@ class UnitOfWork(IUnitOfWork):
         """Initialize repositories that don't require tenant context."""
         ctx = self._audit_context
         self.audit_logs = AuditLogRepository(self.session, audit_context=ctx)
-        # AdminAnalyticsRepository is read-only (aggregations); it does not
-        # extend BaseRepository and has no CRUD surface, so no audit context.
         self.admin_analytics = AdminAnalyticsRepository(self.session)
         self.auth_users = AuthUserRepository(self.session, audit_context=ctx)
         self.auth_refresh_tokens = AuthRefreshTokenRepository(

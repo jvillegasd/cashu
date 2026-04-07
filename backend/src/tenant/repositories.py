@@ -49,8 +49,7 @@ class TenantableRepository(BaseRepository[TenantableT]):
             model_class: The SQLAlchemy ORM model class that extends TenantableBase
             session: AsyncSession instance
             tenant_id: The tenant ID to filter by (required)
-            audit_context: Optional request-scoped audit context forwarded
-                to ``BaseRepository``; see that class for behavior details.
+            audit_context: Optional audit context forwarded to BaseRepository.
         """
         super().__init__(model_class, session, audit_context=audit_context)
         self._tenant_id = tenant_id
@@ -96,11 +95,6 @@ class TenantableRepository(BaseRepository[TenantableT]):
             raise NotFound()
         return instance
 
-    # ``update_by_id`` / ``delete_by_id`` / ``hard_delete_by_id`` intentionally
-    # inherit from ``BaseRepository``: they call ``self.get_by_id``, which
-    # Python's MRO dispatches to the tenant-aware override above, so the rows
-    # they touch are already tenant-scoped. Inheriting the base versions also
-    # gives us the auto-audit hook for free.
 
     async def bulk_hard_delete(self, filters: List[QueryFilter]) -> int:
         """Hard-delete all records matching the given filters (tenant-scoped)."""

@@ -13,12 +13,6 @@ if TYPE_CHECKING:
 class NotificationRepository(TenantableRepository[Notification]):
     """Notification repository scoped by tenant_id and user_id."""
 
-    # Notifications are user-facing UI ephemera (in-app messages, read
-    # markers, dedup cleanup) — not security-relevant data. Auditing every
-    # write would drown the trail in low-signal noise the same way refresh
-    # token rotation would. Anything notification-adjacent that *is* worth
-    # auditing (e.g. a privacy erasure that wipes a user's notifications)
-    # gets logged at the semantic layer via ``DATA_ERASURE``.
     __audit_skip__ = True
 
     def __init__(

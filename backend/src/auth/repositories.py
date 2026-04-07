@@ -179,10 +179,6 @@ class UserSettingRepository(BaseRepository[UserSetting]):
 
 
 class AuthRefreshTokenRepository(BaseRepository[AuthRefreshToken]):
-    # Refresh tokens rotate on every authenticated request — auditing each
-    # write would drown the trail in low-signal noise. Token revocation that
-    # matters (logout, password change) is audited explicitly at the router
-    # layer via the ``LOGOUT`` / ``PASSWORD_CHANGE`` semantic actions.
     __audit_skip__ = True
 
     def __init__(

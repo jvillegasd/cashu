@@ -189,14 +189,10 @@ async def get_tenantable_unit_of_work(
     - User actually belongs to a tenant
     - Prevents unauthorized access to other tenants' data
     - Automatically filters all tenantable repository operations by tenant
-    - Stamps the request's audit context onto every repository so any
-      repository-level mutation writes a generic audit row automatically.
-      ``get_audit_context`` shares its ``verified_user`` dependency with the
-      ``user`` parameter above, so FastAPI resolves the JWT only once.
 
     Args:
         user: Authenticated user (from JWT token)
-        audit_context: Request-scoped actor + client metadata for the auto-audit hook.
+        audit_context: Request-scoped audit context for the auto-audit hook
 
     Yields:
         IUnitOfWork instance with tenant_id from authenticated user

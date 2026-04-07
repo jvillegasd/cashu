@@ -2,10 +2,6 @@
 
 
 class AuditAction:
-    # Generic CRUD — emitted automatically by BaseRepository for any model that
-    # flows through its create/update/delete/bulk_* methods. Routers should not
-    # use these directly; they exist so the auto-audit hook can label rows
-    # consistently regardless of which domain produced them.
     CREATE = "create"
     UPDATE = "update"
     DELETE = "delete"

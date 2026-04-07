@@ -15,17 +15,7 @@ logger = logging.getLogger(__name__)
 
 
 async def emit_audit_in_savepoint(session: AsyncSession, event: AuditEventIn) -> None:
-    """Write an audit row using only the session, isolated by a SAVEPOINT.
-
-    Low-level entry point used by the ``BaseRepository`` auto-audit hook,
-    which has a session but no ``UnitOfWork`` handle. The audit row is added
-    directly to the session (bypassing ``AuditLogRepository``) because the
-    repository's own ``create`` would re-enter ``BaseRepository.create`` and,
-    while the ``__audit_skip__`` flag would prevent infinite recursion, the
-    extra method dispatch buys us nothing here. Exceptions inside the nested
-    block roll back only the SAVEPOINT and are swallowed: an audit hiccup
-    must never poison the caller's mutation.
-    """
+    """Write an audit row directly to the session inside a SAVEPOINT."""
 
     try:
         async with session.begin_nested():
@@ -45,20 +35,7 @@ async def emit_audit_in_savepoint(session: AsyncSession, event: AuditEventIn) ->
 
 
 async def log_audit_event(uow: "IUnitOfWork", event: AuditEventIn) -> None:
-    """Record an audit event from a UoW-aware caller (routers, services).
-
-    Goes through ``uow.audit_logs.create`` so test doubles that patch the
-    repository continue to control writes from explicit semantic call sites
-    (login, password change, budget copy, ...). The
-    :func:`emit_audit_in_savepoint` path is reserved for the
-    ``BaseRepository`` auto-audit hook, which already operates one layer
-    below the repository.
-
-    The SAVEPOINT pattern stays here for the same reason it always has: a
-    flush failure during the audit write would otherwise mark the outer
-    transaction as pending rollback and break the caller's mutation at
-    commit time.
-    """
+    """Record an audit event from a UoW-aware caller inside a SAVEPOINT."""
 
     try:
         async with uow.session.begin_nested():

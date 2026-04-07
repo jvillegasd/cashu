@@ -1,15 +1,4 @@
-"""Column snapshot helpers for the auto-audit hook in BaseRepository.
-
-The repository layer captures a JSON-safe dump of every column on a model so
-the audit row stores a complete before/after view of the change. This module
-contains the small bits of reflection and JSON coercion that make that work
-without each domain having to repeat itself.
-
-Why a dedicated module: ``BaseRepository`` does not (and should not) know how
-to coerce ``Decimal`` / ``Enum`` / ``datetime`` / ``UUID`` to JSON-safe values,
-and the audit service does not (and should not) know about SQLAlchemy
-reflection. This sits between the two.
-"""
+"""Column snapshot helpers for the auto-audit hook in BaseRepository."""
 
 from __future__ import annotations
 
@@ -24,13 +13,7 @@ from src.models import Base
 
 
 def snapshot_columns(instance: Base) -> dict[str, Any]:
-    """Dump every mapped column on ``instance`` to a JSON-safe dict.
-
-    Relationships, hybrid properties, and other non-column attributes are
-    intentionally skipped — the audit row should be a faithful record of the
-    persisted row, not a denormalized projection. Anything that doesn't have
-    a column descriptor on the mapper isn't part of the row.
-    """
+    """Dump every mapped column on ``instance`` to a JSON-safe dict."""
 
     mapper = inspect(type(instance))
     return {
@@ -43,12 +26,7 @@ def diff_snapshots(
     before: dict[str, Any] | None,
     after: dict[str, Any] | None,
 ) -> list[str]:
-    """Return the column names whose values differ between two snapshots.
-
-    Used by the update path to (a) skip emitting audit rows for no-op writes
-    and (b) include a ``changed`` field on the audit ``details`` payload so a
-    log viewer can highlight the touched columns without diffing JSON itself.
-    """
+    """Return the column names whose values differ between two snapshots."""
 
     if before is None and after is None:
         return []
@@ -62,14 +40,7 @@ def diff_snapshots(
 
 
 def _json_safe(value: Any) -> Any:
-    """Coerce a single column value into something JSONB can store.
-
-    SQLAlchemy will hand us native Python objects (``Decimal``, ``datetime``,
-    ``Enum``, ``UUID``, ``bytes``) that the JSONB serializer cannot handle on
-    its own. The repository's audit hook calls us with raw column values; we
-    return values that ``json.dumps`` accepts so the audit row can be written
-    without bespoke per-domain encoders.
-    """
+    """Coerce a single column value into something JSONB can store."""
 
     if value is None:
         return None
@@ -84,7 +55,6 @@ def _json_safe(value: Any) -> Any:
     if isinstance(value, UUID):
         return str(value)
     if isinstance(value, (bytes, bytearray)):
-        # Audit logs should never embed credentials or token bodies; redact.
         return f"<bytes len={len(value)}>"
     if isinstance(value, (list, tuple, set, frozenset)):
         return [_json_safe(item) for item in value]
