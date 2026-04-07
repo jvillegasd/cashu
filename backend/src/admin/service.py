@@ -27,6 +27,7 @@ from src.admin.schemas import (
     RoleWithPermissionsOut,
     UserGrowthPointOut,
 )
+from src.audit.schemas import AuditLogOut
 from src.auth.security import hash_password
 from src.exceptions import NotFound
 from src.interfaces import IUnitOfWork
@@ -71,14 +72,50 @@ async def get_recent_activity(
     return [
         RecentActivityOut(
             id=row.id,
-            type="user_registered",
-            description=f"New user registered: {row.fullname}",
-            user_name=row.fullname,
+            action=row.action,
+            resource_type=row.resource_type,
+            resource_id=row.resource_id,
+            user_name=row.fullname or "System",
             tenant_name=row.tenant_name,
-            created_at=row.created_at,
+            details=row.details,
+            performed_at=row.performed_at,
         )
         for row in rows
     ]
+
+
+async def list_audit_events(
+    uow: IUnitOfWork,
+    *,
+    pagination: PaginationParams,
+    action: str | None = None,
+    resource_type: str | None = None,
+    user_id: int | None = None,
+) -> PaginationResponse[AuditLogOut]:
+    result = await uow.audit_logs.list_with_actor(
+        action=action,
+        resource_type=resource_type,
+        user_id=user_id,
+        pagination=pagination,
+    )
+    items = [
+        AuditLogOut(
+            id=row.id,
+            user_id=row.user_id,
+            user_email=row.user_email,
+            user_fullname=row.user_fullname,
+            tenant_id=row.tenant_id,
+            tenant_name=row.tenant_name,
+            action=row.action,
+            resource_type=row.resource_type,
+            resource_id=row.resource_id,
+            ip_address=row.ip_address,
+            details=row.details,
+            performed_at=row.performed_at,
+        )
+        for row in result.items
+    ]
+    return PaginationResponse.from_pagination_result(result, items)
 
 
 # ---------------------------------------------------------------------------

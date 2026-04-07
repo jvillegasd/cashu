@@ -10,6 +10,7 @@ from src.admin.schemas import (
     RecentActivityRow,
     UserGrowthPointRow,
 )
+from src.audit.models import AuditLog
 from src.auth.models import AuthUser
 from src.budget_allocation.models import Budget
 from src.tenant.models import Tenant
@@ -74,26 +75,38 @@ class AdminAnalyticsRepository:
     async def get_recent_activity(self, limit: int) -> list[RecentActivityRow]:
         stmt = (
             select(
-                AuthUser.id,
+                AuditLog.id,
+                AuditLog.action,
+                AuditLog.resource_type,
+                AuditLog.resource_id,
                 AuthUser.fullname,
-                func.coalesce(Tenant.name, "No tenant").label("tenant_name"),
-                AuthUser.created_at,
+                Tenant.name.label("tenant_name"),
+                AuditLog.details,
+                AuditLog.performed_at,
+            )
+            .outerjoin(
+                AuthUser,
+                (AuthUser.id == AuditLog.user_id) & AuthUser.deleted_at.is_(None),
             )
             .outerjoin(
                 Tenant,
-                (Tenant.id == AuthUser.tenant_id) & Tenant.deleted_at.is_(None),
+                (Tenant.id == AuditLog.tenant_id) & Tenant.deleted_at.is_(None),
             )
-            .where(AuthUser.deleted_at.is_(None))
-            .order_by(AuthUser.created_at.desc())
+            .where(AuditLog.deleted_at.is_(None))
+            .order_by(AuditLog.performed_at.desc())
             .limit(limit)
         )
         result = await self._session.execute(stmt)
         return [
             RecentActivityRow(
                 id=row.id,
+                action=row.action,
+                resource_type=row.resource_type,
+                resource_id=row.resource_id,
                 fullname=row.fullname,
                 tenant_name=row.tenant_name,
-                created_at=row.created_at,
+                details=row.details,
+                performed_at=row.performed_at,
             )
             for row in result.all()
         ]

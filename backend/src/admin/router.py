@@ -26,6 +26,7 @@ from src.admin.schemas import (
 )
 from src.audit.constants import AuditAction, AuditResource
 from src.audit.context import AuditContextDependency
+from src.audit.schemas import AuditLogOut
 from src.audit.service import log_audit_event
 from src.auth.jwt_utils import parse_jwt_user_data
 from src.auth.schemas import JWTData
@@ -76,6 +77,27 @@ async def get_recent_activity(
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
 ) -> list[RecentActivityOut]:
     return await service.get_recent_activity(uow, limit=limit)
+
+
+@router.get(
+    "/audit",
+    response_model=PaginationResponse[AuditLogOut],
+    dependencies=[require_view_metrics],
+)
+async def list_audit_events(
+    uow: UnitOfWorkDependency,
+    pagination: PaginationDependency,
+    action: Annotated[str | None, Query()] = None,
+    resource_type: Annotated[str | None, Query()] = None,
+    user_id: Annotated[int | None, Query()] = None,
+) -> PaginationResponse[AuditLogOut]:
+    return await service.list_audit_events(
+        uow,
+        pagination=pagination,
+        action=action,
+        resource_type=resource_type,
+        user_id=user_id,
+    )
 
 
 # ---------------------------------------------------------------------------
