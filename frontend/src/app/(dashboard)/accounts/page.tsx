@@ -17,7 +17,7 @@ import type { Account } from "@/types";
 export default function AccountsPage() {
   const { t, i18n } = useTranslation();
   const { data: accountGroups = [], isLoading, isError, refetch } = useAccountGroups();
-  const { canCreateAccount, canDeleteAccount } = usePermissions();
+  const { canCreateAccount, canUpdateAccount, canDeleteAccount } = usePermissions();
 
   const [addOpen, setAddOpen] = useState(false);
   const [editAccount, setEditAccount] = useState<Account | null>(null);
@@ -244,7 +244,13 @@ export default function AccountsPage() {
 
       {/* Modals */}
       <AccountSheet key="add" open={addOpen} onOpenChange={setAddOpen} />
-      <AccountSheet key={editAccount?.id ?? "edit"} open={!!editAccount} onOpenChange={(v) => { if (!v) setEditAccount(null); }} account={editAccount} />
+      <AccountSheet
+        key={editAccount?.id ?? "edit"}
+        open={!!editAccount}
+        onOpenChange={(v) => { if (!v) setEditAccount(null); }}
+        account={editAccount}
+        readOnly={!canUpdateAccount}
+      />
       <DeleteAccountDialog open={!!deleteAccount} onOpenChange={(v) => { if (!v) setDeleteAccount(null); }} account={deleteAccount} />
     </div>
   );

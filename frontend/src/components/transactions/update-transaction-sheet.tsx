@@ -16,6 +16,13 @@ interface UpdateTransactionSheetProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   transaction: Transaction | null;
+  /**
+   * When `true`, all inputs are disabled, the recurrence link controls are
+   * hidden, and the Save button is replaced with Close. Pages should pass
+   * `readOnly={!canUpdateTransaction}` so users without update permission can
+   * still inspect the record without walking into a 403.
+   */
+  readOnly?: boolean;
 }
 
 interface FormErrors {
@@ -445,8 +452,11 @@ function CreateRecurrentView({
 }
 
 /* ─── Main Update Transaction Sheet ─── */
-export function UpdateTransactionSheet({ open, onOpenChange, transaction }: UpdateTransactionSheetProps) {
+export function UpdateTransactionSheet({ open, onOpenChange, transaction, readOnly = false }: UpdateTransactionSheetProps) {
   const { t } = useTranslation();
+  // Sheet only opens against an existing transaction, so readOnly always
+  // applies when set — there is no "create" mode here.
+  const isReadOnly = readOnly;
   const { data: categoryGroups = [] } = useAllCategoryGroups();
   const { data: accountsList = [] } = useAllAccounts();
   const { data: recurrentData } = useRecurrentTransactions({
@@ -611,6 +621,12 @@ export function UpdateTransactionSheet({ open, onOpenChange, transaction }: Upda
             </SheetHeader>
 
             <div className="flex-1 overflow-y-auto p-8 pt-4 space-y-8">
+              {isReadOnly && (
+                <div className="flex items-start gap-3 rounded-lg bg-surface-container-low px-4 py-3 text-xs text-on-surface-variant">
+                  <span className="material-symbols-outlined text-base">lock</span>
+                  <span>{t("common.readOnly")}</span>
+                </div>
+              )}
               {/* Amount */}
               <div className="space-y-4">
                 <div className="flex justify-between items-center">
@@ -619,20 +635,24 @@ export function UpdateTransactionSheet({ open, onOpenChange, transaction }: Upda
                     <div className="flex bg-surface-container-low rounded-lg p-1">
                       <button
                         onClick={() => setType("expense")}
+                        disabled={isReadOnly}
                         className={cn(
                           "px-3 py-1 rounded text-xs font-medium transition-all",
-                          type === "expense" ? "bg-surface-container-lowest shadow-sm text-on-surface" : "text-on-surface-variant hover:text-on-surface"
+                          type === "expense" ? "bg-surface-container-lowest shadow-sm text-on-surface" : "text-on-surface-variant hover:text-on-surface",
+                          isReadOnly && "opacity-70 cursor-not-allowed"
                         )}
                       >{t("common.moneyOut")}</button>
                       <button
                         onClick={() => setType("income")}
+                        disabled={isReadOnly}
                         className={cn(
                           "px-3 py-1 rounded text-xs font-medium transition-all",
-                          type === "income" ? "bg-surface-container-lowest shadow-sm text-on-surface" : "text-on-surface-variant hover:text-on-surface"
+                          type === "income" ? "bg-surface-container-lowest shadow-sm text-on-surface" : "text-on-surface-variant hover:text-on-surface",
+                          isReadOnly && "opacity-70 cursor-not-allowed"
                         )}
                       >{t("common.moneyIn")}</button>
                     </div>
-                    <select className="bg-surface-container-low border-none rounded-lg py-1 px-3 text-xs font-medium text-on-surface outline-none">
+                    <select className={cn("bg-surface-container-low border-none rounded-lg py-1 px-3 text-xs font-medium text-on-surface outline-none", isReadOnly && "opacity-70 cursor-not-allowed")} disabled={isReadOnly}>
                       <option>USD</option><option>EUR</option><option>COP</option>
                     </select>
                   </div>
@@ -644,9 +664,11 @@ export function UpdateTransactionSheet({ open, onOpenChange, transaction }: Upda
                     onChange={(e) => { setAmount(e.target.value); setErrors((p) => ({ ...p, amount: undefined })); }}
                     className={cn(
                       "w-full bg-surface-container-low border-none rounded-lg py-6 pl-10 pr-6 text-3xl font-light tracking-tighter text-on-surface focus:ring-2 focus:ring-primary-container/5 transition-all placeholder:text-surface-dim outline-none",
-                      errors.amount && "ring-2 ring-error/30"
+                      errors.amount && "ring-2 ring-error/30",
+                      isReadOnly && "opacity-70 cursor-not-allowed"
                     )}
                     placeholder="0.00" type="text" inputMode="decimal"
+                    disabled={isReadOnly}
                   />
                 </div>
                 {errors.amount && <p className="text-xs font-medium text-error">{errors.amount}</p>}
@@ -658,8 +680,8 @@ export function UpdateTransactionSheet({ open, onOpenChange, transaction }: Upda
                   <label className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant">{t("common.date")}</label>
                   <div className="relative">
                     <input value={date} onChange={(e) => { setDate(e.target.value); setErrors((p) => ({ ...p, date: undefined })); }}
-                      className={cn("w-full bg-surface-container-low border-none rounded-lg p-4 pr-12 text-on-surface focus:ring-2 focus:ring-primary-container/10 transition-shadow outline-none [&::-webkit-calendar-picker-indicator]:opacity-0 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:right-0 [&::-webkit-calendar-picker-indicator]:w-12 [&::-webkit-calendar-picker-indicator]:h-full [&::-webkit-calendar-picker-indicator]:cursor-pointer", errors.date && "ring-2 ring-error/30")}
-                      type="date" />
+                      className={cn("w-full bg-surface-container-low border-none rounded-lg p-4 pr-12 text-on-surface focus:ring-2 focus:ring-primary-container/10 transition-shadow outline-none [&::-webkit-calendar-picker-indicator]:opacity-0 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:right-0 [&::-webkit-calendar-picker-indicator]:w-12 [&::-webkit-calendar-picker-indicator]:h-full [&::-webkit-calendar-picker-indicator]:cursor-pointer", errors.date && "ring-2 ring-error/30", isReadOnly && "opacity-70 cursor-not-allowed")}
+                      type="date" disabled={isReadOnly} />
                     <span className="material-symbols-outlined absolute right-4 top-1/2 -translate-y-1/2 text-on-surface-variant pointer-events-none">calendar_today</span>
                   </div>
                   {errors.date && <p className="text-xs font-medium text-error">{errors.date}</p>}
@@ -670,9 +692,10 @@ export function UpdateTransactionSheet({ open, onOpenChange, transaction }: Upda
                     <input value={payee} onChange={(e) => { setPayee(e.target.value); setErrors((p) => ({ ...p, payee: undefined })); }}
                       className={cn(
                         "w-full bg-surface-container-low border-none rounded-lg p-4 text-on-surface focus:ring-2 focus:ring-primary-container/10 transition-shadow placeholder:text-surface-dim outline-none",
-                        errors.payee && "ring-2 ring-error/30"
+                        errors.payee && "ring-2 ring-error/30",
+                        isReadOnly && "opacity-70 cursor-not-allowed"
                       )}
-                      placeholder={t("transactions.addSheet.payeePlaceholder")} type="text" />
+                      placeholder={t("transactions.addSheet.payeePlaceholder")} type="text" disabled={isReadOnly} />
                     <span className="material-symbols-outlined absolute right-4 top-1/2 -translate-y-1/2 text-on-surface-variant pointer-events-none">store</span>
                   </div>
                   {errors.payee && <p className="text-xs font-medium text-error">{errors.payee}</p>}
@@ -684,7 +707,8 @@ export function UpdateTransactionSheet({ open, onOpenChange, transaction }: Upda
                 <div className="space-y-2">
                   <label className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant">{t("common.category")}</label>
                   <select value={category} onChange={(e) => setCategory(e.target.value)}
-                    className="w-full bg-surface-container-low border-none rounded-lg p-4 text-on-surface focus:ring-2 focus:ring-primary-container/10 appearance-none outline-none">
+                    className={cn("w-full bg-surface-container-low border-none rounded-lg p-4 text-on-surface focus:ring-2 focus:ring-primary-container/10 appearance-none outline-none", isReadOnly && "opacity-70 cursor-not-allowed")}
+                    disabled={isReadOnly}>
                     <option value="">{t("common.select")}</option>
                     {allCategories.map((c) => (<option key={c.id} value={c.id}>{c.name}</option>))}
                   </select>
@@ -692,7 +716,8 @@ export function UpdateTransactionSheet({ open, onOpenChange, transaction }: Upda
                 <div className="space-y-2">
                   <label className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant">{t("common.account")}</label>
                   <select value={account} onChange={(e) => { setAccount(e.target.value); setErrors((p) => ({ ...p, account: undefined })); }}
-                    className={cn("w-full bg-surface-container-low border-none rounded-lg p-4 text-on-surface focus:ring-2 focus:ring-primary-container/10 appearance-none outline-none", errors.account && "ring-2 ring-error/30")}>
+                    className={cn("w-full bg-surface-container-low border-none rounded-lg p-4 text-on-surface focus:ring-2 focus:ring-primary-container/10 appearance-none outline-none", errors.account && "ring-2 ring-error/30", isReadOnly && "opacity-70 cursor-not-allowed")}
+                    disabled={isReadOnly}>
                     <option value="">{t("common.select")}</option>
                     {allAccounts.map((a) => (<option key={a.id} value={a.id}>{a.name}</option>))}
                   </select>
@@ -700,7 +725,7 @@ export function UpdateTransactionSheet({ open, onOpenChange, transaction }: Upda
                 </div>
               </div>
 
-              {/* Recurrence Section */}
+              {/* Recurrence Section — read-only viewers see the link badge but no controls */}
               <div className="pt-2 border-t border-outline-variant/15 space-y-3">
                 {linkedRecurrent ? (
                   <>
@@ -716,25 +741,29 @@ export function UpdateTransactionSheet({ open, onOpenChange, transaction }: Upda
                           </p>
                         </div>
                       </div>
-                      <button
-                        onClick={handleUnlink}
-                        className="text-xs font-bold text-error hover:underline transition-all"
-                      >
-                        {t("transactions.editSheet.unlinked")}
-                      </button>
+                      {!isReadOnly && (
+                        <button
+                          onClick={handleUnlink}
+                          className="text-xs font-bold text-error hover:underline transition-all"
+                        >
+                          {t("transactions.editSheet.unlinked")}
+                        </button>
+                      )}
                     </div>
                     <p className="text-[10px] text-on-surface-variant">
                       {t("transactions.editSheet.linkedInfo")}
                     </p>
                   </>
                 ) : (
-                  <button
-                    onClick={() => setView("recurrence-options")}
-                    className="w-full py-4 bg-primary-container text-on-primary font-medium rounded-lg hover:shadow-lg transition-all flex items-center justify-center gap-2"
-                  >
-                    <span className="material-symbols-outlined text-sm">autorenew</span>
-                    {t("transactions.editSheet.convertToRecurrent")}
-                  </button>
+                  !isReadOnly && (
+                    <button
+                      onClick={() => setView("recurrence-options")}
+                      className="w-full py-4 bg-primary-container text-on-primary font-medium rounded-lg hover:shadow-lg transition-all flex items-center justify-center gap-2"
+                    >
+                      <span className="material-symbols-outlined text-sm">autorenew</span>
+                      {t("transactions.editSheet.convertToRecurrent")}
+                    </button>
+                  )
                 )}
               </div>
 
@@ -742,21 +771,23 @@ export function UpdateTransactionSheet({ open, onOpenChange, transaction }: Upda
               <div className="space-y-2">
                 <label className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant">{t("common.notes")}</label>
                 <textarea value={notes} onChange={(e) => setNotes(e.target.value)}
-                  className="w-full bg-surface-container-low border-none rounded-lg p-4 text-on-surface focus:ring-2 focus:ring-primary-container/10 transition-shadow resize-none placeholder:text-surface-dim outline-none"
-                  placeholder={t("transactions.addSheet.notesPlaceholder")} rows={3} />
+                  className={cn("w-full bg-surface-container-low border-none rounded-lg p-4 text-on-surface focus:ring-2 focus:ring-primary-container/10 transition-shadow resize-none placeholder:text-surface-dim outline-none", isReadOnly && "opacity-70 cursor-not-allowed")}
+                  placeholder={t("transactions.addSheet.notesPlaceholder")} rows={3} disabled={isReadOnly} />
               </div>
             </div>
 
             {/* Footer */}
             <div className="p-8 border-t border-outline-variant/15 glass-nav flex flex-col gap-3">
-              <button onClick={handleSave}
-                className="w-full py-4 bg-primary-container text-on-primary font-medium rounded-lg hover:shadow-lg transition-all flex items-center justify-center gap-2">
-                <span className="material-symbols-outlined text-sm">save</span>
-                {t("transactions.editSheet.saveChanges")}
-              </button>
+              {!isReadOnly && (
+                <button onClick={handleSave}
+                  className="w-full py-4 bg-primary-container text-on-primary font-medium rounded-lg hover:shadow-lg transition-all flex items-center justify-center gap-2">
+                  <span className="material-symbols-outlined text-sm">save</span>
+                  {t("transactions.editSheet.saveChanges")}
+                </button>
+              )}
               <button onClick={handleClose}
                 className="w-full py-4 bg-secondary-container text-on-secondary-container font-medium rounded-lg hover:bg-surface-container-high transition-all">
-                {t("common.cancel")}
+                {isReadOnly ? t("common.close") : t("common.cancel")}
               </button>
             </div>
           </>

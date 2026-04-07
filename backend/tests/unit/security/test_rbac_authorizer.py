@@ -8,7 +8,9 @@ from src.security.dependencies import RBACAuthorizer
 from src.security.exceptions import AuthorizationFailed
 
 
-def _make_user(*, role_id: int | None, permissions: list[str] | None = None) -> MagicMock:
+def _make_user(
+    *, role_id: int | None, permissions: list[str] | None = None
+) -> MagicMock:
     user = MagicMock()
     if role_id is None:
         user.role = None

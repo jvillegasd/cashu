@@ -16,6 +16,13 @@ interface RecurrentItemSheetProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   item?: RecurrentTransaction | null;
+  /**
+   * When `true`, all inputs are disabled and the Save button is hidden.
+   * Pages should pass `readOnly={!canUpdateRecurrent}` for the edit instance
+   * so users without update permission can still inspect the record without
+   * walking into a 403.
+   */
+  readOnly?: boolean;
 }
 
 interface FormErrors {
@@ -55,9 +62,12 @@ function showErrorToast(title: string, message: string) {
   ), { position: "bottom-left", duration: 4000 });
 }
 
-export function RecurrentItemSheet({ open, onOpenChange, item }: RecurrentItemSheetProps) {
+export function RecurrentItemSheet({ open, onOpenChange, item, readOnly = false }: RecurrentItemSheetProps) {
   const { t } = useTranslation();
   const isEditing = !!item;
+  // Read-only only applies in edit mode — create is gated by canCreateRecurrent
+  // at the page level (the trigger is hidden).
+  const isReadOnly = readOnly && isEditing;
   const { data: categoryGroups = [] } = useAllCategoryGroups();
   const { data: accounts = [] } = useAllAccounts();
   const createRecurrent = useCreateRecurrent();
@@ -161,6 +171,12 @@ export function RecurrentItemSheet({ open, onOpenChange, item }: RecurrentItemSh
 
         {/* Form */}
         <div className="flex-1 overflow-y-auto p-8 space-y-8">
+          {isReadOnly && (
+            <div className="flex items-start gap-3 rounded-lg bg-surface-container-low px-4 py-3 text-xs text-on-surface-variant">
+              <span className="material-symbols-outlined text-base">lock</span>
+              <span>{t("common.readOnly")}</span>
+            </div>
+          )}
           {/* Linked Transactions (edit only) — requires dedicated API endpoint */}
           {isEditing && (() => {
             const linked: { id: number; date: string; account: string; amount: number; isIncome: boolean }[] = [];
@@ -214,9 +230,10 @@ export function RecurrentItemSheet({ open, onOpenChange, item }: RecurrentItemSh
             <input
               value={merchant}
               onChange={(e) => { setMerchant(e.target.value); clearError("merchant"); }}
-              className={cn(inputBase, errors.merchant && inputError)}
+              className={cn(inputBase, errors.merchant && inputError, isReadOnly && "opacity-70 cursor-not-allowed")}
               placeholder={t("recurrent.sheet.merchantPlaceholder")}
               type="text"
+              disabled={isReadOnly}
             />
             {errors.merchant && <p className="text-xs font-medium text-error">{errors.merchant}</p>}
           </div>
@@ -229,10 +246,11 @@ export function RecurrentItemSheet({ open, onOpenChange, item }: RecurrentItemSh
               <input
                 value={expectedAmount}
                 onChange={(e) => setExpectedAmount(e.target.value.replace(/[^0-9.]/g, ""))}
-                className={inputBase + " pl-8"}
+                className={cn(inputBase + " pl-8", isReadOnly && "opacity-70 cursor-not-allowed")}
                 placeholder="0.00"
                 type="text"
                 inputMode="decimal"
+                disabled={isReadOnly}
               />
             </div>
           </div>
@@ -241,7 +259,12 @@ export function RecurrentItemSheet({ open, onOpenChange, item }: RecurrentItemSh
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
               <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">{t("recurrent.sheet.repeatingCadence")}</label>
-              <select value={cadence} onChange={(e) => setCadence(e.target.value)} className={cn(inputBase, "appearance-none")}>
+              <select
+                value={cadence}
+                onChange={(e) => setCadence(e.target.value)}
+                className={cn(inputBase, "appearance-none", isReadOnly && "opacity-70 cursor-not-allowed")}
+                disabled={isReadOnly}
+              >
                 <option value="Weekly">{t("common.weekly")}</option>
                 <option value="Monthly">{t("common.monthly")}</option>
                 <option value="Quarterly">{t("common.quarterly")}</option>
@@ -253,9 +276,9 @@ export function RecurrentItemSheet({ open, onOpenChange, item }: RecurrentItemSh
               <input
                 value={anchorDate}
                 onChange={(e) => { setAnchorDate(e.target.value); setLastDayToggle(false); clearError("anchorDate"); }}
-                className={cn(inputBase, errors.anchorDate && inputError)}
+                className={cn(inputBase, errors.anchorDate && inputError, isReadOnly && "opacity-70 cursor-not-allowed")}
                 type="date"
-                disabled={lastDayToggle}
+                disabled={lastDayToggle || isReadOnly}
               />
               {errors.anchorDate && <p className="text-xs font-medium text-error">{errors.anchorDate}</p>}
             </div>
@@ -276,7 +299,8 @@ export function RecurrentItemSheet({ open, onOpenChange, item }: RecurrentItemSh
                   clearError("anchorDate");
                 }
               }}
-              className={cn("w-11 h-6 rounded-full relative transition-colors duration-200", lastDayToggle ? "bg-tertiary-fixed" : "bg-surface-dim")}
+              disabled={isReadOnly}
+              className={cn("w-11 h-6 rounded-full relative transition-colors duration-200", lastDayToggle ? "bg-tertiary-fixed" : "bg-surface-dim", isReadOnly && "opacity-70 cursor-not-allowed")}
             >
               <div className={cn("absolute top-1 left-1 w-4 h-4 rounded-full transition-transform duration-200 ease-in-out", lastDayToggle ? "translate-x-[18px] bg-on-tertiary-fixed" : "translate-x-0 bg-on-surface-variant")} />
             </button>
@@ -286,7 +310,12 @@ export function RecurrentItemSheet({ open, onOpenChange, item }: RecurrentItemSh
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
               <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">{t("common.category")}</label>
-              <select value={category} onChange={(e) => { setCategory(e.target.value); clearError("category"); }} className={cn(inputBase, "appearance-none", errors.category && inputError)}>
+              <select
+                value={category}
+                onChange={(e) => { setCategory(e.target.value); clearError("category"); }}
+                className={cn(inputBase, "appearance-none", errors.category && inputError, isReadOnly && "opacity-70 cursor-not-allowed")}
+                disabled={isReadOnly}
+              >
                 <option value="">{t("common.select")}</option>
                 {allCategories.map((c: { id: number; name: string }) => (<option key={c.id} value={c.id}>{c.name}</option>))}
               </select>
@@ -294,7 +323,12 @@ export function RecurrentItemSheet({ open, onOpenChange, item }: RecurrentItemSh
             </div>
             <div className="space-y-2">
               <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">{t("recurrent.sheet.paidFrom")}</label>
-              <select value={account} onChange={(e) => { setAccount(e.target.value); clearError("account"); }} className={cn(inputBase, "appearance-none", errors.account && inputError)}>
+              <select
+                value={account}
+                onChange={(e) => { setAccount(e.target.value); clearError("account"); }}
+                className={cn(inputBase, "appearance-none", errors.account && inputError, isReadOnly && "opacity-70 cursor-not-allowed")}
+                disabled={isReadOnly}
+              >
                 <option value="">{t("common.select")}</option>
                 {accounts.map((a: { id: number; name: string }) => (<option key={a.id} value={a.id}>{a.name}</option>))}
               </select>
@@ -310,9 +344,10 @@ export function RecurrentItemSheet({ open, onOpenChange, item }: RecurrentItemSh
                 <input
                   value={startDate}
                   onChange={(e) => { setStartDate(e.target.value); clearError("startDate"); }}
-                  className={cn(inputBase, errors.startDate && inputError)}
+                  className={cn(inputBase, errors.startDate && inputError, isReadOnly && "opacity-70 cursor-not-allowed")}
                   placeholder={t("recurrent.sheet.startDate")}
                   type="date"
+                  disabled={isReadOnly}
                 />
                 {errors.startDate && <p className="text-xs font-medium text-error">{errors.startDate}</p>}
               </div>
@@ -320,9 +355,10 @@ export function RecurrentItemSheet({ open, onOpenChange, item }: RecurrentItemSh
                 <input
                   value={endDate}
                   onChange={(e) => { setEndDate(e.target.value); clearError("endDate"); }}
-                  className={cn(inputBase, errors.endDate && inputError)}
+                  className={cn(inputBase, errors.endDate && inputError, isReadOnly && "opacity-70 cursor-not-allowed")}
                   placeholder={t("recurrent.sheet.endDateOptional")}
                   type="date"
+                  disabled={isReadOnly}
                 />
                 {errors.endDate && <p className="text-xs font-medium text-error">{errors.endDate}</p>}
               </div>
@@ -333,30 +369,49 @@ export function RecurrentItemSheet({ open, onOpenChange, item }: RecurrentItemSh
           <div className="space-y-4">
             <div className="space-y-2">
               <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">{t("recurrent.sheet.descriptionLabel")}</label>
-              <input value={description} onChange={(e) => setDescription(e.target.value)} className={inputBase} placeholder={t("recurrent.sheet.descriptionPlaceholder")} type="text" />
+              <input
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                className={cn(inputBase, isReadOnly && "opacity-70 cursor-not-allowed")}
+                placeholder={t("recurrent.sheet.descriptionPlaceholder")}
+                type="text"
+                disabled={isReadOnly}
+              />
             </div>
             <div className="space-y-2">
               <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">{t("common.notes")}</label>
-              <textarea value={notes} onChange={(e) => setNotes(e.target.value)} className={cn(inputBase, "resize-none")} placeholder={t("recurrent.sheet.notesPlaceholder")} rows={3} />
+              <textarea
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                className={cn(inputBase, "resize-none", isReadOnly && "opacity-70 cursor-not-allowed")}
+                placeholder={t("recurrent.sheet.notesPlaceholder")}
+                rows={3}
+                disabled={isReadOnly}
+              />
             </div>
           </div>
         </div>
 
         {/* Footer */}
         <div className="p-8 border-t border-outline-variant/15 glass-nav flex items-center gap-4">
-          <button
-            onClick={handleSave}
-            disabled={isSaving}
-            className="flex-1 py-4 bg-primary-container text-on-primary font-bold rounded-lg shadow-ambient hover:opacity-90 transition-all flex items-center justify-center gap-2 disabled:opacity-60"
-          >
-            <span className="material-symbols-outlined text-sm">save</span>
-            {isSaving ? t("common.saving") : isEditing ? t("recurrent.sheet.saveChanges") : t("recurrent.sheet.saveTransaction")}
-          </button>
+          {!isReadOnly && (
+            <button
+              onClick={handleSave}
+              disabled={isSaving}
+              className="flex-1 py-4 bg-primary-container text-on-primary font-bold rounded-lg shadow-ambient hover:opacity-90 transition-all flex items-center justify-center gap-2 disabled:opacity-60"
+            >
+              <span className="material-symbols-outlined text-sm">save</span>
+              {isSaving ? t("common.saving") : isEditing ? t("recurrent.sheet.saveChanges") : t("recurrent.sheet.saveTransaction")}
+            </button>
+          )}
           <button
             onClick={() => onOpenChange(false)}
-            className="px-6 py-4 bg-secondary-container text-on-secondary-container font-medium rounded-lg hover:bg-surface-container-high transition-all"
+            className={cn(
+              "px-6 py-4 bg-secondary-container text-on-secondary-container font-medium rounded-lg hover:bg-surface-container-high transition-all",
+              isReadOnly && "flex-1"
+            )}
           >
-            {t("common.cancel")}
+            {isReadOnly ? t("common.close") : t("common.cancel")}
           </button>
         </div>
       </SheetContent>

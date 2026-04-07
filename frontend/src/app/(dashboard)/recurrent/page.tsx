@@ -87,7 +87,7 @@ function BurnIndicator({ monthlyBurn, totalRecurrentIncome, currentMonthPaid, pr
 
 export default function RecurrentPage() {
   const { t } = useTranslation();
-  const { canCreateRecurrent, canDeleteRecurrent } = usePermissions();
+  const { canCreateRecurrent, canUpdateRecurrent, canDeleteRecurrent } = usePermissions();
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [addOpen, setAddOpen] = useState(false);
@@ -471,7 +471,13 @@ export default function RecurrentPage() {
 
       {/* Modals */}
       <RecurrentItemSheet key="add" open={addOpen} onOpenChange={setAddOpen} />
-      <RecurrentItemSheet key={editItem?.id ?? "edit"} open={!!editItem} onOpenChange={(v) => { if (!v) setEditItem(null); }} item={editItem} />
+      <RecurrentItemSheet
+        key={editItem?.id ?? "edit"}
+        open={!!editItem}
+        onOpenChange={(v) => { if (!v) setEditItem(null); }}
+        item={editItem}
+        readOnly={!canUpdateRecurrent}
+      />
       <RecurrentFilterSheet
         open={filterOpen}
         onOpenChange={setFilterOpen}

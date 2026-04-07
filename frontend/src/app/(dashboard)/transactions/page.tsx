@@ -429,6 +429,7 @@ function TableSidebar({ month, monthStr, onPrev, onNext, onSelect }: { month: Da
 
 export default function TransactionsPage() {
   const { t } = useTranslation();
+  const { canUpdateTransaction } = usePermissions();
   const [view, setView] = useState<View>("table");
   const [month, setMonth] = useState(() => startOfMonth(new Date()));
   const [page, setPage] = useState(1);
@@ -526,7 +527,13 @@ export default function TransactionsPage() {
 
       {/* Modals */}
       <AddTransactionSheet open={addOpen} onOpenChange={setAddOpen} />
-      <UpdateTransactionSheet key={editTx?.id ?? "edit"} open={!!editTx} onOpenChange={(v) => { if (!v) setEditTx(null); }} transaction={editTx} />
+      <UpdateTransactionSheet
+        key={editTx?.id ?? "edit"}
+        open={!!editTx}
+        onOpenChange={(v) => { if (!v) setEditTx(null); }}
+        transaction={editTx}
+        readOnly={!canUpdateTransaction}
+      />
       <ImportDialog open={importOpen} onOpenChange={setImportOpen} />
       <FilterSheet open={filterOpen} onOpenChange={setFilterOpen} current={filters} onApply={(f) => { setFilters(f); setPage(1); }} />
       <ExportDialog open={exportOpen} onOpenChange={setExportOpen} filters={filterParams} />
