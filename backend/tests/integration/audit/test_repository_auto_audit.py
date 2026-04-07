@@ -327,15 +327,16 @@ async def test_bulk_hard_delete_emits_audit_with_before_snapshots(
 
 
 @pytest.mark.asyncio
-async def test_notification_hard_delete_emits_audit_through_base(
-    rbac_test_data, _test_session
-):
-    """``NotificationRepository.hard_delete_by_id`` must fire auto-audit.
+async def test_notification_repository_skips_audit(rbac_test_data, _test_session):
+    """``NotificationRepository`` is opted out of the audit trail.
 
-    The original override used a raw ``DELETE`` statement that bypassed
-    ``BaseRepository.hard_delete_by_id`` entirely, so notification deletes
-    were silent. The fix routes the delete back through the base method
-    after a user-scoped lookup.
+    Notifications are user-facing UI ephemera (in-app messages, read
+    markers, dedup cleanup), not security-relevant data. Auditing every
+    write would drown the trail in low-signal noise the same way refresh
+    token rotation would, so the repository carries ``__audit_skip__``.
+    This test pins that decision: a create + delete cycle on
+    ``NotificationRepository`` must produce zero audit rows even with
+    a real audit context attached.
     """
 
     from src.notification.repositories import NotificationRepository
@@ -352,73 +353,20 @@ async def test_notification_hard_delete_emits_audit_through_base(
     notification = await repo.create(
         category="account",
         type="account_created",
-        title="Test notification",
-        message="body",
+        title="Should not appear in audit",
         icon="bell",
         icon_color="blue",
     )
-
     await repo.hard_delete_by_id(notification.id)
 
-    rows = await _fetch_auto_audit_rows(
+    create_rows = await _fetch_auto_audit_rows(
+        _test_session, action=AuditAction.CREATE, resource_type="notification"
+    )
+    delete_rows = await _fetch_auto_audit_rows(
         _test_session, action=AuditAction.DELETE, resource_type="notification"
     )
-    matching = [row for row in rows if row.resource_id == notification.id]
-    assert len(matching) == 1
-    details = matching[0].details or {}
-    assert details["before"]["title"] == "Test notification"
-
-
-@pytest.mark.asyncio
-async def test_notification_hard_delete_all_emits_audit_per_row(
-    rbac_test_data, _test_session
-):
-    """``NotificationRepository.hard_delete_all`` must emit one row per delete.
-
-    Same regression as ``hard_delete_by_id``: the override used a raw
-    bulk DELETE that bypassed the base class. The fix routes through
-    ``bulk_hard_delete``, which (after the v1.1 fix) loads rows first
-    and emits a per-row audit entry with a full ``before`` snapshot.
-    """
-
-    from src.notification.repositories import NotificationRepository
-
-    repo = NotificationRepository(
-        _test_session,
-        rbac_test_data["tenant_id"],
-        rbac_test_data["owner_user_id"],
-        audit_context=_make_context(
-            user_id=rbac_test_data["owner_user_id"],
-            tenant_id=rbac_test_data["tenant_id"],
-        ),
-    )
-    first = await repo.create(
-        category="account",
-        type="account_created",
-        title="First",
-        icon="bell",
-        icon_color="blue",
-    )
-    second = await repo.create(
-        category="account",
-        type="account_updated",
-        title="Second",
-        icon="bell",
-        icon_color="blue",
-    )
-
-    deleted = await repo.hard_delete_all()
-    assert deleted == 2
-
-    rows = await _fetch_auto_audit_rows(
-        _test_session, action=AuditAction.DELETE, resource_type="notification"
-    )
-    by_id = {
-        row.resource_id: row for row in rows if row.resource_id in {first.id, second.id}
-    }
-    assert set(by_id.keys()) == {first.id, second.id}
-    assert (by_id[first.id].details or {})["before"]["title"] == "First"
-    assert (by_id[second.id].details or {})["before"]["title"] == "Second"
+    assert not [row for row in create_rows if row.resource_id == notification.id]
+    assert not [row for row in delete_rows if row.resource_id == notification.id]
 
 
 @pytest.mark.asyncio

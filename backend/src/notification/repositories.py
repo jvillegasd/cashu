@@ -1,11 +1,9 @@
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Optional
 
-from sqlalchemy import and_, func, select, update
+from sqlalchemy import and_, delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
-from src.constants import BRACKET_OPERATORS
 from src.notification.models import Notification
-from src.schemas import QueryFilter
 from src.tenant.repositories import TenantableRepository
 
 if TYPE_CHECKING:
@@ -14,6 +12,14 @@ if TYPE_CHECKING:
 
 class NotificationRepository(TenantableRepository[Notification]):
     """Notification repository scoped by tenant_id and user_id."""
+
+    # Notifications are user-facing UI ephemera (in-app messages, read
+    # markers, dedup cleanup) — not security-relevant data. Auditing every
+    # write would drown the trail in low-signal noise the same way refresh
+    # token rotation would. Anything notification-adjacent that *is* worth
+    # auditing (e.g. a privacy erasure that wipes a user's notifications)
+    # gets logged at the semantic layer via ``DATA_ERASURE``.
+    __audit_skip__ = True
 
     def __init__(
         self,
@@ -62,46 +68,28 @@ class NotificationRepository(TenantableRepository[Notification]):
         return result.rowcount  # type: ignore[return-value]
 
     async def hard_delete_by_id(self, notification_id: int) -> None:
-        # Route the delete through ``BaseRepository.hard_delete_by_id`` so the
-        # auto-audit hook fires with a full ``before`` snapshot. The
-        # tenant-aware ``get_by_id`` only filters by tenant; ``find_one``
-        # below adds the user_id constraint that the original raw DELETE
-        # provided, so we never delete a notification belonging to a
-        # different user inside the same tenant.
-        notification = await self.find_one(
-            [
-                QueryFilter(
-                    field_name="id",
-                    operation=BRACKET_OPERATORS["[eq]"],
-                    value=notification_id,
-                ),
-                QueryFilter(
-                    field_name="user_id",
-                    operation=BRACKET_OPERATORS["[eq]"],
-                    value=self._user_id,
-                ),
-            ],
-            include_deleted=True,
+        await self._session.execute(
+            delete(Notification).where(
+                and_(
+                    Notification.id == notification_id,
+                    Notification.tenant_id == self._tenant_id,
+                    Notification.user_id == self._user_id,
+                )
+            )
         )
-        if notification is None:
-            return
-        await super().hard_delete_by_id(notification.id)
+        await self._session.flush()
 
     async def hard_delete_all(self) -> int:
-        # Route through ``bulk_hard_delete`` so each removed notification
-        # gets a generic DELETE audit row with its full ``before`` snapshot.
-        # ``TenantableRepository.bulk_hard_delete`` prepends the tenant
-        # filter automatically, so the user_id filter here narrows the set
-        # to *this* user inside the current tenant.
-        return await self.bulk_hard_delete(
-            [
-                QueryFilter(
-                    field_name="user_id",
-                    operation=BRACKET_OPERATORS["[eq]"],
-                    value=self._user_id,
-                ),
-            ]
+        result = await self._session.execute(
+            delete(Notification).where(
+                and_(
+                    Notification.tenant_id == self._tenant_id,
+                    Notification.user_id == self._user_id,
+                )
+            )
         )
+        await self._session.flush()
+        return result.rowcount  # type: ignore[return-value]
 
     async def find_by_dedup_key(self, key: str) -> Optional[Notification]:
         result = await self._session.execute(
