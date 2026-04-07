@@ -14,6 +14,7 @@ from fastapi import Depends, Request
 from src.audit.schemas import AuditEventIn
 from src.auth.dependencies import verified_user
 from src.auth.schemas import UserOut
+from src.settings import settings
 
 
 @dataclass(frozen=True)
@@ -48,14 +49,23 @@ class AuditContext:
 
 
 def _extract_client_ip(request: Request) -> str | None:
-    """Resolve the client IP, honoring common reverse-proxy headers."""
+    """Resolve the client IP for the audit log.
 
-    forwarded = request.headers.get("x-forwarded-for")
-    if forwarded:
-        return forwarded.split(",")[0].strip()
-    real_ip = request.headers.get("x-real-ip")
-    if real_ip:
-        return real_ip
+    ``X-Forwarded-For`` and ``X-Real-IP`` are only consulted when
+    ``settings.TRUSTED_PROXY_HEADERS`` is enabled. Without an upstream proxy
+    that strips inbound copies, those headers are attacker-controlled and
+    would let any client write an arbitrary "source IP" into the audit log,
+    making the column actively misleading. Off by default; flip on in
+    production deployments that actually run behind a trusted reverse proxy.
+    """
+
+    if settings.TRUSTED_PROXY_HEADERS:
+        forwarded = request.headers.get("x-forwarded-for")
+        if forwarded:
+            return forwarded.split(",")[0].strip()
+        real_ip = request.headers.get("x-real-ip")
+        if real_ip:
+            return real_ip
     return request.client.host if request.client else None
 
 

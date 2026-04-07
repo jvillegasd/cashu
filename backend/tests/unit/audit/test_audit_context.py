@@ -2,6 +2,7 @@
 
 from unittest.mock import MagicMock
 
+import pytest
 from src.audit.constants import AuditAction, AuditResource
 from src.audit.context import (
     AuditContext,
@@ -27,7 +28,21 @@ def _make_request(
     return request
 
 
-def test_extract_client_ip_prefers_forwarded_for():
+@pytest.fixture
+def trusted_proxy(monkeypatch):
+    """Enable ``TRUSTED_PROXY_HEADERS`` for the duration of one test."""
+
+    monkeypatch.setattr("src.audit.context.settings.TRUSTED_PROXY_HEADERS", True)
+
+
+@pytest.fixture
+def untrusted_proxy(monkeypatch):
+    """Force ``TRUSTED_PROXY_HEADERS`` off (matches the production default)."""
+
+    monkeypatch.setattr("src.audit.context.settings.TRUSTED_PROXY_HEADERS", False)
+
+
+def test_extract_client_ip_prefers_forwarded_for_when_proxy_trusted(trusted_proxy):
     request = _make_request(
         headers={
             "x-forwarded-for": "203.0.113.10, 10.0.0.1",
@@ -38,7 +53,7 @@ def test_extract_client_ip_prefers_forwarded_for():
     assert _extract_client_ip(request) == "203.0.113.10"
 
 
-def test_extract_client_ip_falls_back_to_real_ip():
+def test_extract_client_ip_falls_back_to_real_ip_when_proxy_trusted(trusted_proxy):
     request = _make_request(
         headers={"x-real-ip": "203.0.113.11"},
         client_host="10.0.0.3",
@@ -46,17 +61,30 @@ def test_extract_client_ip_falls_back_to_real_ip():
     assert _extract_client_ip(request) == "203.0.113.11"
 
 
-def test_extract_client_ip_falls_back_to_client_host():
+def test_extract_client_ip_falls_back_to_client_host(untrusted_proxy):
     request = _make_request(client_host="10.0.0.4")
     assert _extract_client_ip(request) == "10.0.0.4"
 
 
-def test_extract_client_ip_returns_none_when_no_source():
+def test_extract_client_ip_returns_none_when_no_source(untrusted_proxy):
     request = _make_request()
     assert _extract_client_ip(request) is None
 
 
-def test_get_audit_context_captures_user_and_client_metadata():
+def test_extract_client_ip_ignores_proxy_headers_when_proxy_untrusted(untrusted_proxy):
+    """A spoofed XFF/X-Real-IP from a direct client must NOT win."""
+
+    request = _make_request(
+        headers={
+            "x-forwarded-for": "203.0.113.99",
+            "x-real-ip": "203.0.113.100",
+        },
+        client_host="10.0.0.7",
+    )
+    assert _extract_client_ip(request) == "10.0.0.7"
+
+
+def test_get_audit_context_captures_user_and_client_metadata(trusted_proxy):
     request = _make_request(
         headers={
             "user-agent": "pytest/1.0",
@@ -73,7 +101,7 @@ def test_get_audit_context_captures_user_and_client_metadata():
     assert ctx.user_agent == "pytest/1.0"
 
 
-def test_get_anonymous_audit_context_has_no_user_identity():
+def test_get_anonymous_audit_context_has_no_user_identity(untrusted_proxy):
     request = _make_request(
         headers={"user-agent": "pytest/1.0"},
         client_host="127.0.0.1",

@@ -38,6 +38,16 @@ class Settings(BaseSettings):
     DB_POOL_SIZE: int = 20
     DB_MAX_OVERFLOW: int = 30
 
+    # When ``True``, audit context resolution honors the ``X-Forwarded-For``
+    # and ``X-Real-IP`` request headers when determining the client IP. This
+    # is the right behavior behind a trusted reverse proxy (Nginx, an ALB,
+    # CloudFront), which strips inbound copies and sets a single authoritative
+    # value. When ``False`` (the default) those headers are ignored entirely
+    # and the IP comes from ``request.client.host`` only — clients that set
+    # ``X-Forwarded-For`` themselves cannot spoof the audit log. Flip this on
+    # in production deployments that actually run behind a trusted proxy.
+    TRUSTED_PROXY_HEADERS: bool = False
+
 
 settings = Settings()  # type: ignore[call-arg]
 
