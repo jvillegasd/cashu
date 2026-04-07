@@ -15,7 +15,17 @@ be inferred from a row mutation alone.
 """
 
 from inspect import signature
-from typing import TYPE_CHECKING, Any, Generic, List, Optional, Type, TypeVar, Union, cast
+from typing import (
+    TYPE_CHECKING,
+    Any,
+    Generic,
+    List,
+    Optional,
+    Type,
+    TypeVar,
+    Union,
+    cast,
+)
 
 from sqlalchemy import (
     ColumnElement,

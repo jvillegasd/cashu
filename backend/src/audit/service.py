@@ -14,9 +14,7 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
-async def emit_audit_in_savepoint(
-    session: AsyncSession, event: AuditEventIn
-) -> None:
+async def emit_audit_in_savepoint(session: AsyncSession, event: AuditEventIn) -> None:
     """Write an audit row using only the session, isolated by a SAVEPOINT.
 
     Low-level entry point used by the ``BaseRepository`` auto-audit hook,

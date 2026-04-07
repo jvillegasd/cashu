@@ -89,9 +89,7 @@ async def test_create_emits_generic_audit_row_with_after_snapshot(
 
 
 @pytest.mark.asyncio
-async def test_update_emits_generic_audit_row_with_diff(
-    rbac_test_data, _test_session
-):
+async def test_update_emits_generic_audit_row_with_diff(rbac_test_data, _test_session):
     """``repo.update_by_id`` records both before and after snapshots."""
 
     repo = AccountRepository(_test_session, rbac_test_data["tenant_id"])
@@ -125,9 +123,7 @@ async def test_update_emits_generic_audit_row_with_diff(
 
 
 @pytest.mark.asyncio
-async def test_no_op_update_does_not_emit_audit_row(
-    rbac_test_data, _test_session
-):
+async def test_no_op_update_does_not_emit_audit_row(rbac_test_data, _test_session):
     """An update that changes nothing must not produce an audit row.
 
     Otherwise the trail fills up with low-signal rows from idempotent PUT
@@ -139,9 +135,7 @@ async def test_no_op_update_does_not_emit_audit_row(
         user_id=rbac_test_data["owner_user_id"],
         tenant_id=rbac_test_data["tenant_id"],
     )
-    account = await repo.create(
-        name="Stable", type="cash", balance=0, currency="USD"
-    )
+    account = await repo.create(name="Stable", type="cash", balance=0, currency="USD")
 
     await repo.update_by_id(account.id, name="Stable")
 
@@ -162,9 +156,7 @@ async def test_soft_delete_emits_generic_audit_row_with_before_snapshot(
         user_id=rbac_test_data["owner_user_id"],
         tenant_id=rbac_test_data["tenant_id"],
     )
-    account = await repo.create(
-        name="Doomed", type="cash", balance=0, currency="USD"
-    )
+    account = await repo.create(name="Doomed", type="cash", balance=0, currency="USD")
 
     await repo.delete_by_id(account.id)
 
@@ -193,9 +185,7 @@ async def test_no_audit_context_skips_auto_emit(rbac_test_data, _test_session):
     repo = AccountRepository(_test_session, rbac_test_data["tenant_id"])
     # Deliberately leave ``_audit_context`` at its default (None).
 
-    account = await repo.create(
-        name="Silent", type="cash", balance=0, currency="USD"
-    )
+    account = await repo.create(name="Silent", type="cash", balance=0, currency="USD")
 
     rows = await _fetch_auto_audit_rows(
         _test_session, action=AuditAction.CREATE, resource_type="account"

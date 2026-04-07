@@ -220,9 +220,7 @@ class UnitOfWork(IUnitOfWork):
         if self._tenant_id is None:
             raise TenantNotFound()
         if self._budgets is None:
-            self._budgets = self._stamp(
-                BudgetRepository(self.session, self._tenant_id)
-            )
+            self._budgets = self._stamp(BudgetRepository(self.session, self._tenant_id))
         return self._budgets
 
     @property
@@ -235,9 +233,7 @@ class UnitOfWork(IUnitOfWork):
             from src.notification.repositories import NotificationRepository
 
             self._notifications = self._stamp(
-                NotificationRepository(
-                    self.session, self._tenant_id, self._user_id
-                )
+                NotificationRepository(self.session, self._tenant_id, self._user_id)
             )
         return self._notifications
 
@@ -315,9 +311,7 @@ class UnitOfWork(IUnitOfWork):
         self.audit_logs = self._stamp(AuditLogRepository(self.session))
         self.admin_analytics = self._stamp(AdminAnalyticsRepository(self.session))
         self.auth_users = self._stamp(AuthUserRepository(self.session))
-        self.auth_refresh_tokens = self._stamp(
-            AuthRefreshTokenRepository(self.session)
-        )
+        self.auth_refresh_tokens = self._stamp(AuthRefreshTokenRepository(self.session))
         self.user_settings = self._stamp(UserSettingRepository(self.session))
         self.security_roles = self._stamp(SecurityRoleRepository(self.session))
         self.security_permissions = self._stamp(
