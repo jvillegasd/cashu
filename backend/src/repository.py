@@ -313,8 +313,9 @@ class BaseRepository(Generic[T]):
 
         Passes a DELETE statement to _build_index_query so the same filter
         logic as find_all is applied directly to the DELETE. When auditing
-        is enabled, the DELETE uses a ``RETURNING id`` clause so one audit
-        row is emitted per affected record.
+        is enabled, the rows are loaded with a preceding SELECT (using the
+        same filters) so each audit row can carry a full ``before`` column
+        snapshot — matching the per-row promise of ``hard_delete_by_id``.
 
         Args:
             filters: List of QueryFilter conditions to match records for deletion
@@ -322,29 +323,49 @@ class BaseRepository(Generic[T]):
         Returns:
             Number of deleted rows
         """
-        stmt = self._build_index_query(
-            filters,
-            query=delete(self.model_class),
-            include_deleted=True,
-        )
-
         if not self._is_audit_enabled():
+            stmt = self._build_index_query(
+                filters,
+                query=delete(self.model_class),
+                include_deleted=True,
+            )
             result = await self._session.execute(stmt)
             await self._session.flush()
             return result.rowcount  # type: ignore[attr-defined, no-any-return]
 
-        stmt_with_returning = cast(Delete, stmt).returning(self.model_class.id)
-        result = await self._session.execute(stmt_with_returning)
-        deleted_ids = [row[0] for row in result.all()]
+        # Audit-enabled path: load the rows first so each emitted audit row
+        # can carry a full ``before`` snapshot. Two queries instead of one,
+        # but the trail is now actually useful for forensics. Domains that
+        # need the fast single-statement path can mark the repo with
+        # ``__audit_skip__`` (see ``AuthRefreshTokenRepository``).
+        select_stmt = cast(
+            Select[tuple[Any, ...]],
+            self._build_index_query(filters, include_deleted=True),
+        )
+        select_result = await self._session.execute(select_stmt)
+        instances = list(select_result.scalars().all())
+
+        if not instances:
+            return 0
+
+        snapshots = [(inst.id, snapshot_columns(inst)) for inst in instances]
+
+        delete_stmt = self._build_index_query(
+            filters,
+            query=delete(self.model_class),
+            include_deleted=True,
+        )
+        delete_result = await self._session.execute(delete_stmt)
         await self._session.flush()
 
-        for deleted_id in deleted_ids:
+        for resource_id, before in snapshots:
             await self._emit_audit(
                 action=AuditAction.DELETE,
                 instance=None,
-                resource_id=deleted_id,
+                resource_id=resource_id,
+                before=before,
             )
-        return len(deleted_ids)
+        return delete_result.rowcount  # type: ignore[attr-defined, no-any-return]
 
     async def bulk_create(self, values: List[dict[str, Any]]) -> List[T]:
         """
@@ -426,11 +447,16 @@ class BaseRepository(Generic[T]):
             if row_id is None:
                 continue
             changed = sorted(key for key in value.keys() if key != "id")
+            # Explicit-details mode: ``bulk_update_mappings`` does not load
+            # instances, so there is no before/after to snapshot. We pass the
+            # column names directly under ``details["changed"]`` instead of
+            # going through the snapshot/diff path (which would otherwise
+            # store ``changed=["changed"]`` from diffing the wrapper dict).
             await self._emit_audit(
                 action=AuditAction.UPDATE,
                 instance=None,
                 resource_id=row_id,
-                after={"changed": changed},
+                details={"changed": changed},
             )
 
     async def find_one(
@@ -1078,8 +1104,24 @@ class BaseRepository(Generic[T]):
         before: dict[str, Any] | None = None,
         after: dict[str, Any] | None = None,
         resource_id: int | None = None,
+        details: dict[str, Any] | None = None,
     ) -> None:
         """Build and persist an audit row for a repository-level mutation.
+
+        Two mutually exclusive ways to build the ``details`` payload:
+
+        - **Snapshot mode** (the common case): pass ``before`` and/or ``after``
+          column dicts. The helper stores them under ``details["before"]`` /
+          ``details["after"]`` and computes ``details["changed"]`` from the
+          diff. This is what ``create / update_by_id / delete_by_id /
+          hard_delete_by_id / bulk_create`` use.
+        - **Explicit mode**: pass a fully-formed ``details`` dict. The helper
+          stores it as-is and skips snapshot diffing entirely. Used by
+          ``bulk_update``, where the rows aren't loaded so there's no
+          before/after to diff — only the names of columns being written.
+
+        Mixing the two would produce a wrong ``changed`` field (the bug fixed
+        in this commit), so callers must pick one mode.
 
         The repository never raises out of this helper: a missing context, a
         skipped model, or a SAVEPOINT failure all collapse to "no audit row
@@ -1100,13 +1142,14 @@ class BaseRepository(Generic[T]):
         if effective_resource_id is None and instance is not None:
             effective_resource_id = getattr(instance, "id", None)
 
-        details: dict[str, Any] = {}
-        if before is not None:
-            details["before"] = before
-        if after is not None:
-            details["after"] = after
-        if before is not None or after is not None:
-            details["changed"] = diff_snapshots(before, after)
+        if details is None:
+            details = {}
+            if before is not None:
+                details["before"] = before
+            if after is not None:
+                details["after"] = after
+            if before is not None or after is not None:
+                details["changed"] = diff_snapshots(before, after)
 
         event = AuditEventIn(
             action=action,
