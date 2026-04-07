@@ -12,6 +12,13 @@ interface CategorySheetProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   category?: Category | null;
+  /**
+   * When `true`, all inputs are disabled and the Save button is hidden.
+   * Pages should pass `readOnly={!canUpdateCategory}` for the edit instance
+   * so users without update permission can still inspect the record without
+   * walking into a 403.
+   */
+  readOnly?: boolean;
 }
 
 function showSuccessToast(title: string, subtitle: string) {
@@ -42,9 +49,12 @@ function showErrorToast(message: string, title?: string) {
   ), { position: "bottom-left", duration: 4000 });
 }
 
-export function CategorySheet({ open, onOpenChange, category }: CategorySheetProps) {
+export function CategorySheet({ open, onOpenChange, category, readOnly = false }: CategorySheetProps) {
   const { t } = useTranslation();
   const isEditing = !!category;
+  // Read-only only applies in edit mode — create is gated by canCreateCategory
+  // at the page level (the Add button is hidden).
+  const isReadOnly = readOnly && isEditing;
   const { data: categoryGroups = [] } = useAllCategoryGroups();
   const createCategory = useCreateCategory();
   const updateCategory = useUpdateCategory();
@@ -107,15 +117,22 @@ export function CategorySheet({ open, onOpenChange, category }: CategorySheetPro
         </SheetHeader>
 
         <div className="flex-1 px-8 overflow-y-auto space-y-6 py-4">
+          {isReadOnly && (
+            <div className="flex items-start gap-3 rounded-lg bg-surface-container-low px-4 py-3 text-xs text-on-surface-variant">
+              <span className="material-symbols-outlined text-base">lock</span>
+              <span>{t("common.readOnly")}</span>
+            </div>
+          )}
           {/* Name */}
           <div className="space-y-2">
             <label className="text-xs font-bold text-on-surface-variant uppercase tracking-widest">{t("categories.sheet.categoryName")}</label>
             <input
               value={name}
               onChange={(e) => { setName(e.target.value); setError(""); }}
-              className={cn(inputClass, error && "ring-2 ring-error/30")}
+              className={cn(inputClass, error && "ring-2 ring-error/30", isReadOnly && "opacity-70 cursor-not-allowed")}
               placeholder={t("categories.sheet.categoryNamePlaceholder")}
               type="text"
+              disabled={isReadOnly}
             />
             {error && <p className="text-xs font-medium text-error">{error}</p>}
           </div>
@@ -126,9 +143,10 @@ export function CategorySheet({ open, onOpenChange, category }: CategorySheetPro
             <textarea
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              className={cn(inputClass, "resize-none")}
+              className={cn(inputClass, "resize-none", isReadOnly && "opacity-70 cursor-not-allowed")}
               placeholder={t("categories.sheet.descriptionPlaceholder")}
               rows={4}
+              disabled={isReadOnly}
             />
           </div>
 
@@ -139,7 +157,8 @@ export function CategorySheet({ open, onOpenChange, category }: CategorySheetPro
               <select
                 value={groupId}
                 onChange={(e) => setGroupId(e.target.value)}
-                className={cn(inputClass, "appearance-none cursor-pointer")}
+                className={cn(inputClass, "appearance-none cursor-pointer", isReadOnly && "opacity-70 cursor-not-allowed")}
+                disabled={isReadOnly}
               >
                 <option value="">{t("categories.sheet.noneUngrouped")}</option>
                 {categoryGroups.map((g: CategoryGroup) => (
@@ -182,7 +201,8 @@ export function CategorySheet({ open, onOpenChange, category }: CategorySheetPro
                 </div>
                 <button
                   onClick={() => setOwnTreatAsIncome(!ownTreatAsIncome)}
-                  className={cn("w-11 h-6 rounded-full relative shrink-0 transition-colors duration-200", ownTreatAsIncome ? "bg-tertiary-fixed" : "bg-surface-dim")}
+                  disabled={isReadOnly}
+                  className={cn("w-11 h-6 rounded-full relative shrink-0 transition-colors duration-200", ownTreatAsIncome ? "bg-tertiary-fixed" : "bg-surface-dim", isReadOnly && "opacity-70 cursor-not-allowed")}
                 >
                   <div className={cn("absolute top-1 left-1 w-4 h-4 rounded-full transition-transform duration-200 ease-in-out", ownTreatAsIncome ? "translate-x-[18px] bg-on-tertiary-fixed" : "translate-x-0 bg-on-surface-variant")} />
                 </button>
@@ -194,7 +214,8 @@ export function CategorySheet({ open, onOpenChange, category }: CategorySheetPro
                 </div>
                 <button
                   onClick={() => setOwnHidden(!ownHidden)}
-                  className={cn("w-11 h-6 rounded-full relative shrink-0 transition-colors duration-200", ownHidden ? "bg-error" : "bg-surface-dim")}
+                  disabled={isReadOnly}
+                  className={cn("w-11 h-6 rounded-full relative shrink-0 transition-colors duration-200", ownHidden ? "bg-error" : "bg-surface-dim", isReadOnly && "opacity-70 cursor-not-allowed")}
                 >
                   <div className={cn("absolute top-1 left-1 w-4 h-4 rounded-full transition-transform duration-200 ease-in-out", ownHidden ? "translate-x-[18px] bg-on-primary" : "translate-x-0 bg-on-surface-variant")} />
                 </button>
@@ -204,11 +225,13 @@ export function CategorySheet({ open, onOpenChange, category }: CategorySheetPro
         </div>
 
         <div className="px-8 py-8 border-t border-outline-variant/10 flex flex-col gap-3">
-          <button onClick={handleSave} disabled={isSaving} className="w-full py-4 bg-primary-container text-on-primary font-bold text-sm rounded-lg hover:shadow-lg transition-all active:scale-[0.98] uppercase tracking-widest disabled:opacity-60">
-            {isSaving ? t("common.saving") : isEditing ? t("categories.sheet.updateCategory") : t("categories.sheet.createCategory")}
-          </button>
+          {!isReadOnly && (
+            <button onClick={handleSave} disabled={isSaving} className="w-full py-4 bg-primary-container text-on-primary font-bold text-sm rounded-lg hover:shadow-lg transition-all active:scale-[0.98] uppercase tracking-widest disabled:opacity-60">
+              {isSaving ? t("common.saving") : isEditing ? t("categories.sheet.updateCategory") : t("categories.sheet.createCategory")}
+            </button>
+          )}
           <button onClick={() => onOpenChange(false)} className="w-full py-3 text-on-surface-variant font-bold text-sm rounded-lg hover:bg-surface-container-low transition-all uppercase tracking-widest">
-            {t("common.cancel")}
+            {isReadOnly ? t("common.close") : t("common.cancel")}
           </button>
         </div>
       </SheetContent>

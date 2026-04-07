@@ -22,7 +22,7 @@ export default function CategoriesPage() {
   const { t } = useTranslation();
   const { data: categoryGroups = [], isLoading: groupsLoading, isError: groupsError, refetch: refetchGroups } = useAllCategoryGroups();
   const { data: standaloneCategories = [], isLoading: standaloneLoading, isError: standaloneError } = useStandaloneCategories();
-  const { canCreateCategory } = usePermissions();
+  const { canCreateCategory, canUpdateCategory } = usePermissions();
 
   const isLoading = groupsLoading || (standaloneLoading && !standaloneError);
 
@@ -298,9 +298,21 @@ export default function CategoriesPage() {
 
       {/* Modals */}
       <CategorySheet key="add-cat" open={addCategoryOpen} onOpenChange={setAddCategoryOpen} />
-      <CategorySheet key={editCategory?.id ?? "edit-cat"} open={!!editCategory} onOpenChange={(v) => { if (!v) setEditCategory(null); }} category={editCategory} />
+      <CategorySheet
+        key={editCategory?.id ?? "edit-cat"}
+        open={!!editCategory}
+        onOpenChange={(v) => { if (!v) setEditCategory(null); }}
+        category={editCategory}
+        readOnly={!canUpdateCategory}
+      />
       <CategoryGroupSheet key="add-group" open={addGroupOpen} onOpenChange={setAddGroupOpen} />
-      <CategoryGroupSheet key={editGroup?.id ?? "edit-group"} open={!!editGroup} onOpenChange={(v) => { if (!v) setEditGroup(null); }} group={editGroup} />
+      <CategoryGroupSheet
+        key={editGroup?.id ?? "edit-group"}
+        open={!!editGroup}
+        onOpenChange={(v) => { if (!v) setEditGroup(null); }}
+        group={editGroup}
+        readOnly={!canUpdateCategory}
+      />
     </div>
   );
 }

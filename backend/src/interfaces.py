@@ -7,6 +7,7 @@ implementations, ensuring consistent behavior across the codebase.
 
 from abc import ABC, abstractmethod
 
+from sqlalchemy.ext.asyncio import AsyncSession
 from src.account.repositories import AccountRepository
 from src.admin.repositories import AdminAnalyticsRepository
 from src.audit.repositories import AuditLogRepository
@@ -98,6 +99,18 @@ class IUnitOfWork(ABC):
     tenants: TenantRepository
     global_tenant_invitations: GlobalTenantInvitationRepository
     admin_analytics: AdminAnalyticsRepository
+
+    @property
+    @abstractmethod
+    def session(self) -> AsyncSession:
+        """
+        Return the active ``AsyncSession`` bound to the current transaction.
+
+        Intended for cross-cutting concerns (e.g. audit logging via a
+        SAVEPOINT) that need to run work inside the ongoing transaction
+        without reaching into repository internals. Raises if ``begin()``
+        has not been called.
+        """
 
     @abstractmethod
     async def begin(self) -> None:

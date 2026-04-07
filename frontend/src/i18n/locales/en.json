@@ -125,6 +125,8 @@
   "common": {
     "save": "Save Changes",
     "cancel": "Cancel",
+    "close": "Close",
+    "readOnly": "Read-only — you don't have permission to edit this.",
     "rateLimited": "Too many requests",
     "rateLimitedMessage": "Please try again in {{seconds}} seconds.",
     "delete": "Delete",

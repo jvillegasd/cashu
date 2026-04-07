@@ -125,6 +125,8 @@
   "common": {
     "save": "Guardar Cambios",
     "cancel": "Cancelar",
+    "close": "Cerrar",
+    "readOnly": "Solo lectura — no tienes permiso para editar este registro.",
     "rateLimited": "Demasiadas solicitudes",
     "rateLimitedMessage": "Intenta de nuevo en {{seconds}} segundos.",
     "delete": "Eliminar",

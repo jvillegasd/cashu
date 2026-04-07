@@ -24,13 +24,12 @@ class RBACAuthorizer:
         if not user.role:
             raise AuthorizationFailed(ErrorCode.SECURITY_ROLE_NOT_FOUND)
 
-        role_permission = (
-            await uow.security_role_permissions.get_by_role_and_permission_name(
-                role_id=user.role.id, permission_name=self.permission_name
-            )
-        )
-
-        if not role_permission:
+        # ``get_user_by_id`` already loads the user's permission names into
+        # ``user.permissions`` via a single query against the role. Re-querying
+        # ``security_role_permissions`` here was a per-request round trip with
+        # zero added safety — the in-memory list is the same data, fetched in
+        # the same transaction. Just check membership.
+        if self.permission_name not in user.permissions:
             raise AuthorizationFailed(
                 f"El usuario con el rol_id {user.role.id} no tiene el permiso '{self.permission_name}'"
             )

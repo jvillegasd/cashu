@@ -13,6 +13,14 @@ interface AccountSheetProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   account?: Account | null;
+  /**
+   * When `true`, the sheet renders all fields disabled, hides Save and any
+   * destructive actions, and only allows the user to inspect the record.
+   * Pages should pass `readOnly={!canUpdateAccount}` for the edit instance
+   * so users without update permission can still view details instead of
+   * walking into a 403 on submit.
+   */
+  readOnly?: boolean;
 }
 
 interface FormErrors {
@@ -50,10 +58,13 @@ function showErrorToast(t: (key: string) => string, message: string) {
 
 const CURRENCIES = ["USD ($)", "EUR (\u20AC)", "GBP (\u00A3)", "COP ($)"];
 
-export function AccountSheet({ open, onOpenChange, account }: AccountSheetProps) {
+export function AccountSheet({ open, onOpenChange, account, readOnly = false }: AccountSheetProps) {
   const { t, i18n } = useTranslation();
   const isEditing = !!account;
   const isClosed = account?.status === "closed";
+  // Read-only only applies when editing — create mode is already gated by
+  // `canCreateAccount` at the page level (the trigger button is hidden).
+  const isReadOnly = readOnly && isEditing;
   const createAccount = useCreateAccount();
   const updateAccount = useUpdateAccount();
   const reopenAccountMutation = useReopenAccount();
@@ -139,6 +150,12 @@ export function AccountSheet({ open, onOpenChange, account }: AccountSheetProps)
 
           {/* Form */}
           <div className="flex-1 px-8 overflow-y-auto space-y-8 py-4">
+            {isReadOnly && (
+              <div className="flex items-start gap-3 rounded-lg bg-surface-container-low px-4 py-3 text-xs text-on-surface-variant">
+                <span className="material-symbols-outlined text-base">lock</span>
+                <span>{t("common.readOnly")}</span>
+              </div>
+            )}
             <p className="text-sm text-on-surface-variant leading-relaxed">
               {isEditing
                 ? t("accounts.sheet.editDescription")
@@ -152,9 +169,10 @@ export function AccountSheet({ open, onOpenChange, account }: AccountSheetProps)
                 <input
                   value={name}
                   onChange={(e) => { setName(e.target.value); clearError("name"); }}
-                  className={cn(inputClass, errors.name && "ring-2 ring-error/30")}
+                  className={cn(inputClass, errors.name && "ring-2 ring-error/30", isReadOnly && "opacity-70 cursor-not-allowed")}
                   placeholder={t("accounts.sheet.accountNamePlaceholder")}
                   type="text"
+                  disabled={isReadOnly}
                 />
                 {errors.name && <p className="text-xs font-medium text-error">{errors.name}</p>}
               </div>
@@ -166,7 +184,8 @@ export function AccountSheet({ open, onOpenChange, account }: AccountSheetProps)
                   <select
                     value={type}
                     onChange={(e) => setType(e.target.value)}
-                    className={cn(inputClass, "appearance-none cursor-pointer")}
+                    className={cn(inputClass, "appearance-none cursor-pointer", isReadOnly && "opacity-70 cursor-not-allowed")}
+                    disabled={isReadOnly}
                   >
                     {ACCOUNT_TYPES.map((at) => <option key={at.value} value={at.value}>{at.label}</option>)}
                   </select>
@@ -183,10 +202,11 @@ export function AccountSheet({ open, onOpenChange, account }: AccountSheetProps)
                   <input
                     value={balance}
                     onChange={(e) => { setBalance(e.target.value.replace(/[^0-9.]/g, "")); clearError("balance"); }}
-                    className={cn(inputClass, errors.balance && "ring-2 ring-error/30")}
+                    className={cn(inputClass, errors.balance && "ring-2 ring-error/30", isReadOnly && "opacity-70 cursor-not-allowed")}
                     placeholder="0.00"
                     type="text"
                     inputMode="decimal"
+                    disabled={isReadOnly}
                   />
                   {errors.balance && <p className="text-xs font-medium text-error">{errors.balance}</p>}
                 </div>
@@ -196,7 +216,8 @@ export function AccountSheet({ open, onOpenChange, account }: AccountSheetProps)
                     <select
                       value={currency}
                       onChange={(e) => setCurrency(e.target.value)}
-                      className={cn(inputClass, "appearance-none cursor-pointer")}
+                      className={cn(inputClass, "appearance-none cursor-pointer", isReadOnly && "opacity-70 cursor-not-allowed")}
+                      disabled={isReadOnly}
                     >
                       {CURRENCIES.map((c) => <option key={c}>{c}</option>)}
                     </select>
@@ -212,9 +233,11 @@ export function AccountSheet({ open, onOpenChange, account }: AccountSheetProps)
                   <button
                     type="button"
                     onClick={() => setIsDefault(!isDefault)}
+                    disabled={isReadOnly}
                     className={cn(
                       "w-12 h-6 rounded-full transition-colors duration-200 ease-in-out relative",
-                      isDefault ? "bg-primary-container" : "bg-surface-container-high"
+                      isDefault ? "bg-primary-container" : "bg-surface-container-high",
+                      isReadOnly && "opacity-70 cursor-not-allowed"
                     )}
                   >
                     <span
@@ -227,8 +250,8 @@ export function AccountSheet({ open, onOpenChange, account }: AccountSheetProps)
                 </div>
               )}
 
-              {/* Account Status (edit only) */}
-              {isEditing && (
+              {/* Account Status (edit only) — destructive actions hidden when read-only */}
+              {isEditing && !isReadOnly && (
                 <div className="space-y-2">
                   <label className="text-xs font-bold text-on-surface-variant uppercase tracking-widest">{t("accounts.sheet.accountStatus")}</label>
                   {isClosed ? (
@@ -267,18 +290,20 @@ export function AccountSheet({ open, onOpenChange, account }: AccountSheetProps)
 
           {/* Footer */}
           <div className="px-8 py-8 border-t border-outline-variant/10 flex flex-col gap-3">
-            <button
-              onClick={handleSave}
-              disabled={isSaving}
-              className="w-full py-4 bg-primary-container text-on-primary font-bold text-sm rounded-lg hover:shadow-lg transition-all active:scale-[0.98] disabled:opacity-60"
-            >
-              {isSaving ? t("common.saving") : isEditing ? t("accounts.sheet.updateAccount") : t("accounts.sheet.saveAccount")}
-            </button>
+            {!isReadOnly && (
+              <button
+                onClick={handleSave}
+                disabled={isSaving}
+                className="w-full py-4 bg-primary-container text-on-primary font-bold text-sm rounded-lg hover:shadow-lg transition-all active:scale-[0.98] disabled:opacity-60"
+              >
+                {isSaving ? t("common.saving") : isEditing ? t("accounts.sheet.updateAccount") : t("accounts.sheet.saveAccount")}
+              </button>
+            )}
             <button
               onClick={() => onOpenChange(false)}
               className="w-full py-3 text-on-surface-variant font-bold text-sm rounded-lg hover:bg-surface-container-low transition-all"
             >
-              {t("common.cancel")}
+              {isReadOnly ? t("common.close") : t("common.cancel")}
             </button>
           </div>
         </SheetContent>
