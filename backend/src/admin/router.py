@@ -31,7 +31,7 @@ from src.audit.service import log_audit_event
 from src.auth.jwt_utils import parse_jwt_user_data
 from src.auth.schemas import JWTData
 from src.dependencies import PaginationDependency, UnitOfWorkDependency
-from src.pagination import PaginationResponse
+from src.pagination import PaginationParams, PaginationResponse
 from src.security.schemas import PermissionOut
 
 router = APIRouter(
@@ -86,7 +86,7 @@ async def get_recent_activity(
 )
 async def list_audit_events(
     uow: UnitOfWorkDependency,
-    pagination: PaginationDependency,
+    pagination: Annotated[PaginationParams, Depends()],
     action: Annotated[str | None, Query()] = None,
     resource_type: Annotated[str | None, Query()] = None,
     user_id: Annotated[int | None, Query()] = None,
