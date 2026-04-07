@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Annotated, Optional, TypeVar
 
 if TYPE_CHECKING:
     from src.admin.repositories import AdminAnalyticsRepository
+    from src.audit.context import AuditContext
     from src.notification.repositories import NotificationRepository
 
 from fastapi import Depends
@@ -72,6 +73,7 @@ class UnitOfWork(IUnitOfWork):
         self,
         tenant_id: Optional[int] = None,
         user_id: Optional[int] = None,
+        audit_context: "Optional[AuditContext]" = None,
     ):
         """
         Initialize the Unit of Work.
@@ -79,10 +81,16 @@ class UnitOfWork(IUnitOfWork):
         Args:
             tenant_id: Optional tenant ID for tenantable repositories.
             user_id: Optional user ID for user-scoped repositories (notifications).
+            audit_context: Optional request-scoped actor + client metadata.
+                When set, every repository built by this UoW writes audit
+                rows automatically from its CRUD methods. When ``None`` (e.g.
+                background tasks, tests bypassing the dependency factory)
+                the auto-audit hook silently no-ops.
         """
         self._session: AsyncSession | None = None
         self._tenant_id = tenant_id
         self._user_id = user_id
+        self._audit_context = audit_context
         self._tenant_invitations: TenantInvitationRepository | None = None
         self._accounts: AccountRepository | None = None
         self._category_groups: CategoryGroupRepository | None = None
@@ -129,7 +137,9 @@ class UnitOfWork(IUnitOfWork):
 
         if self._tenant_invitations is None:
             self._tenant_invitations = TenantInvitationRepository(
-                self.session, self._tenant_id
+                self.session,
+                self._tenant_id,
+                audit_context=self._audit_context,
             )
 
         return self._tenant_invitations
@@ -139,7 +149,11 @@ class UnitOfWork(IUnitOfWork):
         if self._tenant_id is None:
             raise TenantNotFound()
         if self._accounts is None:
-            self._accounts = AccountRepository(self.session, self._tenant_id)
+            self._accounts = AccountRepository(
+                self.session,
+                self._tenant_id,
+                audit_context=self._audit_context,
+            )
         return self._accounts
 
     @property
@@ -148,7 +162,9 @@ class UnitOfWork(IUnitOfWork):
             raise TenantNotFound()
         if self._category_groups is None:
             self._category_groups = CategoryGroupRepository(
-                self.session, self._tenant_id
+                self.session,
+                self._tenant_id,
+                audit_context=self._audit_context,
             )
         return self._category_groups
 
@@ -157,7 +173,11 @@ class UnitOfWork(IUnitOfWork):
         if self._tenant_id is None:
             raise TenantNotFound()
         if self._categories is None:
-            self._categories = CategoryRepository(self.session, self._tenant_id)
+            self._categories = CategoryRepository(
+                self.session,
+                self._tenant_id,
+                audit_context=self._audit_context,
+            )
         return self._categories
 
     @property
@@ -165,7 +185,11 @@ class UnitOfWork(IUnitOfWork):
         if self._tenant_id is None:
             raise TenantNotFound()
         if self._transactions is None:
-            self._transactions = TransactionRepository(self.session, self._tenant_id)
+            self._transactions = TransactionRepository(
+                self.session,
+                self._tenant_id,
+                audit_context=self._audit_context,
+            )
         return self._transactions
 
     @property
@@ -174,7 +198,9 @@ class UnitOfWork(IUnitOfWork):
             raise TenantNotFound()
         if self._recurrent_transactions is None:
             self._recurrent_transactions = RecurrentTransactionRepository(
-                self.session, self._tenant_id
+                self.session,
+                self._tenant_id,
+                audit_context=self._audit_context,
             )
         return self._recurrent_transactions
 
@@ -184,7 +210,9 @@ class UnitOfWork(IUnitOfWork):
             raise TenantNotFound()
         if self._recurrent_payments is None:
             self._recurrent_payments = RecurrentPaymentRepository(
-                self.session, self._tenant_id
+                self.session,
+                self._tenant_id,
+                audit_context=self._audit_context,
             )
         return self._recurrent_payments
 
@@ -193,7 +221,11 @@ class UnitOfWork(IUnitOfWork):
         if self._tenant_id is None:
             raise TenantNotFound()
         if self._budgets is None:
-            self._budgets = BudgetRepository(self.session, self._tenant_id)
+            self._budgets = BudgetRepository(
+                self.session,
+                self._tenant_id,
+                audit_context=self._audit_context,
+            )
         return self._budgets
 
     @property
@@ -206,7 +238,10 @@ class UnitOfWork(IUnitOfWork):
             from src.notification.repositories import NotificationRepository
 
             self._notifications = NotificationRepository(
-                self.session, self._tenant_id, self._user_id
+                self.session,
+                self._tenant_id,
+                self._user_id,
+                audit_context=self._audit_context,
             )
         return self._notifications
 
@@ -281,16 +316,25 @@ class UnitOfWork(IUnitOfWork):
 
     def _init_general_repositories(self):
         """Initialize repositories that don't require tenant context."""
-        self.audit_logs = AuditLogRepository(self.session)
+        ctx = self._audit_context
+        self.audit_logs = AuditLogRepository(self.session, audit_context=ctx)
         self.admin_analytics = AdminAnalyticsRepository(self.session)
-        self.auth_users = AuthUserRepository(self.session)
-        self.auth_refresh_tokens = AuthRefreshTokenRepository(self.session)
-        self.user_settings = UserSettingRepository(self.session)
-        self.security_roles = SecurityRoleRepository(self.session)
-        self.security_permissions = SecurityPermissionRepository(self.session)
-        self.security_role_permissions = SecurityRolePermissionRepository(self.session)
-        self.tenants = TenantRepository(self.session)
-        self.global_tenant_invitations = GlobalTenantInvitationRepository(self.session)
+        self.auth_users = AuthUserRepository(self.session, audit_context=ctx)
+        self.auth_refresh_tokens = AuthRefreshTokenRepository(
+            self.session, audit_context=ctx
+        )
+        self.user_settings = UserSettingRepository(self.session, audit_context=ctx)
+        self.security_roles = SecurityRoleRepository(self.session, audit_context=ctx)
+        self.security_permissions = SecurityPermissionRepository(
+            self.session, audit_context=ctx
+        )
+        self.security_role_permissions = SecurityRolePermissionRepository(
+            self.session, audit_context=ctx
+        )
+        self.tenants = TenantRepository(self.session, audit_context=ctx)
+        self.global_tenant_invitations = GlobalTenantInvitationRepository(
+            self.session, audit_context=ctx
+        )
 
 
 async def get_unit_of_work() -> AsyncGenerator[IUnitOfWork, None]:

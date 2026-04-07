@@ -3,6 +3,7 @@ from collections.abc import Callable
 from typing import Annotated, Any, AsyncGenerator, Type
 
 from fastapi import Depends, Query, Request
+from src.audit.context import AuditContext, get_audit_context
 from src.auth.dependencies import verified_user
 from src.auth.schemas import UserOut
 from src.constants import BRACKET_OPERATORS, DEFAULT_BRACKET_OPERATOR
@@ -177,6 +178,7 @@ async def get_tenantable_tenant_id(
 
 async def get_tenantable_unit_of_work(
     user: UserOut = Depends(verified_user),
+    audit_context: AuditContext = Depends(get_audit_context),
 ) -> AsyncGenerator[IUnitOfWork, None]:
     """
     Dependency injection for IUnitOfWork for tenantable endpoints.
@@ -190,6 +192,7 @@ async def get_tenantable_unit_of_work(
 
     Args:
         user: Authenticated user (from JWT token)
+        audit_context: Request-scoped audit context for the auto-audit hook
 
     Yields:
         IUnitOfWork instance with tenant_id from authenticated user
@@ -203,7 +206,11 @@ async def get_tenantable_unit_of_work(
             item = await uow.items.get_by_id(item_id)
             return ItemOut.model_validate(item)
     """
-    uow = UnitOfWork(tenant_id=user.tenant_id, user_id=user.id)
+    uow = UnitOfWork(
+        tenant_id=user.tenant_id,
+        user_id=user.id,
+        audit_context=audit_context,
+    )
 
     try:
         await uow.begin()

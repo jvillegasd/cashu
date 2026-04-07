@@ -2,6 +2,11 @@
 
 
 class AuditAction:
+    CREATE = "create"
+    UPDATE = "update"
+    DELETE = "delete"
+    RESTORE = "restore"
+
     # Authentication & identity
     LOGIN = "login"
     LOGOUT = "logout"

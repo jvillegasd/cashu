@@ -1,5 +1,5 @@
 from datetime import datetime, timedelta, timezone
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
 
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -9,10 +9,17 @@ from src.pagination import PaginationParams, PaginationResult
 from src.repository import BaseRepository
 from src.schemas import QueryFilter
 
+if TYPE_CHECKING:
+    from src.audit.context import AuditContext
+
 
 class AuthUserRepository(BaseRepository[AuthUser]):
-    def __init__(self, session: AsyncSession):
-        super().__init__(AuthUser, session)
+    def __init__(
+        self,
+        session: AsyncSession,
+        audit_context: "AuditContext | None" = None,
+    ):
+        super().__init__(AuthUser, session, audit_context=audit_context)
 
     async def get_by_email(self, email: str) -> Optional[AuthUser]:
         """
@@ -146,8 +153,12 @@ class AuthUserRepository(BaseRepository[AuthUser]):
 
 
 class UserSettingRepository(BaseRepository[UserSetting]):
-    def __init__(self, session: AsyncSession):
-        super().__init__(UserSetting, session)
+    def __init__(
+        self,
+        session: AsyncSession,
+        audit_context: "AuditContext | None" = None,
+    ):
+        super().__init__(UserSetting, session, audit_context=audit_context)
 
     async def get_by_user_id(self, user_id: int) -> Optional[UserSetting]:
         filters = [
@@ -168,8 +179,14 @@ class UserSettingRepository(BaseRepository[UserSetting]):
 
 
 class AuthRefreshTokenRepository(BaseRepository[AuthRefreshToken]):
-    def __init__(self, session: AsyncSession):
-        super().__init__(AuthRefreshToken, session)
+    __audit_skip__ = True
+
+    def __init__(
+        self,
+        session: AsyncSession,
+        audit_context: "AuditContext | None" = None,
+    ):
+        super().__init__(AuthRefreshToken, session, audit_context=audit_context)
 
     async def get_by_token(self, refresh_token: str) -> Optional[AuthRefreshToken]:
         """

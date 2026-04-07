@@ -1,16 +1,24 @@
 """Account domain repository."""
 
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
 
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from src.account.models import Account
 from src.tenant.repositories import TenantableRepository
 
+if TYPE_CHECKING:
+    from src.audit.context import AuditContext
+
 
 class AccountRepository(TenantableRepository[Account]):
-    def __init__(self, session: AsyncSession, tenant_id: int):
-        super().__init__(Account, session, tenant_id)
+    def __init__(
+        self,
+        session: AsyncSession,
+        tenant_id: int,
+        audit_context: "AuditContext | None" = None,
+    ):
+        super().__init__(Account, session, tenant_id, audit_context=audit_context)
 
     async def count_active(self) -> int:
         """Count non-deleted, active accounts for this tenant."""

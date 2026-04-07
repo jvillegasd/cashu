@@ -1,17 +1,28 @@
 from datetime import UTC, datetime, timedelta
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
 
 from sqlalchemy import and_, delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from src.notification.models import Notification
 from src.tenant.repositories import TenantableRepository
 
+if TYPE_CHECKING:
+    from src.audit.context import AuditContext
+
 
 class NotificationRepository(TenantableRepository[Notification]):
     """Notification repository scoped by tenant_id and user_id."""
 
-    def __init__(self, session: AsyncSession, tenant_id: int, user_id: int):
-        super().__init__(Notification, session, tenant_id)
+    __audit_skip__ = True
+
+    def __init__(
+        self,
+        session: AsyncSession,
+        tenant_id: int,
+        user_id: int,
+        audit_context: "AuditContext | None" = None,
+    ):
+        super().__init__(Notification, session, tenant_id, audit_context=audit_context)
         self._user_id = user_id
 
     async def create(self, **kwargs) -> Notification:

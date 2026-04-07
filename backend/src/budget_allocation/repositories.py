@@ -1,7 +1,7 @@
 """Budget allocation domain repository."""
 
 from datetime import date
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
 
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -11,10 +11,18 @@ from src.constants import BRACKET_OPERATORS
 from src.schemas import QueryFilter
 from src.tenant.repositories import TenantableRepository
 
+if TYPE_CHECKING:
+    from src.audit.context import AuditContext
+
 
 class BudgetRepository(TenantableRepository[Budget]):
-    def __init__(self, session: AsyncSession, tenant_id: int):
-        super().__init__(Budget, session, tenant_id)
+    def __init__(
+        self,
+        session: AsyncSession,
+        tenant_id: int,
+        audit_context: "AuditContext | None" = None,
+    ):
+        super().__init__(Budget, session, tenant_id, audit_context=audit_context)
 
     async def find_by_month_and_category(
         self, month: date, category_id: int
