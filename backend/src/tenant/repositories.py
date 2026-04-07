@@ -1,7 +1,7 @@
 """Tenant-related repository classes."""
 
 from datetime import UTC, datetime
-from typing import Any, List, Optional, Type, TypeVar
+from typing import TYPE_CHECKING, Any, List, Optional, Type, TypeVar
 
 from sqlalchemy import Select, and_, delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -12,6 +12,9 @@ from src.repository import BaseRepository
 from src.schemas import QueryFilter
 from src.tenant.exceptions import TenantAccessDenied
 from src.tenant.models import Tenant, TenantableBase, TenantInvitation
+
+if TYPE_CHECKING:
+    from src.audit.context import AuditContext
 
 TenantableT = TypeVar("TenantableT", bound=TenantableBase)
 
@@ -33,7 +36,11 @@ class TenantableRepository(BaseRepository[TenantableT]):
     """
 
     def __init__(
-        self, model_class: Type[TenantableT], session: AsyncSession, tenant_id: int
+        self,
+        model_class: Type[TenantableT],
+        session: AsyncSession,
+        tenant_id: int,
+        audit_context: "AuditContext | None" = None,
     ):
         """
         Initialize the tenantable repository.
@@ -42,8 +49,10 @@ class TenantableRepository(BaseRepository[TenantableT]):
             model_class: The SQLAlchemy ORM model class that extends TenantableBase
             session: AsyncSession instance
             tenant_id: The tenant ID to filter by (required)
+            audit_context: Optional request-scoped audit context forwarded
+                to ``BaseRepository``; see that class for behavior details.
         """
-        super().__init__(model_class, session)
+        super().__init__(model_class, session, audit_context=audit_context)
         self._tenant_id = tenant_id
 
     def _add_tenant_filter(
@@ -192,8 +201,12 @@ class TenantableRepository(BaseRepository[TenantableT]):
 class TenantRepository(BaseRepository[Tenant]):
     """Repository for Tenant model operations."""
 
-    def __init__(self, session: AsyncSession):
-        super().__init__(Tenant, session)
+    def __init__(
+        self,
+        session: AsyncSession,
+        audit_context: "AuditContext | None" = None,
+    ):
+        super().__init__(Tenant, session, audit_context=audit_context)
 
     async def get_by_name(self, name: str) -> Optional[Tenant]:
         """
@@ -240,8 +253,15 @@ class TenantRepository(BaseRepository[Tenant]):
 class TenantInvitationRepository(TenantableRepository[TenantInvitation]):
     """Repository for current tenant invitation operations."""
 
-    def __init__(self, session: AsyncSession, tenant_id: int):
-        super().__init__(TenantInvitation, session, tenant_id)
+    def __init__(
+        self,
+        session: AsyncSession,
+        tenant_id: int,
+        audit_context: "AuditContext | None" = None,
+    ):
+        super().__init__(
+            TenantInvitation, session, tenant_id, audit_context=audit_context
+        )
 
     async def get_pending_by_email(self, email: str) -> Optional[TenantInvitation]:
         """
@@ -347,8 +367,12 @@ class TenantInvitationRepository(TenantableRepository[TenantInvitation]):
 class GlobalTenantInvitationRepository(BaseRepository[TenantInvitation]):
     """Repository for global invitation operations (admin/cross-tenant)."""
 
-    def __init__(self, session: AsyncSession):
-        super().__init__(TenantInvitation, session)
+    def __init__(
+        self,
+        session: AsyncSession,
+        audit_context: "AuditContext | None" = None,
+    ):
+        super().__init__(TenantInvitation, session, audit_context=audit_context)
 
     async def get_by_token(self, token: str) -> Optional[TenantInvitation]:
         """

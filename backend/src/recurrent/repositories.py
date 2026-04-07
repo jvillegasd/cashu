@@ -2,7 +2,7 @@
 
 from datetime import date, timedelta
 from decimal import Decimal
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import case, delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -10,6 +10,9 @@ from src.category.models import Category, CategoryGroup
 from src.recurrent.models import RecurrentPayment, RecurrentTransaction
 from src.tenant.repositories import TenantableRepository
 from src.transaction.models import Transaction
+
+if TYPE_CHECKING:
+    from src.audit.context import AuditContext
 
 
 def _not_hidden() -> list[Any]:
@@ -41,8 +44,15 @@ def _month_range(ref: date) -> tuple[date, date]:
 
 
 class RecurrentTransactionRepository(TenantableRepository[RecurrentTransaction]):
-    def __init__(self, session: AsyncSession, tenant_id: int):
-        super().__init__(RecurrentTransaction, session, tenant_id)
+    def __init__(
+        self,
+        session: AsyncSession,
+        tenant_id: int,
+        audit_context: "AuditContext | None" = None,
+    ):
+        super().__init__(
+            RecurrentTransaction, session, tenant_id, audit_context=audit_context
+        )
 
     async def get_monthly_burn(self) -> dict[str, Decimal]:
         """Return total recurring expenses and income for active, visible items."""
@@ -213,8 +223,15 @@ class RecurrentTransactionRepository(TenantableRepository[RecurrentTransaction])
 
 
 class RecurrentPaymentRepository(TenantableRepository[RecurrentPayment]):
-    def __init__(self, session: AsyncSession, tenant_id: int):
-        super().__init__(RecurrentPayment, session, tenant_id)
+    def __init__(
+        self,
+        session: AsyncSession,
+        tenant_id: int,
+        audit_context: "AuditContext | None" = None,
+    ):
+        super().__init__(
+            RecurrentPayment, session, tenant_id, audit_context=audit_context
+        )
 
     async def find_by_recurrent_ids_and_cycle(
         self,

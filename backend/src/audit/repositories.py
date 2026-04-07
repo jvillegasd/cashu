@@ -1,5 +1,7 @@
 """Audit logging domain repository."""
 
+from typing import TYPE_CHECKING
+
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from src.audit.models import AuditLog
@@ -9,6 +11,9 @@ from src.pagination import PaginationParams, PaginationResult
 from src.repository import BaseRepository
 from src.tenant.models import Tenant
 
+if TYPE_CHECKING:
+    from src.audit.context import AuditContext
+
 
 class AuditLogRepository(BaseRepository[AuditLog]):
     # The audit log is the trail; it must never audit its own writes. The
@@ -17,8 +22,12 @@ class AuditLogRepository(BaseRepository[AuditLog]):
     # write that goes through this repository) does not recurse.
     __audit_skip__ = True
 
-    def __init__(self, session: AsyncSession):
-        super().__init__(AuditLog, session)
+    def __init__(
+        self,
+        session: AsyncSession,
+        audit_context: "AuditContext | None" = None,
+    ):
+        super().__init__(AuditLog, session, audit_context=audit_context)
 
     async def list_with_actor(
         self,

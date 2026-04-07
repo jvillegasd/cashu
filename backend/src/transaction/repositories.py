@@ -3,12 +3,16 @@
 from calendar import monthrange
 from dataclasses import dataclass
 from datetime import date
+from typing import TYPE_CHECKING
 
 from sqlalchemy import case, func, literal, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from src.category.models import Category, CategoryGroup
 from src.tenant.repositories import TenantableRepository
 from src.transaction.models import Transaction
+
+if TYPE_CHECKING:
+    from src.audit.context import AuditContext
 
 
 @dataclass
@@ -39,8 +43,15 @@ class BreakdownGroupRow:
 
 
 class TransactionRepository(TenantableRepository[Transaction]):
-    def __init__(self, session: AsyncSession, tenant_id: int):
-        super().__init__(Transaction, session, tenant_id)
+    def __init__(
+        self,
+        session: AsyncSession,
+        tenant_id: int,
+        audit_context: "AuditContext | None" = None,
+    ):
+        super().__init__(
+            Transaction, session, tenant_id, audit_context=audit_context
+        )
 
     async def sum_by_categories_in_month(
         self, month: date, category_ids: list[int]

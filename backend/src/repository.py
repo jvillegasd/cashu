@@ -112,13 +112,23 @@ class BaseRepository(Generic[T]):
     #: and on high-volume / low-signal tables such as refresh tokens.
     __audit_skip__: bool = False
 
-    def __init__(self, model_class: Type[T], session: AsyncSession):
+    def __init__(
+        self,
+        model_class: Type[T],
+        session: AsyncSession,
+        audit_context: "AuditContext | None" = None,
+    ):
         """
         Initialize the repository with a model class and session.
 
         Args:
             model_class: The SQLAlchemy ORM model class this repository operates on
             session: AsyncSession instance (required)
+            audit_context: Optional request-scoped actor + client metadata.
+                When provided, the auto-audit hook writes an audit row from
+                every CRUD method. ``None`` (the default) silences the hook,
+                which is the right behavior for background tasks, seeders,
+                and tests that don't care about auditing.
 
         Raises:
             ValueError: If session is None
@@ -130,11 +140,7 @@ class BaseRepository(Generic[T]):
 
         self.model_class = model_class
         self._session = session
-        # Stamped externally by ``UnitOfWork`` after construction. Left as
-        # ``None`` for repositories that operate outside a request lifecycle
-        # (e.g. background tasks, tests that bypass the UoW factory) — in
-        # which case the auto-audit hook silently no-ops.
-        self._audit_context: "AuditContext | None" = None
+        self._audit_context = audit_context
 
     async def create(self, **kwargs) -> T:
         """

@@ -1,4 +1,4 @@
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -8,10 +8,17 @@ from src.repository import BaseRepository
 from src.schemas import QueryFilter
 from src.security.models import SecurityPermission, SecurityRole, SecurityRolePermission
 
+if TYPE_CHECKING:
+    from src.audit.context import AuditContext
+
 
 class SecurityRoleRepository(BaseRepository[SecurityRole]):
-    def __init__(self, session: AsyncSession):
-        super().__init__(SecurityRole, session)
+    def __init__(
+        self,
+        session: AsyncSession,
+        audit_context: "AuditContext | None" = None,
+    ):
+        super().__init__(SecurityRole, session, audit_context=audit_context)
 
     async def get_by_name(self, role_name: str) -> Optional[SecurityRole]:
         """
@@ -35,8 +42,12 @@ class SecurityRoleRepository(BaseRepository[SecurityRole]):
 
 
 class SecurityPermissionRepository(BaseRepository[SecurityPermission]):
-    def __init__(self, session: AsyncSession):
-        super().__init__(SecurityPermission, session)
+    def __init__(
+        self,
+        session: AsyncSession,
+        audit_context: "AuditContext | None" = None,
+    ):
+        super().__init__(SecurityPermission, session, audit_context=audit_context)
 
     async def get_by_name(self, permission_name: str) -> Optional[SecurityPermission]:
         """
@@ -60,8 +71,14 @@ class SecurityPermissionRepository(BaseRepository[SecurityPermission]):
 
 
 class SecurityRolePermissionRepository(BaseRepository[SecurityRolePermission]):
-    def __init__(self, session: AsyncSession):
-        super().__init__(SecurityRolePermission, session)
+    def __init__(
+        self,
+        session: AsyncSession,
+        audit_context: "AuditContext | None" = None,
+    ):
+        super().__init__(
+            SecurityRolePermission, session, audit_context=audit_context
+        )
 
     async def get_by_role_and_permission_name(
         self, role_id: int, permission_name: str

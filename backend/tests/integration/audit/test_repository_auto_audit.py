@@ -53,10 +53,13 @@ async def test_create_emits_generic_audit_row_with_after_snapshot(
 ):
     """``repo.create`` writes a CREATE row with the full column snapshot."""
 
-    repo = AccountRepository(_test_session, rbac_test_data["tenant_id"])
-    repo._audit_context = _make_context(
-        user_id=rbac_test_data["owner_user_id"],
-        tenant_id=rbac_test_data["tenant_id"],
+    repo = AccountRepository(
+        _test_session,
+        rbac_test_data["tenant_id"],
+        audit_context=_make_context(
+            user_id=rbac_test_data["owner_user_id"],
+            tenant_id=rbac_test_data["tenant_id"],
+        ),
     )
 
     account = await repo.create(
@@ -92,10 +95,13 @@ async def test_create_emits_generic_audit_row_with_after_snapshot(
 async def test_update_emits_generic_audit_row_with_diff(rbac_test_data, _test_session):
     """``repo.update_by_id`` records both before and after snapshots."""
 
-    repo = AccountRepository(_test_session, rbac_test_data["tenant_id"])
-    repo._audit_context = _make_context(
-        user_id=rbac_test_data["owner_user_id"],
-        tenant_id=rbac_test_data["tenant_id"],
+    repo = AccountRepository(
+        _test_session,
+        rbac_test_data["tenant_id"],
+        audit_context=_make_context(
+            user_id=rbac_test_data["owner_user_id"],
+            tenant_id=rbac_test_data["tenant_id"],
+        ),
     )
 
     account = await repo.create(
@@ -130,10 +136,13 @@ async def test_no_op_update_does_not_emit_audit_row(rbac_test_data, _test_sessio
     requests.
     """
 
-    repo = AccountRepository(_test_session, rbac_test_data["tenant_id"])
-    repo._audit_context = _make_context(
-        user_id=rbac_test_data["owner_user_id"],
-        tenant_id=rbac_test_data["tenant_id"],
+    repo = AccountRepository(
+        _test_session,
+        rbac_test_data["tenant_id"],
+        audit_context=_make_context(
+            user_id=rbac_test_data["owner_user_id"],
+            tenant_id=rbac_test_data["tenant_id"],
+        ),
     )
     account = await repo.create(name="Stable", type="cash", balance=0, currency="USD")
 
@@ -151,10 +160,13 @@ async def test_soft_delete_emits_generic_audit_row_with_before_snapshot(
 ):
     """``repo.delete_by_id`` records the pre-deletion column snapshot."""
 
-    repo = AccountRepository(_test_session, rbac_test_data["tenant_id"])
-    repo._audit_context = _make_context(
-        user_id=rbac_test_data["owner_user_id"],
-        tenant_id=rbac_test_data["tenant_id"],
+    repo = AccountRepository(
+        _test_session,
+        rbac_test_data["tenant_id"],
+        audit_context=_make_context(
+            user_id=rbac_test_data["owner_user_id"],
+            tenant_id=rbac_test_data["tenant_id"],
+        ),
     )
     account = await repo.create(name="Doomed", type="cash", balance=0, currency="USD")
 
@@ -201,10 +213,12 @@ async def test_audit_log_repository_skips_self(rbac_test_data, _test_session):
     audit write, which would either recurse forever or pollute the trail.
     """
 
-    repo = AuditLogRepository(_test_session)
-    repo._audit_context = _make_context(
-        user_id=rbac_test_data["owner_user_id"],
-        tenant_id=rbac_test_data["tenant_id"],
+    repo = AuditLogRepository(
+        _test_session,
+        audit_context=_make_context(
+            user_id=rbac_test_data["owner_user_id"],
+            tenant_id=rbac_test_data["tenant_id"],
+        ),
     )
 
     audit_row = await repo.create(
