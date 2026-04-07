@@ -7,7 +7,6 @@ endpoint from a different module.
 
 import pytest
 
-
 # ─── Account ───
 
 
