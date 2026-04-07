@@ -10,9 +10,40 @@ from src.auth.security import hash_password
 from src.budget_allocation.models import Budget
 from src.category.models import Category, CategoryGroup
 from src.recurrent.models import RecurrentTransaction
-from src.security.models import SecurityRole
+from src.security.models import (
+    SecurityPermission,
+    SecurityRole,
+    SecurityRolePermission,
+)
 from src.tenant.models import Tenant
 from src.transaction.models import Transaction
+
+BUSINESS_PERMISSIONS = [
+    "read_account",
+    "create_account",
+    "update_account",
+    "delete_account",
+    "read_category",
+    "create_category",
+    "update_category",
+    "delete_category",
+    "read_transaction",
+    "create_transaction",
+    "update_transaction",
+    "delete_transaction",
+    "export_transaction",
+    "import_transaction",
+    "read_budget",
+    "create_budget",
+    "update_budget",
+    "delete_budget",
+    "read_recurrent",
+    "create_recurrent",
+    "update_recurrent",
+    "delete_recurrent",
+    "read_dashboard",
+    "manage_notifications",
+]
 
 
 @pytest_asyncio.fixture
@@ -30,6 +61,23 @@ async def domain_test_data(_test_session):
 
     owner_role = SecurityRole(name="tenant_owner", detailed_name="Tenant Owner")
     _test_session.add(owner_role)
+    await _test_session.flush()
+
+    # Permissions: seed all business permissions and grant them to tenant_owner
+    # so existing CRUD integration tests keep passing once RBAC is enforced.
+    for permission_name in BUSINESS_PERMISSIONS:
+        permission = SecurityPermission(
+            name=permission_name,
+            description=f"Test permission: {permission_name}",
+        )
+        _test_session.add(permission)
+        await _test_session.flush()
+        _test_session.add(
+            SecurityRolePermission(
+                role_id=owner_role.id,
+                permission_id=permission.id,
+            )
+        )
     await _test_session.flush()
 
     # Tenant & user

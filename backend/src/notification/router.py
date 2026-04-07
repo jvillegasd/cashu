@@ -2,10 +2,15 @@
 
 from fastapi import APIRouter, status
 from src.dependencies import PaginationDependency, TenantableUnitOfWorkDependency
+from src.notification.dependencies import require_manage_notifications
 from src.notification.schemas import NotificationOut, UnreadCountOut
 from src.pagination import PaginationResponse
 
-router = APIRouter(prefix="/notifications", tags=["Notifications"])
+router = APIRouter(
+    prefix="/notifications",
+    tags=["Notifications"],
+    dependencies=[require_manage_notifications],
+)
 
 
 @router.get(

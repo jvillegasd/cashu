@@ -115,7 +115,12 @@ class TestAuthService:
     ):
         """Test successful get user by ID."""
         mock_user = MagicMock()
+        mock_user.role_id = 1
         mock_uow.auth_users.get_by_id.return_value = mock_user
+        mock_uow.security_role_permissions.get_permission_names_for_role.return_value = [
+            "read_account",
+            "create_account",
+        ]
 
         with patch(
             "src.auth.service.UserOut.model_validate", return_value=sample_user_out
@@ -123,7 +128,11 @@ class TestAuthService:
             result = await get_user_by_id(1, mock_uow)
 
             assert result == sample_user_out
+            assert sample_user_out.permissions == ["read_account", "create_account"]
             mock_uow.auth_users.get_by_id.assert_called_once_with(1)
+            mock_uow.security_role_permissions.get_permission_names_for_role.assert_called_once_with(
+                1
+            )
 
     @pytest.mark.asyncio
     async def test_get_user_by_email_exists(

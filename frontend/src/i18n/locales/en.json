@@ -1,4 +1,7 @@
 {
+  "errors": {
+    "permissionDenied": "You don't have permission to perform this action"
+  },
   "nav": {
     "dashboard": "Dashboard",
     "transactions": "Transactions",
@@ -752,9 +755,54 @@
       "userGrowthSubtitle": "New registrations over time",
       "recentActivity": "Recent Activity",
       "recentActivitySubtitle": "Latest system events",
+      "noRecentActivity": "No recent activity",
       "last30days": "Last 30 days",
       "last60days": "Last 60 days",
       "last90days": "Last 90 days"
+    },
+    "recentActivity": {
+      "actions": {
+        "account_created": "Account created",
+        "account_updated": "Account updated",
+        "account_closed": "Account closed",
+        "account_reopened": "Account reopened",
+        "account_deleted": "Account deleted",
+        "category_created": "Category created",
+        "category_updated": "Category updated",
+        "category_deleted": "Category deleted",
+        "category_group_created": "Category group created",
+        "category_group_updated": "Category group updated",
+        "category_group_deleted": "Category group deleted",
+        "transaction_created": "Transaction created",
+        "transaction_updated": "Transaction updated",
+        "transaction_deleted": "Transaction deleted",
+        "transaction_imported": "Transactions imported",
+        "budget_created": "Budget created",
+        "budget_updated": "Budget updated",
+        "budget_deleted": "Budget deleted",
+        "budget_copied": "Budgets copied",
+        "budget_cleared": "Budgets cleared",
+        "recurrent_created": "Recurrent transaction created",
+        "recurrent_updated": "Recurrent transaction updated",
+        "recurrent_deleted": "Recurrent transaction deleted",
+        "user_created": "User created",
+        "user_updated": "User updated",
+        "user_deleted": "User deleted",
+        "role_created": "Role created",
+        "role_updated": "Role updated",
+        "role_deleted": "Role deleted",
+        "permission_created": "Permission created",
+        "permission_updated": "Permission updated",
+        "permission_deleted": "Permission deleted",
+        "permission_assigned": "Permission assigned",
+        "permission_revoked": "Permission revoked",
+        "login": "Signed in",
+        "logout": "Signed out",
+        "registration": "New registration",
+        "password_change": "Password changed",
+        "data_export": "Data exported",
+        "data_erasure": "Data erased"
+      }
     },
     "users": {
       "title": "User Management",
@@ -811,6 +859,20 @@
       "confirmDelete": "Are you sure? This cannot be undone.",
       "inUse": "This permission is assigned to roles and cannot be deleted.",
       "nameTaken": "A permission with this name already exists.",
+      "searchPlaceholder": "Search permissions…",
+      "noMatches": "No permissions match your search",
+      "groups": {
+        "account": "Accounts",
+        "category": "Categories",
+        "transaction": "Transactions",
+        "budget": "Budgets",
+        "recurrent": "Recurrent transactions",
+        "dashboard": "Dashboard",
+        "notification": "Notifications",
+        "admin": "Administration",
+        "profile": "Own profile",
+        "other": "Other"
+      },
       "fields": {
         "name": "Permission Name",
         "namePlaceholder": "e.g. manage_billing",

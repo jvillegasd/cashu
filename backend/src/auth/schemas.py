@@ -183,6 +183,10 @@ class UserOut(UserBase):
     role: RoleBasicInfo | None = Field(
         default=None, description="User's role information"
     )
+    permissions: list[str] = Field(
+        default_factory=list,
+        description="Flat list of permission names granted by the user's role",
+    )
     tenant_id: int = Field(description="Tenant ID")
     email_verified_at: UTCDatetime | None = Field(
         default=None, description="When the user's email was verified"

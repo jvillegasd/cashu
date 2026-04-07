@@ -184,11 +184,13 @@ export interface UserGrowthPoint {
 
 export interface RecentActivity {
   id: number;
-  type: string;
-  description: string;
+  action: string;
+  resource_type: string;
+  resource_id: number | null;
   user_name: string;
-  tenant_name: string;
-  created_at: string;
+  tenant_name: string | null;
+  details: Record<string, unknown> | null;
+  performed_at: string;
 }
 
 export interface AdminRole {

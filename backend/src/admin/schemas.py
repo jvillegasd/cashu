@@ -1,4 +1,4 @@
-from typing import Optional
+from typing import Any, Optional
 
 from pydantic import ConfigDict, EmailStr, Field, field_validator
 from src.auth.schemas import STRONG_PASSWORD_PATTERN
@@ -49,25 +49,33 @@ class UserGrowthPointRow(Schema):
 
 
 class RecentActivityOut(Schema):
-    """A recent system activity event."""
+    """A recent system activity event derived from the audit log."""
 
     id: int
-    type: str = Field(description="Event type: user_registered or transaction_created")
-    description: str
+    action: str = Field(
+        description="Audit action name, e.g. account_created or transaction_deleted"
+    )
+    resource_type: str
+    resource_id: Optional[int] = None
     user_name: str
-    tenant_name: str
-    created_at: UTCDatetime
+    tenant_name: Optional[str] = None
+    details: Optional[dict[str, Any]] = None
+    performed_at: UTCDatetime
 
 
 class RecentActivityRow(Schema):
     """Internal repository row for admin recent activity queries."""
 
-    model_config = ConfigDict(frozen=True)
+    model_config = ConfigDict(frozen=True, arbitrary_types_allowed=True)
 
     id: int
-    fullname: str
-    tenant_name: str
-    created_at: UTCDatetime
+    action: str
+    resource_type: str
+    resource_id: Optional[int]
+    fullname: Optional[str]
+    tenant_name: Optional[str]
+    details: Optional[dict[str, Any]]
+    performed_at: UTCDatetime
 
 
 class AdminUserOut(Schema):

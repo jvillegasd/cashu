@@ -10,6 +10,9 @@ from fastapi import APIRouter, File, Form, UploadFile, status
 from fastapi.responses import StreamingResponse
 from src.account.exceptions import AccountClosed
 from src.account.service import recalculate_balance
+from src.audit.constants import AuditAction, AuditResource
+from src.audit.context import AuditContextDependency
+from src.audit.service import log_audit_event
 from src.dependencies import (
     PaginationDependency,
     TenantableUnitOfWorkDependency,
@@ -17,7 +20,15 @@ from src.dependencies import (
 from src.pagination import PaginationParams, PaginationResponse
 from src.recurrent.service import create_payment, delete_payment_by_transaction
 from src.transaction.constants import ALLOWED_CSV_CONTENT_TYPES, MAX_CSV_UPLOAD_SIZE
-from src.transaction.dependencies import TransactionFiltersDep
+from src.transaction.dependencies import (
+    TransactionFiltersDep,
+    require_create_transaction,
+    require_delete_transaction,
+    require_export_transaction,
+    require_import_transaction,
+    require_read_transaction,
+    require_update_transaction,
+)
 from src.transaction.exceptions import (
     FileTooLarge,
     InvalidCSVFormat,
@@ -35,7 +46,11 @@ from src.transaction.service import import_transactions_from_csv
 router = APIRouter(prefix="/transactions", tags=["Transactions"])
 
 
-@router.get("", response_model=PaginationResponse[TransactionOut])
+@router.get(
+    "",
+    response_model=PaginationResponse[TransactionOut],
+    dependencies=[require_read_transaction],
+)
 async def list_transactions(
     uow: TenantableUnitOfWorkDependency,
     pagination: PaginationDependency,
@@ -53,7 +68,7 @@ async def list_transactions(
     )
 
 
-@router.get("/export")
+@router.get("/export", dependencies=[require_export_transaction])
 async def export_transactions(
     uow: TenantableUnitOfWorkDependency,
     filters: TransactionFiltersDep,
@@ -92,9 +107,14 @@ async def export_transactions(
     )
 
 
-@router.post("/import", response_model=ImportResult)
+@router.post(
+    "/import",
+    response_model=ImportResult,
+    dependencies=[require_import_transaction],
+)
 async def import_transactions(
     uow: TenantableUnitOfWorkDependency,
+    audit: AuditContextDependency,
     file: UploadFile = File(...),
     account_id: int = Form(...),
     delimiter: str = Form(default=","),
@@ -127,12 +147,33 @@ async def import_transactions(
         encoding=encoding,
         uow=uow,
     )
+    await log_audit_event(
+        uow,
+        audit.event(
+            action=AuditAction.TRANSACTION_IMPORTED,
+            resource_type=AuditResource.TRANSACTION,
+            resource_id=account_id,
+            details={
+                "account_id": account_id,
+                "imported": result.get("imported"),
+                "skipped": result.get("skipped"),
+                "failed": result.get("failed"),
+            },
+        ),
+    )
     return ImportResult(**result)
 
 
-@router.post("", status_code=status.HTTP_201_CREATED, response_model=TransactionOut)
+@router.post(
+    "",
+    status_code=status.HTTP_201_CREATED,
+    response_model=TransactionOut,
+    dependencies=[require_create_transaction],
+)
 async def create_transaction(
-    data: TransactionCreateIn, uow: TenantableUnitOfWorkDependency
+    data: TransactionCreateIn,
+    uow: TenantableUnitOfWorkDependency,
+    audit: AuditContextDependency,
 ):
     # Validate account is not closed
     account = await uow.accounts.get_by_id(data.account_id)
@@ -158,18 +199,44 @@ async def create_transaction(
 
     await notify_transaction(transaction, uow)
 
+    await log_audit_event(
+        uow,
+        audit.event(
+            action=AuditAction.TRANSACTION_CREATED,
+            resource_type=AuditResource.TRANSACTION,
+            resource_id=transaction.id,
+            details={
+                "payee": transaction.payee,
+                "amount": str(transaction.amount),
+                "currency": transaction.currency,
+                "account_id": transaction.account_id,
+            },
+        ),
+    )
+
     return TransactionOut.model_validate(transaction, from_attributes=True)
 
 
-@router.get("/{transaction_id}", response_model=TransactionOut)
+@router.get(
+    "/{transaction_id}",
+    response_model=TransactionOut,
+    dependencies=[require_read_transaction],
+)
 async def get_transaction(transaction_id: int, uow: TenantableUnitOfWorkDependency):
     transaction = await uow.transactions.get_by_id(transaction_id)
     return TransactionOut.model_validate(transaction, from_attributes=True)
 
 
-@router.put("/{transaction_id}", response_model=TransactionOut)
+@router.put(
+    "/{transaction_id}",
+    response_model=TransactionOut,
+    dependencies=[require_update_transaction],
+)
 async def update_transaction(
-    transaction_id: int, data: TransactionUpdateIn, uow: TenantableUnitOfWorkDependency
+    transaction_id: int,
+    data: TransactionUpdateIn,
+    uow: TenantableUnitOfWorkDependency,
+    audit: AuditContextDependency,
 ):
     old = await uow.transactions.get_by_id(transaction_id)
     old_recurrent_id = old.recurrent_id
@@ -208,16 +275,46 @@ async def update_transaction(
     if old_account_id != transaction.account_id:
         await recalculate_balance(old_account_id, uow)
 
+    await log_audit_event(
+        uow,
+        audit.event(
+            action=AuditAction.TRANSACTION_UPDATED,
+            resource_type=AuditResource.TRANSACTION,
+            resource_id=transaction.id,
+            details={"payee": transaction.payee},
+        ),
+    )
+
     return TransactionOut.model_validate(transaction, from_attributes=True)
 
 
-@router.delete("/{transaction_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_transaction(transaction_id: int, uow: TenantableUnitOfWorkDependency):
+@router.delete(
+    "/{transaction_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[require_delete_transaction],
+)
+async def delete_transaction(
+    transaction_id: int,
+    uow: TenantableUnitOfWorkDependency,
+    audit: AuditContextDependency,
+):
     transaction = await uow.transactions.get_by_id(transaction_id)
     account_id = transaction.account_id
+    payee = transaction.payee
+    amount = str(transaction.amount) if transaction else None
     if transaction.recurrent_id:
         await delete_payment_by_transaction(transaction.id, uow)
     await uow.transactions.delete_by_id(transaction_id)
 
     # Recalculate account balance
     await recalculate_balance(account_id, uow)
+
+    await log_audit_event(
+        uow,
+        audit.event(
+            action=AuditAction.TRANSACTION_DELETED,
+            resource_type=AuditResource.TRANSACTION,
+            resource_id=transaction_id,
+            details={"payee": payee, "amount": amount},
+        ),
+    )

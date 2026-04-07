@@ -71,11 +71,16 @@ class TestServiceUnitOfWorkIntegration:
         """Test that get_user_by_id works with UnitOfWork dependency."""
         mock_uow = AsyncMock(spec=UnitOfWork)
         mock_uow.auth_users = AsyncMock()
+        mock_uow.security_role_permissions = AsyncMock()
+        mock_uow.security_role_permissions.get_permission_names_for_role = AsyncMock(
+            return_value=["read_account"]
+        )
 
         mock_user = MagicMock()
         mock_user.id = 1
         mock_user.fullname = "John Doe"
         mock_user.email = "john@example.com"
+        mock_user.role_id = 2
         # Create a mock role with required attributes
         mock_role = MagicMock()
         mock_role.name = "user"
@@ -87,7 +92,11 @@ class TestServiceUnitOfWorkIntegration:
         result = await get_user_by_id(1, mock_uow)
 
         mock_uow.auth_users.get_by_id.assert_called_once_with(1)
+        mock_uow.security_role_permissions.get_permission_names_for_role.assert_called_once_with(
+            2
+        )
         assert result is not None
+        assert result.permissions == ["read_account"]
 
     @pytest.mark.asyncio
     async def test_authenticate_user_with_uow(self):

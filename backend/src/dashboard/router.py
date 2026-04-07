@@ -3,10 +3,15 @@ from typing import Optional
 
 from fastapi import APIRouter, Query
 from src.dashboard import service
+from src.dashboard.dependencies import require_read_dashboard
 from src.dashboard.schemas import BreakdownOut, PeriodSummaryOut, UpcomingPaymentOut
 from src.dependencies import TenantableUnitOfWorkDependency
 
-router = APIRouter(prefix="/dashboard", tags=["Dashboard"])
+router = APIRouter(
+    prefix="/dashboard",
+    tags=["Dashboard"],
+    dependencies=[require_read_dashboard],
+)
 
 
 def _parse_month(month: Optional[str]) -> date:

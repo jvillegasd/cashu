@@ -1,5 +1,6 @@
 from typing import Optional
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from src.constants import BRACKET_OPERATORS
 from src.pagination import PaginationResult
@@ -140,6 +141,27 @@ class SecurityRolePermissionRepository(BaseRepository[SecurityRolePermission]):
                 )
             ],
         )
+
+    async def get_permission_names_for_role(self, role_id: int) -> list[str]:
+        """Return a flat list of permission names granted to a role.
+
+        Used to embed permissions in the user profile response so the frontend
+        can hide write controls without making a separate API call.
+        """
+        stmt = (
+            select(SecurityPermission.name)
+            .join(
+                SecurityRolePermission,
+                SecurityRolePermission.permission_id == SecurityPermission.id,
+            )
+            .where(
+                SecurityRolePermission.role_id == role_id,
+                SecurityRolePermission.deleted_at.is_(None),
+                SecurityPermission.deleted_at.is_(None),
+            )
+        )
+        result = await self._session.execute(stmt)
+        return [row[0] for row in result.all()]
 
     async def get_roles_by_permission(
         self, permission_id: int

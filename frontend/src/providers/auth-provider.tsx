@@ -8,6 +8,7 @@ interface User {
   fullname: string;
   email: string;
   role: { id: number; name: string; detailed_name: string };
+  permissions: string[];
   tenant_id: number | null;
   email_verified_at: string | null;
 }

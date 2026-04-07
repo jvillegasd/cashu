@@ -8,6 +8,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { AccountSheet } from "@/components/accounts/account-sheet";
 import { DeleteAccountDialog } from "@/components/accounts/delete-account-dialog";
 import { useAccountGroups } from "@/hooks/use-accounts";
+import { usePermissions } from "@/hooks/use-permissions";
 import { TableSkeleton, QueryError } from "@/components/shared/page-skeleton";
 import { EmptyState } from "@/components/shared/empty-state";
 import { formatCurrency } from "@/lib/currency";
@@ -16,6 +17,7 @@ import type { Account } from "@/types";
 export default function AccountsPage() {
   const { t, i18n } = useTranslation();
   const { data: accountGroups = [], isLoading, isError, refetch } = useAccountGroups();
+  const { canCreateAccount, canDeleteAccount } = usePermissions();
 
   const [addOpen, setAddOpen] = useState(false);
   const [editAccount, setEditAccount] = useState<Account | null>(null);
@@ -47,15 +49,17 @@ export default function AccountsPage() {
         title={t("accounts.title")}
         subtitle={t("accounts.subtitle")}
       />
-      <div className="mb-6">
-        <button
-          onClick={() => setAddOpen(true)}
-          className="flex items-center gap-2 px-5 py-2.5 bg-primary-container text-on-primary rounded-lg text-xs font-bold uppercase tracking-wider shadow-ambient hover:opacity-95 active:scale-[0.98] transition-all"
-        >
-          <span className="material-symbols-outlined text-sm">add</span>
-          {t("accounts.addAccount")}
-        </button>
-      </div>
+      {canCreateAccount && (
+        <div className="mb-6">
+          <button
+            onClick={() => setAddOpen(true)}
+            className="flex items-center gap-2 px-5 py-2.5 bg-primary-container text-on-primary rounded-lg text-xs font-bold uppercase tracking-wider shadow-ambient hover:opacity-95 active:scale-[0.98] transition-all"
+          >
+            <span className="material-symbols-outlined text-sm">add</span>
+            {t("accounts.addAccount")}
+          </button>
+        </div>
+      )}
 
       {isLoading ? (
         <TableSkeleton rows={6} />
@@ -66,7 +70,11 @@ export default function AccountsPage() {
           icon="account_balance_wallet"
           title={t("accounts.emptyTitle")}
           description={t("accounts.emptyDescription")}
-          action={{ label: t("accounts.addAccount"), onClick: () => setAddOpen(true) }}
+          action={
+            canCreateAccount
+              ? { label: t("accounts.addAccount"), onClick: () => setAddOpen(true) }
+              : undefined
+          }
         />
       ) : (
       <div className="grid grid-cols-12 gap-8 items-start">
@@ -155,7 +163,7 @@ export default function AccountsPage() {
                                   {account.status === "active" ? "check_circle" : "cancel"}
                                 </span>
                               </div>
-                              {totalAccounts > 1 && (
+                              {totalAccounts > 1 && canDeleteAccount && (
                                 <button
                                   onClick={(e) => { e.stopPropagation(); setDeleteAccount(account); }}
                                   className="p-1.5 rounded-lg text-on-surface-variant opacity-0 group-hover:opacity-100 hover:bg-error-container/30 hover:text-error transition-all shrink-0"
