@@ -49,9 +49,7 @@ class TransactionRepository(TenantableRepository[Transaction]):
         tenant_id: int,
         audit_context: "AuditContext | None" = None,
     ):
-        super().__init__(
-            Transaction, session, tenant_id, audit_context=audit_context
-        )
+        super().__init__(Transaction, session, tenant_id, audit_context=audit_context)
 
     async def sum_by_categories_in_month(
         self, month: date, category_ids: list[int]

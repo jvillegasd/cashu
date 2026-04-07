@@ -76,9 +76,7 @@ class SecurityRolePermissionRepository(BaseRepository[SecurityRolePermission]):
         session: AsyncSession,
         audit_context: "AuditContext | None" = None,
     ):
-        super().__init__(
-            SecurityRolePermission, session, audit_context=audit_context
-        )
+        super().__init__(SecurityRolePermission, session, audit_context=audit_context)
 
     async def get_by_role_and_permission_name(
         self, role_id: int, permission_name: str

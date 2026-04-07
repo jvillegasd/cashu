@@ -20,9 +20,7 @@ class CategoryGroupRepository(TenantableRepository[CategoryGroup]):
         tenant_id: int,
         audit_context: "AuditContext | None" = None,
     ):
-        super().__init__(
-            CategoryGroup, session, tenant_id, audit_context=audit_context
-        )
+        super().__init__(CategoryGroup, session, tenant_id, audit_context=audit_context)
 
     async def find_visible(self) -> PaginationResult[CategoryGroup]:
         """Return all non-hidden category groups."""

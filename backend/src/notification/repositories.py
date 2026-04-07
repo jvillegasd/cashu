@@ -20,9 +20,7 @@ class NotificationRepository(TenantableRepository[Notification]):
         user_id: int,
         audit_context: "AuditContext | None" = None,
     ):
-        super().__init__(
-            Notification, session, tenant_id, audit_context=audit_context
-        )
+        super().__init__(Notification, session, tenant_id, audit_context=audit_context)
         self._user_id = user_id
 
     async def create(self, **kwargs) -> Notification:

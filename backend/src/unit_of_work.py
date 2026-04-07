@@ -101,7 +101,6 @@ class UnitOfWork(IUnitOfWork):
         self._budgets: BudgetRepository | None = None
         self._notifications: NotificationRepository | None = None
 
-
     @property
     def session(self) -> AsyncSession:
         """
