@@ -24,6 +24,9 @@ from src.admin.schemas import (
     RoleWithPermissionsOut,
     UserGrowthPointOut,
 )
+from src.audit.constants import AuditAction, AuditResource
+from src.audit.context import AuditContextDependency
+from src.audit.service import log_audit_event
 from src.auth.jwt_utils import parse_jwt_user_data
 from src.auth.schemas import JWTData
 from src.dependencies import PaginationDependency, UnitOfWorkDependency
@@ -110,8 +113,19 @@ async def get_user(user_id: int, uow: UnitOfWorkDependency) -> AdminUserOut:
 async def create_user(
     data: AdminUserCreateIn,
     uow: UnitOfWorkDependency,
+    audit: AuditContextDependency,
 ) -> AdminUserOut:
-    return await service.create_user(uow, data=data)
+    user = await service.create_user(uow, data=data)
+    await log_audit_event(
+        uow,
+        audit.event(
+            action=AuditAction.USER_CREATED,
+            resource_type=AuditResource.USER,
+            resource_id=user.id,
+            details={"email": user.email, "tenant_id": user.tenant_id},
+        ),
+    )
+    return user
 
 
 @router.patch(
@@ -123,8 +137,19 @@ async def update_user(
     user_id: int,
     data: AdminUserUpdateIn,
     uow: UnitOfWorkDependency,
+    audit: AuditContextDependency,
 ) -> AdminUserOut:
-    return await service.update_user(uow, user_id=user_id, data=data)
+    user = await service.update_user(uow, user_id=user_id, data=data)
+    await log_audit_event(
+        uow,
+        audit.event(
+            action=AuditAction.USER_UPDATED,
+            resource_type=AuditResource.USER,
+            resource_id=user.id,
+            details={"email": user.email},
+        ),
+    )
+    return user
 
 
 @router.delete(
@@ -135,10 +160,19 @@ async def update_user(
 async def delete_user(
     user_id: int,
     uow: UnitOfWorkDependency,
+    audit: AuditContextDependency,
     current_user: JWTData = Depends(parse_jwt_user_data),
 ) -> None:
     await service.delete_user(
         uow, user_id=user_id, current_user_id=current_user.user_id
+    )
+    await log_audit_event(
+        uow,
+        audit.event(
+            action=AuditAction.USER_DELETED,
+            resource_type=AuditResource.USER,
+            resource_id=user_id,
+        ),
     )
 
 
@@ -165,8 +199,19 @@ async def list_roles(uow: UnitOfWorkDependency) -> list[RoleWithPermissionsOut]:
 async def create_role(
     data: AdminRoleCreateIn,
     uow: UnitOfWorkDependency,
+    audit: AuditContextDependency,
 ) -> RoleWithPermissionsOut:
-    return await service.create_role(uow, data=data)
+    role = await service.create_role(uow, data=data)
+    await log_audit_event(
+        uow,
+        audit.event(
+            action=AuditAction.ROLE_CREATED,
+            resource_type=AuditResource.ROLE,
+            resource_id=role.id,
+            details={"name": role.name, "detailed_name": role.detailed_name},
+        ),
+    )
+    return role
 
 
 @router.patch(
@@ -178,8 +223,19 @@ async def update_role(
     role_id: int,
     data: AdminRoleUpdateIn,
     uow: UnitOfWorkDependency,
+    audit: AuditContextDependency,
 ) -> RoleWithPermissionsOut:
-    return await service.update_role(uow, role_id=role_id, data=data)
+    role = await service.update_role(uow, role_id=role_id, data=data)
+    await log_audit_event(
+        uow,
+        audit.event(
+            action=AuditAction.ROLE_UPDATED,
+            resource_type=AuditResource.ROLE,
+            resource_id=role.id,
+            details={"name": role.name, "detailed_name": role.detailed_name},
+        ),
+    )
+    return role
 
 
 @router.delete(
@@ -187,8 +243,20 @@ async def update_role(
     status_code=status.HTTP_204_NO_CONTENT,
     dependencies=[require_manage_roles],
 )
-async def delete_role(role_id: int, uow: UnitOfWorkDependency) -> None:
+async def delete_role(
+    role_id: int,
+    uow: UnitOfWorkDependency,
+    audit: AuditContextDependency,
+) -> None:
     await service.delete_role(uow, role_id=role_id)
+    await log_audit_event(
+        uow,
+        audit.event(
+            action=AuditAction.ROLE_DELETED,
+            resource_type=AuditResource.ROLE,
+            resource_id=role_id,
+        ),
+    )
 
 
 @router.get(
@@ -209,8 +277,19 @@ async def list_permissions(uow: UnitOfWorkDependency) -> list[PermissionOut]:
 async def create_permission(
     data: AdminPermissionCreateIn,
     uow: UnitOfWorkDependency,
+    audit: AuditContextDependency,
 ) -> PermissionOut:
-    return await service.create_permission(uow, data=data)
+    permission = await service.create_permission(uow, data=data)
+    await log_audit_event(
+        uow,
+        audit.event(
+            action=AuditAction.PERMISSION_CREATED,
+            resource_type=AuditResource.PERMISSION,
+            resource_id=permission.id,
+            details={"name": permission.name},
+        ),
+    )
+    return permission
 
 
 @router.patch(
@@ -222,8 +301,21 @@ async def update_permission(
     permission_id: int,
     data: AdminPermissionUpdateIn,
     uow: UnitOfWorkDependency,
+    audit: AuditContextDependency,
 ) -> PermissionOut:
-    return await service.update_permission(uow, permission_id=permission_id, data=data)
+    permission = await service.update_permission(
+        uow, permission_id=permission_id, data=data
+    )
+    await log_audit_event(
+        uow,
+        audit.event(
+            action=AuditAction.PERMISSION_UPDATED,
+            resource_type=AuditResource.PERMISSION,
+            resource_id=permission.id,
+            details={"name": permission.name},
+        ),
+    )
+    return permission
 
 
 @router.delete(
@@ -231,8 +323,20 @@ async def update_permission(
     status_code=status.HTTP_204_NO_CONTENT,
     dependencies=[require_manage_roles],
 )
-async def delete_permission(permission_id: int, uow: UnitOfWorkDependency) -> None:
+async def delete_permission(
+    permission_id: int,
+    uow: UnitOfWorkDependency,
+    audit: AuditContextDependency,
+) -> None:
     await service.delete_permission(uow, permission_id=permission_id)
+    await log_audit_event(
+        uow,
+        audit.event(
+            action=AuditAction.PERMISSION_DELETED,
+            resource_type=AuditResource.PERMISSION,
+            resource_id=permission_id,
+        ),
+    )
 
 
 @router.post(
@@ -244,8 +348,18 @@ async def assign_permission(
     role_id: int,
     permission_id: int,
     uow: UnitOfWorkDependency,
+    audit: AuditContextDependency,
 ) -> None:
     await service.assign_permission(uow, role_id=role_id, permission_id=permission_id)
+    await log_audit_event(
+        uow,
+        audit.event(
+            action=AuditAction.PERMISSION_ASSIGNED,
+            resource_type=AuditResource.ROLE_PERMISSION,
+            resource_id=role_id,
+            details={"permission_id": permission_id},
+        ),
+    )
 
 
 @router.delete(
@@ -257,5 +371,15 @@ async def revoke_permission(
     role_id: int,
     permission_id: int,
     uow: UnitOfWorkDependency,
+    audit: AuditContextDependency,
 ) -> None:
     await service.revoke_permission(uow, role_id=role_id, permission_id=permission_id)
+    await log_audit_event(
+        uow,
+        audit.event(
+            action=AuditAction.PERMISSION_REVOKED,
+            resource_type=AuditResource.ROLE_PERMISSION,
+            resource_id=role_id,
+            details={"permission_id": permission_id},
+        ),
+    )

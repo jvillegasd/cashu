@@ -4,6 +4,9 @@ from datetime import date, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request, status
+from src.audit.constants import AuditAction, AuditResource
+from src.audit.context import AuditContextDependency
+from src.audit.service import log_audit_event
 from src.dependencies import (
     PaginationDependency,
     TenantableUnitOfWorkDependency,
@@ -112,9 +115,23 @@ async def get_monthly_burn(uow: TenantableUnitOfWorkDependency):
     dependencies=[require_create_recurrent],
 )
 async def create_recurrent_transaction(
-    data: RecurrentTransactionCreateIn, uow: TenantableUnitOfWorkDependency
+    data: RecurrentTransactionCreateIn,
+    uow: TenantableUnitOfWorkDependency,
+    audit: AuditContextDependency,
 ):
     recurrent = await uow.recurrent_transactions.create(**data.model_dump())
+    await log_audit_event(
+        uow,
+        audit.event(
+            action=AuditAction.RECURRENT_CREATED,
+            resource_type=AuditResource.RECURRENT_TRANSACTION,
+            resource_id=recurrent.id,
+            details={
+                "merchant": recurrent.merchant,
+                "cadence": recurrent.cadence,
+            },
+        ),
+    )
     return RecurrentTransactionOut.model_validate(recurrent, from_attributes=True)
 
 
@@ -139,9 +156,22 @@ async def update_recurrent_transaction(
     recurrent_id: int,
     data: RecurrentTransactionUpdateIn,
     uow: TenantableUnitOfWorkDependency,
+    audit: AuditContextDependency,
 ):
     recurrent = await uow.recurrent_transactions.update_by_id(
         recurrent_id, **data.model_dump(exclude_unset=True)
+    )
+    await log_audit_event(
+        uow,
+        audit.event(
+            action=AuditAction.RECURRENT_UPDATED,
+            resource_type=AuditResource.RECURRENT_TRANSACTION,
+            resource_id=recurrent.id,
+            details={
+                "merchant": recurrent.merchant,
+                "cadence": recurrent.cadence,
+            },
+        ),
     )
     return RecurrentTransactionOut.model_validate(recurrent, from_attributes=True)
 
@@ -152,6 +182,21 @@ async def update_recurrent_transaction(
     dependencies=[require_delete_recurrent],
 )
 async def delete_recurrent_transaction(
-    recurrent_id: int, uow: TenantableUnitOfWorkDependency
+    recurrent_id: int,
+    uow: TenantableUnitOfWorkDependency,
+    audit: AuditContextDependency,
 ):
+    recurrent = await uow.recurrent_transactions.get_by_id(recurrent_id)
     await uow.recurrent_transactions.delete_by_id(recurrent_id)
+    await log_audit_event(
+        uow,
+        audit.event(
+            action=AuditAction.RECURRENT_DELETED,
+            resource_type=AuditResource.RECURRENT_TRANSACTION,
+            resource_id=recurrent_id,
+            details={
+                "merchant": recurrent.merchant if recurrent else None,
+                "cadence": recurrent.cadence if recurrent else None,
+            },
+        ),
+    )

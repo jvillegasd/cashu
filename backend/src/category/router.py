@@ -3,6 +3,9 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, status
+from src.audit.constants import AuditAction, AuditResource
+from src.audit.context import AuditContextDependency
+from src.audit.service import log_audit_event
 from src.category.dependencies import (
     CategoryFilterSet,
     CategoryGroupFilterSet,
@@ -71,9 +74,20 @@ async def list_category_groups(
     dependencies=[require_create_category],
 )
 async def create_category_group(
-    data: CategoryGroupCreateIn, uow: TenantableUnitOfWorkDependency
+    data: CategoryGroupCreateIn,
+    uow: TenantableUnitOfWorkDependency,
+    audit: AuditContextDependency,
 ):
     group = await uow.category_groups.create(**data.model_dump())
+    await log_audit_event(
+        uow,
+        audit.event(
+            action=AuditAction.CATEGORY_GROUP_CREATED,
+            resource_type=AuditResource.CATEGORY_GROUP,
+            resource_id=group.id,
+            details={"name": group.name},
+        ),
+    )
     return CategoryGroupOut.model_validate(group, from_attributes=True)
 
 
@@ -93,10 +107,22 @@ async def get_category_group(group_id: int, uow: TenantableUnitOfWorkDependency)
     dependencies=[require_update_category],
 )
 async def update_category_group(
-    group_id: int, data: CategoryGroupUpdateIn, uow: TenantableUnitOfWorkDependency
+    group_id: int,
+    data: CategoryGroupUpdateIn,
+    uow: TenantableUnitOfWorkDependency,
+    audit: AuditContextDependency,
 ):
     group = await uow.category_groups.update_by_id(
         group_id, **data.model_dump(exclude_unset=True)
+    )
+    await log_audit_event(
+        uow,
+        audit.event(
+            action=AuditAction.CATEGORY_GROUP_UPDATED,
+            resource_type=AuditResource.CATEGORY_GROUP,
+            resource_id=group.id,
+            details={"name": group.name},
+        ),
     )
     return CategoryGroupOut.model_validate(group, from_attributes=True)
 
@@ -106,8 +132,22 @@ async def update_category_group(
     status_code=status.HTTP_204_NO_CONTENT,
     dependencies=[require_delete_category],
 )
-async def delete_category_group(group_id: int, uow: TenantableUnitOfWorkDependency):
+async def delete_category_group(
+    group_id: int,
+    uow: TenantableUnitOfWorkDependency,
+    audit: AuditContextDependency,
+):
+    group = await uow.category_groups.get_by_id(group_id)
     await uow.category_groups.delete_by_id(group_id)
+    await log_audit_event(
+        uow,
+        audit.event(
+            action=AuditAction.CATEGORY_GROUP_DELETED,
+            resource_type=AuditResource.CATEGORY_GROUP,
+            resource_id=group_id,
+            details={"name": group.name if group else None},
+        ),
+    )
 
 
 # ─── Categories ───
@@ -143,8 +183,21 @@ async def list_categories(
     response_model=CategoryOut,
     dependencies=[require_create_category],
 )
-async def create_category(data: CategoryCreateIn, uow: TenantableUnitOfWorkDependency):
+async def create_category(
+    data: CategoryCreateIn,
+    uow: TenantableUnitOfWorkDependency,
+    audit: AuditContextDependency,
+):
     category = await uow.categories.create(**data.model_dump())
+    await log_audit_event(
+        uow,
+        audit.event(
+            action=AuditAction.CATEGORY_CREATED,
+            resource_type=AuditResource.CATEGORY,
+            resource_id=category.id,
+            details={"name": category.name},
+        ),
+    )
     return CategoryOut.model_validate(category, from_attributes=True)
 
 
@@ -164,10 +217,22 @@ async def get_category(category_id: int, uow: TenantableUnitOfWorkDependency):
     dependencies=[require_update_category],
 )
 async def update_category(
-    category_id: int, data: CategoryUpdateIn, uow: TenantableUnitOfWorkDependency
+    category_id: int,
+    data: CategoryUpdateIn,
+    uow: TenantableUnitOfWorkDependency,
+    audit: AuditContextDependency,
 ):
     category = await uow.categories.update_by_id(
         category_id, **data.model_dump(exclude_unset=True)
+    )
+    await log_audit_event(
+        uow,
+        audit.event(
+            action=AuditAction.CATEGORY_UPDATED,
+            resource_type=AuditResource.CATEGORY,
+            resource_id=category.id,
+            details={"name": category.name},
+        ),
     )
     return CategoryOut.model_validate(category, from_attributes=True)
 
@@ -177,5 +242,19 @@ async def update_category(
     status_code=status.HTTP_204_NO_CONTENT,
     dependencies=[require_delete_category],
 )
-async def delete_category(category_id: int, uow: TenantableUnitOfWorkDependency):
+async def delete_category(
+    category_id: int,
+    uow: TenantableUnitOfWorkDependency,
+    audit: AuditContextDependency,
+):
+    category = await uow.categories.get_by_id(category_id)
     await uow.categories.delete_by_id(category_id)
+    await log_audit_event(
+        uow,
+        audit.event(
+            action=AuditAction.CATEGORY_DELETED,
+            resource_type=AuditResource.CATEGORY,
+            resource_id=category_id,
+            details={"name": category.name if category else None},
+        ),
+    )

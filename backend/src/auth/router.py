@@ -11,6 +11,13 @@ from fastapi import (
     Response,
     status,
 )
+from src.audit.constants import AuditAction, AuditResource
+from src.audit.context import (
+    AnonymousAuditContextDependency,
+    get_anonymous_audit_context,
+)
+from src.audit.schemas import AuditEventIn
+from src.audit.service import log_audit_event
 from src.auth import jwt_utils, service, utils
 from src.auth.dependencies import (
     valid_refresh_token,
@@ -57,6 +64,7 @@ async def register_user(
     request: Request,
     worker: BackgroundTasks,
     uow: UnitOfWorkDependency,
+    audit: AnonymousAuditContextDependency,
     tenant_user_data: TenantWithUserCreateIn = Depends(valid_tenant_with_user_create),
 ) -> TenantWithUserOut:
     """
@@ -78,6 +86,19 @@ async def register_user(
         )
 
     result = await service.create_tenant_with_owner(tenant_user_data, uow)
+
+    await log_audit_event(
+        uow,
+        audit.event(
+            action=AuditAction.REGISTRATION,
+            resource_type=AuditResource.AUTH,
+            resource_id=result.user_id,
+            details={
+                "email": tenant_user_data.user_email,
+                "tenant_id": result.tenant.id,
+            },
+        ),
+    )
 
     if auth_settings.FEATURE_FLAG_WELCOME_EMAIL:
         # Send welcome email with only necessary fields
@@ -172,6 +193,19 @@ async def auth_user(
 
     response.set_cookie(**utils.get_refresh_token_cookie_settings(refresh_token_value))
 
+    anonymous_ctx = get_anonymous_audit_context(request)
+    await log_audit_event(
+        uow,
+        AuditEventIn(
+            action=AuditAction.LOGIN,
+            resource_type=AuditResource.AUTH,
+            user_id=user.id,
+            tenant_id=user.tenant_id,
+            ip_address=anonymous_ctx.ip_address,
+            user_agent=anonymous_ctx.user_agent,
+        ),
+    )
+
     return AccessTokenOut(
         access_token=jwt_utils.create_access_token(user=user),
         refresh_token=refresh_token_value,
@@ -209,14 +243,17 @@ async def refresh_tokens(
     description="Cierre de sesión del usuario, el token se expira.",
 )
 async def logout_user(
+    request: Request,
     response: Response,
     uow: UnitOfWorkDependency,
     refresh_token: str = Cookie(None, alias="refresh_token"),
 ) -> None:
+    logout_user_id: int | None = None
     if refresh_token:
         try:
             db_token = await service.get_refresh_token(refresh_token, uow)
             if db_token:
+                logout_user_id = db_token.user_id
                 await service.expire_refresh_token(db_token.uuid, uow)
         except Exception:  # nosec B110
             logger.warning(
@@ -224,6 +261,18 @@ async def logout_user(
             )
 
     response.delete_cookie(**utils.get_refresh_token_cookie_settings("", expired=True))
+
+    anonymous_ctx = get_anonymous_audit_context(request)
+    await log_audit_event(
+        uow,
+        AuditEventIn(
+            action=AuditAction.LOGOUT,
+            resource_type=AuditResource.AUTH,
+            user_id=logout_user_id,
+            ip_address=anonymous_ctx.ip_address,
+            user_agent=anonymous_ctx.user_agent,
+        ),
+    )
 
 
 @router.post(
@@ -262,11 +311,24 @@ async def request_password_reset(
     y la contraseña cumple con los requisitios, se actualiza la contraseña del usuario.""",
 )
 async def confirm_password_reset(
+    request: Request,
     uow: UnitOfWorkDependency,
     jwt_data: JWTDataWithPassword = Depends(valid_user_reset_password_confirmation),
 ) -> GenericResponse:
     await service.update_password(jwt_data.user_id, jwt_data.password, uow)
     await service.expire_all_refresh_token_of_user(jwt_data.user_id, uow)
+
+    anonymous_ctx = get_anonymous_audit_context(request)
+    await log_audit_event(
+        uow,
+        AuditEventIn(
+            action=AuditAction.PASSWORD_CHANGE,
+            resource_type=AuditResource.AUTH,
+            user_id=jwt_data.user_id,
+            ip_address=anonymous_ctx.ip_address,
+            user_agent=anonymous_ctx.user_agent,
+        ),
+    )
 
     return GenericResponse(message="Contraseña actualizada exitosamente.")
 
