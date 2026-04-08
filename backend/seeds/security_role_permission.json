@@ -518,6 +518,55 @@
             "permission_id": 33,
             "created_at": "2026-04-06T00:00:00",
             "updated_at": null
+        },
+        {
+            "id": 75,
+            "role_id": 1,
+            "permission_id": 34,
+            "created_at": "2026-04-07T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 76,
+            "role_id": 1,
+            "permission_id": 35,
+            "created_at": "2026-04-07T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 77,
+            "role_id": 1,
+            "permission_id": 36,
+            "created_at": "2026-04-07T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 78,
+            "role_id": 3,
+            "permission_id": 34,
+            "created_at": "2026-04-07T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 79,
+            "role_id": 3,
+            "permission_id": 35,
+            "created_at": "2026-04-07T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 80,
+            "role_id": 3,
+            "permission_id": 36,
+            "created_at": "2026-04-07T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 81,
+            "role_id": 2,
+            "permission_id": 34,
+            "created_at": "2026-04-07T00:00:00",
+            "updated_at": null
         }
     ]
 }

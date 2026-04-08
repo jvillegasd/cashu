@@ -224,6 +224,27 @@
             "description": "Permiso para gestionar notificaciones del usuario",
             "created_at": "2026-04-06T00:00:00",
             "updated_at": null
+        },
+        {
+            "id": 34,
+            "name": "read_transaction_attachment",
+            "description": "Permiso para leer adjuntos de transacciones",
+            "created_at": "2026-04-07T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 35,
+            "name": "create_transaction_attachment",
+            "description": "Permiso para subir adjuntos a transacciones",
+            "created_at": "2026-04-07T00:00:00",
+            "updated_at": null
+        },
+        {
+            "id": 36,
+            "name": "delete_transaction_attachment",
+            "description": "Permiso para eliminar adjuntos de transacciones",
+            "created_at": "2026-04-07T00:00:00",
+            "updated_at": null
         }
     ]
 }
