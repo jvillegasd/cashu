@@ -191,11 +191,11 @@ class TestUploadAttachment:
         r2 = _make_r2()
 
         call_order: list[str] = []
-        uow.transactions.lock_for_update.side_effect = (
-            lambda _id: call_order.append("lock") or None
+        uow.transactions.lock_for_update.side_effect = lambda _id: (
+            call_order.append("lock") or None
         )
-        uow.transaction_attachments.count_for_transaction.side_effect = (
-            lambda _id: call_order.append("count") or 0
+        uow.transaction_attachments.count_for_transaction.side_effect = lambda _id: (
+            call_order.append("count") or 0
         )
 
         await upload_attachment(

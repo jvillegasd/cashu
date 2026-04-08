@@ -43,9 +43,7 @@ async def test_enqueue_scan_sends_caller_job_id(
         assert request.url.path == "/scan"
         assert request.headers["x-api-key"]
         captured["body"] = request.content
-        return httpx.Response(
-            202, json={"job_id": CALLER_JOB_ID, "status": "queued"}
-        )
+        return httpx.Response(202, json={"job_id": CALLER_JOB_ID, "status": "queued"})
 
     _attach_mock_transport(scanner, httpx.MockTransport(handler))
     try:
@@ -71,9 +69,7 @@ async def test_enqueue_scan_rejects_mismatched_echo(
     as a correlation failure rather than silently drifting."""
 
     def handler(_request: httpx.Request) -> httpx.Response:
-        return httpx.Response(
-            202, json={"job_id": "different-id", "status": "queued"}
-        )
+        return httpx.Response(202, json={"job_id": "different-id", "status": "queued"})
 
     _attach_mock_transport(scanner, httpx.MockTransport(handler))
     try:
