@@ -58,6 +58,14 @@ class TransactionAttachment(TenantableBase):
     )
     scan_details: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
 
+    # Asynchronous scanner correlation id. Populated the moment we enqueue
+    # the scan with the external microservice; used to match the signed
+    # webhook callback back to this row. Indexed so the webhook handler
+    # can resolve it in O(log n).
+    scan_job_id: Mapped[Optional[str]] = mapped_column(
+        String(64), nullable=True, unique=True
+    )
+
     uploaded_by_user_id: Mapped[int] = mapped_column(
         Integer,
         ForeignKey("auth_user.id"),

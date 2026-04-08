@@ -15,7 +15,13 @@ services:
       - R2_SECRET_ACCESS_KEY=minioadmin
       - R2_BUCKET_NAME=cashu-attachments
       - R2_REGION=auto
-      - MALWARE_SCANNER_URL=http://scanner:8001
+      # The scanner is a standalone microservice (jvillegasd/cashu-malware-
+      # scanner). It runs in its own compose stack attached to the shared
+      # ``cashu-microservices`` external network, so we reach it by the
+      # container name ``scanner-api`` regardless of whether cashu itself
+      # is up. See the scanner repo's docker-compose.yml for the stack.
+      - MALWARE_SCANNER_URL=http://scanner-api:8001
+      - MALWARE_SCANNER_CALLBACK_URL=http://backend:8000/webhooks/malware-scan
     volumes:
       - ./backend:/backend
     depends_on:
@@ -23,10 +29,9 @@ services:
         condition: service_healthy
       minio-init:
         condition: service_completed_successfully
-      scanner:
-        condition: service_started
     networks:
       - app-network
+      - cashu-microservices
 
   frontend:
     build:
@@ -96,54 +101,32 @@ services:
     networks:
       - app-network
 
-  clamav:
-    image: clamav/clamav:latest
-    ports:
-      - "3310:3310"
-    volumes:
-      - clamav_data:/var/lib/clamav
-    healthcheck:
-      test: ["CMD", "/usr/local/bin/clamdcheck.sh"]
-      interval: 30s
-      timeout: 10s
-      retries: 5
-      start_period: 180s
-    networks:
-      - app-network
-
-  # The malware scanner lives in its own repository:
+  # The malware scanner microservice lives in its own repository and runs
+  # as a standalone compose stack:
+  #
   #   https://github.com/jvillegasd/cashu-malware-scanner
   #
-  # By default we pull the published image from GHCR. For local development
-  # against an unreleased change, clone cashu-malware-scanner as a sibling
-  # directory and override this block with:
+  # To bring everything up locally:
   #
-  #   scanner:
-  #     build:
-  #       context: ../cashu-malware-scanner
-  #       target: development
-  #     volumes:
-  #       - ../cashu-malware-scanner:/app
-  scanner:
-    image: ghcr.io/jvillegasd/cashu-malware-scanner:main
-    ports:
-      - "8001:8001"
-    environment:
-      - CLAMD_HOST=clamav
-      - CLAMD_PORT=3310
-      - CLAMD_TIMEOUT_SECONDS=30
-      - MAX_SCAN_SIZE_MB=20
-    depends_on:
-      clamav:
-        condition: service_healthy
-    networks:
-      - app-network
+  #   # in the scanner clone
+  #   docker compose up -d
+  #   # back here
+  #   docker compose up -d
+  #
+  # The scanner's compose file creates the ``cashu-microservices`` bridge
+  # network; the backend attaches to it above so it can reach ``scanner-api``
+  # by container name. The scanner handles clamav, redis, worker, and API
+  # on its own — there is no scanner-related service in this file anymore.
 
 volumes:
   postgres_data:
   minio_data:
-  clamav_data:
 
 networks:
   app-network:
     driver: bridge
+  # Shared cross-stack network owned by the scanner repo. We mark it
+  # ``external: true`` so this stack never tries to create or delete it —
+  # it must already exist before ``docker compose up``.
+  cashu-microservices:
+    external: true

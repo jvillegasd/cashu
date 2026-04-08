@@ -22,7 +22,7 @@ from src.attachment.schemas import (
 )
 from src.attachment.service import (
     delete_attachment,
-    run_background_scan,
+    enqueue_scan_job,
     upload_attachment,
 )
 from src.auth.dependencies import verified_user
@@ -59,9 +59,11 @@ async def upload_transaction_attachment(
         uow=uow,
         r2=r2,
     )
-    # Schedule the malware scan to run after this response is sent.
+    # Schedule the scanner enqueue to run after this response is sent.
+    # The scanner will post back the verdict to our webhook endpoint when
+    # it finishes — see ``src/attachment/webhooks.py``.
     background_tasks.add_task(
-        run_background_scan,
+        enqueue_scan_job,
         attachment_id=attachment.id,
         tenant_id=tenant_id,
         file_bytes=file_bytes,

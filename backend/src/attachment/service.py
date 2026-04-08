@@ -1,4 +1,19 @@
-"""Attachment business logic — upload, delete, async malware scan."""
+"""Attachment business logic — upload, delete, enqueue-scan, apply-verdict.
+
+The scan lifecycle is split across two phases that run in different
+processes:
+
+1. **Enqueue** (this process): :func:`upload_attachment` stores the file
+   in R2 and creates a ``scan_status='pending'`` row.
+   :func:`enqueue_scan_job` is then scheduled as a FastAPI background task
+   and POSTs the bytes to the scanner microservice, which replies with a
+   ``job_id``. We persist that id and flip the row to ``scanning``.
+
+2. **Apply verdict** (the scanner worker, delivered here via webhook):
+   :func:`apply_scan_result` is called by the webhook router after HMAC
+   verification. It resolves the attachment by ``scan_job_id``, quarantines
+   the R2 object on ``infected``, and writes the terminal status.
+"""
 
 from __future__ import annotations
 
@@ -7,7 +22,7 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
 from src.attachment.clients.r2 import R2Client
-from src.attachment.clients.scanner import MalwareScannerClient, ScanResult
+from src.attachment.clients.scanner import MalwareScannerClient, ScannerEnqueueError
 from src.attachment.constants import (
     ATTACHMENT_QUARANTINED,
     SCAN_STATUS_CLEAN,
@@ -24,6 +39,7 @@ from src.attachment.exceptions import (
     TransactionNotFoundForAttachment,
 )
 from src.attachment.models import TransactionAttachment
+from src.attachment.repositories import TransactionAttachmentRepository
 from src.attachment.settings import attachment_settings
 from src.attachment.storage import build_storage_key, detect_mime_type
 from src.audit.schemas import AuditEventIn
@@ -49,18 +65,16 @@ async def upload_attachment(
     """Validate, store in R2, and persist a new attachment row.
 
     Returns ``(attachment, file_bytes, detected_mime)`` — the caller is
-    responsible for scheduling :func:`run_background_scan` via FastAPI's
+    responsible for scheduling :func:`enqueue_scan_job` via FastAPI's
     ``BackgroundTasks`` using these values so the HTTP response returns
     immediately. The file bytes are handed back rather than re-read from
     R2 so the scanner sees the exact bytes the client sent.
     """
-    # 1. Verify the transaction exists for this tenant.
     try:
         await uow.transactions.get_by_id(transaction_id)
     except NotFound as exc:
         raise TransactionNotFoundForAttachment() from exc
 
-    # 2. Enforce per-transaction attachment count limit.
     existing_count = await uow.transaction_attachments.count_for_transaction(
         transaction_id
     )
@@ -69,14 +83,12 @@ async def upload_attachment(
             attachment_settings.MAX_ATTACHMENTS_PER_TRANSACTION
         )
 
-    # 3. Read bytes and enforce size limit.
     data = await file.read()
     if len(data) > attachment_settings.max_attachment_size_bytes:
         raise AttachmentFileTooLarge(attachment_settings.MAX_ATTACHMENT_SIZE_MB)
     if not data:
         raise AttachmentUnsupportedFileType()
 
-    # 4. Detect real MIME type from magic bytes + extension fallback.
     detected_mime = detect_mime_type(
         data=data,
         file_name=file.filename or "",
@@ -85,7 +97,6 @@ async def upload_attachment(
     if detected_mime is None:
         raise AttachmentUnsupportedFileType()
 
-    # 5. Build storage key and upload to R2.
     storage_key = build_storage_key(
         tenant_id=tenant_id,
         transaction_id=transaction_id,
@@ -93,7 +104,6 @@ async def upload_attachment(
     )
     await r2.upload(storage_key, data, detected_mime)
 
-    # 6. Persist the DB row. BaseRepository auto-emits the CREATE audit entry.
     try:
         attachment = await uow.transaction_attachments.create(
             transaction_id=transaction_id,
@@ -106,8 +116,6 @@ async def upload_attachment(
             uploaded_by_user_id=user_id,
         )
     except Exception:
-        # If the DB insert fails after R2 upload, best-effort clean up the
-        # orphaned object so we don't accumulate untracked files.
         logger.exception(
             "Attachment DB insert failed, cleaning up R2 object %s", storage_key
         )
@@ -134,15 +142,13 @@ async def delete_attachment(
         raise AttachmentNotFound() from exc
 
     if attachment.transaction_id != transaction_id:
-        # Attachment belongs to a different transaction — hide its existence.
         raise AttachmentNotFound()
 
-    # Delete from R2 first so a failure leaves the DB row intact for retry.
     await r2.delete(attachment.storage_key)
     await uow.transaction_attachments.delete_by_id(attachment_id)
 
 
-async def run_background_scan(
+async def enqueue_scan_job(
     *,
     attachment_id: int,
     tenant_id: int,
@@ -150,88 +156,61 @@ async def run_background_scan(
     file_name: str,
     mime_type: str,
 ) -> None:
-    """Scan an attachment asynchronously after the upload response is sent.
+    """Post the attachment to the scanner and persist the returned job id.
 
-    This coroutine is scheduled via FastAPI's ``BackgroundTasks``. It owns
-    its own :class:`UnitOfWork` because the request-scoped one has already
+    This coroutine is scheduled via FastAPI's ``BackgroundTasks`` so the
+    upload response returns before the scanner is contacted. It owns its
+    own :class:`UnitOfWork` because the request-scoped one has already
     been committed and closed by the time this runs.
 
-    audit_context is intentionally None — :class:`BaseRepository` silently
-    skips auto-audit in that case per the UnitOfWork docstring, and the
-    semantic ``attachment_quarantined`` event is emitted explicitly by this
-    function when a scan flags malware.
+    On success the attachment row flips to ``scanning`` and stores
+    ``scan_job_id``. The scanner will eventually POST a signed webhook to
+    ``/webhooks/malware-scan`` with that same id, at which point
+    :func:`apply_scan_result` applies the final verdict.
+
+    On any failure the row is flipped to ``error`` with ``scan_details``
+    explaining why — the attachment is still listable but download will be
+    disabled until an operator (or a retry worker, future scope) reruns
+    the enqueue.
     """
     from src.unit_of_work import UnitOfWork
 
     scanner = MalwareScannerClient()
-    r2 = R2Client()
     try:
-        # First transaction: mark as scanning so the UI can show a spinner.
-        async with UnitOfWork(tenant_id=tenant_id) as uow:
-            try:
-                attachment = await uow.transaction_attachments.get_by_id(attachment_id)
-            except NotFound:
-                logger.warning(
-                    "Background scan skipped — attachment %s not found",
-                    attachment_id,
-                )
-                return
-            await uow.transaction_attachments.update_by_id(
-                attachment_id, scan_status=SCAN_STATUS_SCANNING
+        try:
+            enqueued = await scanner.enqueue_scan(
+                file_bytes=file_bytes,
+                filename=file_name,
+                mime_type=mime_type,
+                callback_url=attachment_settings.MALWARE_SCANNER_CALLBACK_URL,
             )
-            storage_key = attachment.storage_key
-
-        # Actual network call happens outside any DB transaction so a slow
-        # scanner never holds a Postgres connection open.
-        result: ScanResult = await scanner.scan(file_bytes, file_name, mime_type)
-
-        # Second transaction: apply the scan verdict.
-        async with UnitOfWork(tenant_id=tenant_id) as uow:
-            if result.status == "clean":
-                await uow.transaction_attachments.update_by_id(
-                    attachment_id,
-                    scan_status=SCAN_STATUS_CLEAN,
-                    scan_completed_at=datetime.now(UTC),
-                    scan_details=None,
-                )
-            elif result.status == "infected":
-                # Quarantine: delete from R2 and flag in the DB for the audit trail.
-                try:
-                    await r2.delete(storage_key)
-                except Exception:  # noqa: BLE001
-                    logger.exception(
-                        "R2 delete during quarantine failed for %s", storage_key
-                    )
-                await uow.transaction_attachments.update_by_id(
-                    attachment_id,
-                    scan_status=SCAN_STATUS_INFECTED,
-                    scan_completed_at=datetime.now(UTC),
-                    scan_details=result.threat_name,
-                )
-                await log_audit_event(
-                    uow,
-                    AuditEventIn(
-                        action=ATTACHMENT_QUARANTINED,
-                        resource_type="transaction_attachment",
-                        resource_id=attachment_id,
-                        user_id=None,
-                        tenant_id=tenant_id,
-                        ip_address=None,
-                        user_agent=None,
-                        details={"threat_name": result.threat_name},
-                    ),
-                )
-            else:
+        except ScannerEnqueueError as exc:
+            logger.warning(
+                "Scanner enqueue failed for attachment %s: %s", attachment_id, exc
+            )
+            async with UnitOfWork(tenant_id=tenant_id) as uow:
                 await uow.transaction_attachments.update_by_id(
                     attachment_id,
                     scan_status=SCAN_STATUS_ERROR,
                     scan_completed_at=datetime.now(UTC),
-                    scan_details="scanner_error",
+                    scan_details=f"enqueue_failed: {exc}"[:500],
                 )
+            return
+
+        async with UnitOfWork(tenant_id=tenant_id) as uow:
+            await uow.transaction_attachments.update_by_id(
+                attachment_id,
+                scan_status=SCAN_STATUS_SCANNING,
+                scan_job_id=enqueued.job_id,
+            )
+        logger.info(
+            "Enqueued scan for attachment %s under job_id=%s",
+            attachment_id,
+            enqueued.job_id,
+        )
     except Exception:
         logger.exception(
-            "Unexpected failure in background scan for attachment %s",
-            attachment_id,
+            "Unexpected failure enqueueing scan for attachment %s", attachment_id
         )
         try:
             async with UnitOfWork(tenant_id=tenant_id) as uow:
@@ -245,3 +224,99 @@ async def run_background_scan(
             logger.exception("Failed to mark attachment %s as errored", attachment_id)
     finally:
         await scanner.close()
+
+
+async def apply_scan_result(
+    *,
+    scan_job_id: str,
+    status: str,
+    threat_name: str | None,
+    detail: str | None,
+) -> None:
+    """Apply a scanner verdict delivered via the webhook endpoint.
+
+    The webhook handler has already verified the HMAC signature and parsed
+    the body by the time this runs. We look up the attachment row by
+    ``scan_job_id`` (globally unique, tenant-agnostic), then open a
+    tenant-scoped UoW using the tenant id read off the row so all
+    downstream writes honour the audit/tenant invariants.
+
+    Idempotent: if the row is already in a terminal status we log and
+    return. The scanner retries webhooks on failure and we must never
+    double-quarantine or re-delete objects.
+    """
+    from src.unit_of_work import AsyncSessionLocal, UnitOfWork
+
+    async with AsyncSessionLocal() as session:
+        attachment = await TransactionAttachmentRepository.find_by_scan_job_id(
+            session, scan_job_id
+        )
+
+    if attachment is None:
+        logger.warning(
+            "Webhook for unknown scan_job_id=%s — ignoring", scan_job_id
+        )
+        return
+
+    if attachment.scan_status in (
+        SCAN_STATUS_CLEAN,
+        SCAN_STATUS_INFECTED,
+    ):
+        logger.info(
+            "Webhook replay for attachment %s (status=%s) — ignoring",
+            attachment.id,
+            attachment.scan_status,
+        )
+        return
+
+    tenant_id = attachment.tenant_id
+    attachment_id = attachment.id
+    storage_key = attachment.storage_key
+
+    r2 = R2Client()
+    try:
+        async with UnitOfWork(tenant_id=tenant_id) as uow:
+            if status == "clean":
+                await uow.transaction_attachments.update_by_id(
+                    attachment_id,
+                    scan_status=SCAN_STATUS_CLEAN,
+                    scan_completed_at=datetime.now(UTC),
+                    scan_details=None,
+                )
+            elif status == "infected":
+                try:
+                    await r2.delete(storage_key)
+                except Exception:  # noqa: BLE001 — best-effort quarantine
+                    logger.exception(
+                        "R2 delete during quarantine failed for %s", storage_key
+                    )
+                await uow.transaction_attachments.update_by_id(
+                    attachment_id,
+                    scan_status=SCAN_STATUS_INFECTED,
+                    scan_completed_at=datetime.now(UTC),
+                    scan_details=threat_name,
+                )
+                await log_audit_event(
+                    uow,
+                    AuditEventIn(
+                        action=ATTACHMENT_QUARANTINED,
+                        resource_type="transaction_attachment",
+                        resource_id=attachment_id,
+                        user_id=None,
+                        tenant_id=tenant_id,
+                        ip_address=None,
+                        user_agent=None,
+                        details={"threat_name": threat_name},
+                    ),
+                )
+            else:
+                await uow.transaction_attachments.update_by_id(
+                    attachment_id,
+                    scan_status=SCAN_STATUS_ERROR,
+                    scan_completed_at=datetime.now(UTC),
+                    scan_details=detail or "scanner_error",
+                )
+    finally:
+        # R2Client holds an aioboto3 session that needs to close cleanly
+        # even if the DB write above raised.
+        await r2.close()

@@ -1,26 +1,38 @@
-"""HTTP client for the malware-scanner microservice."""
+"""HTTP client for the malware-scanner microservice.
+
+The scanner is asynchronous: this client's job is to enqueue a scan job
+and return the ``job_id`` that the scanner will eventually reference when
+it POSTs the signed webhook back to ``/webhooks/malware-scan``. The
+client never waits for the verdict — that arrives out-of-band.
+"""
 
 from __future__ import annotations
 
 import logging
-from datetime import UTC, datetime
-from typing import Literal
+from dataclasses import dataclass
 
 import httpx
-from pydantic import BaseModel
 from src.attachment.settings import AttachmentSettings, attachment_settings
 
 logger = logging.getLogger(__name__)
 
-ScanStatusLiteral = Literal["clean", "infected", "error"]
+
+class ScannerEnqueueError(Exception):
+    """Raised when the scanner rejects an enqueue request.
+
+    The caller (the upload service) treats this as a recoverable failure —
+    the attachment row is still created, but its ``scan_status`` stays
+    ``pending`` and ``scan_job_id`` is ``NULL``. A retry pathway can be
+    added later; for v1 the operator watches ``scan_status='pending'`` rows
+    older than N minutes as the alert signal.
+    """
 
 
-class ScanResult(BaseModel):
-    """Response shape returned by :class:`MalwareScannerClient.scan`."""
+@dataclass(frozen=True)
+class EnqueuedScan:
+    """Return value of :meth:`MalwareScannerClient.enqueue_scan`."""
 
-    status: ScanStatusLiteral
-    threat_name: str | None = None
-    scanned_at: datetime
+    job_id: str
 
 
 class MalwareScannerClient:
@@ -29,8 +41,8 @@ class MalwareScannerClient:
     The scanner lives in its own repository (jvillegasd/cashu-malware-scanner)
     and is consumed here via ``MALWARE_SCANNER_URL``. The client owns its
     own :class:`httpx.AsyncClient` so each instance can be closed cleanly.
-    Call sites that open their own UoW (e.g. the background scan job)
-    construct one ad-hoc and dispose of it in ``finally``.
+    Call sites construct one ad-hoc and dispose of it in ``finally``; we
+    could pool a long-lived client later if upload rate warrants it.
     """
 
     def __init__(self, settings: AttachmentSettings | None = None) -> None:
@@ -38,33 +50,53 @@ class MalwareScannerClient:
         self._client = httpx.AsyncClient(
             base_url=self._settings.MALWARE_SCANNER_URL,
             timeout=self._settings.MALWARE_SCANNER_TIMEOUT_SECONDS,
+            headers={"X-API-Key": self._settings.MALWARE_SCANNER_API_KEY},
         )
 
-    async def scan(
-        self, file_bytes: bytes, filename: str, mime_type: str
-    ) -> ScanResult:
-        """Submit bytes to the scanner. On transport failure returns ``error``.
+    async def enqueue_scan(
+        self,
+        *,
+        file_bytes: bytes,
+        filename: str,
+        mime_type: str,
+        callback_url: str,
+    ) -> EnqueuedScan:
+        """POST a file to ``/scan`` and return the scanner's job id.
 
-        The scanner's network or engine being unavailable is treated as a
-        recoverable ``error`` rather than a raised exception so the caller
-        (the background task) can mark the attachment row and move on.
+        The scanner enqueues the job and replies with ``202 Accepted`` plus
+        ``{"job_id": "...", "status": "queued"}``. We persist the job id on
+        the attachment row so the webhook handler can match the eventual
+        callback back to us in O(1).
+
+        Raises :class:`ScannerEnqueueError` on any transport or HTTP error —
+        the upload row itself is kept in ``scan_status='pending'`` by the
+        caller so it can be retried later.
         """
         files = {"file": (filename, file_bytes, mime_type)}
+        data = {"callback_url": callback_url}
         try:
-            response = await self._client.post("/scan", files=files)
+            response = await self._client.post("/scan", files=files, data=data)
             response.raise_for_status()
         except (httpx.HTTPError, httpx.TimeoutException) as exc:
-            logger.warning("Malware scanner request failed: %s", exc)
-            return ScanResult(
-                status="error",
-                threat_name=None,
-                scanned_at=datetime.now(UTC),
-            )
+            logger.warning("Malware scanner enqueue failed: %s", exc)
+            raise ScannerEnqueueError(str(exc)) from exc
 
-        return ScanResult.model_validate(response.json())
+        body = response.json()
+        job_id = body.get("job_id")
+        if not job_id or not isinstance(job_id, str):
+            raise ScannerEnqueueError(
+                f"Scanner returned unexpected body: {body!r}"
+            )
+        return EnqueuedScan(job_id=job_id)
 
     async def health(self) -> bool:
-        """Return True if the scanner responds 200 on ``/health``."""
+        """Return True if the scanner responds 200 on ``/health``.
+
+        ``/health`` is unauthenticated on the scanner side so we do not
+        need the API key header to be valid here — but the client sends it
+        anyway since it is baked into the httpx instance. The scanner
+        ignores unknown headers on ``/health``.
+        """
         try:
             response = await self._client.get("/health")
             return response.status_code == 200

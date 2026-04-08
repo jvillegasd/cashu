@@ -47,3 +47,23 @@ class TransactionAttachmentRepository(TenantableRepository[TransactionAttachment
         )
         result = await self._session.execute(stmt)
         return list(result.scalars().all())
+
+    @staticmethod
+    async def find_by_scan_job_id(
+        session: AsyncSession, scan_job_id: str
+    ) -> TransactionAttachment | None:
+        """Look up an attachment by its scanner-assigned job id.
+
+        Intentionally **tenant-agnostic**: the webhook handler has no way to
+        know the tenant in advance — it must infer it from the matched row.
+        Callers should treat the returned ``tenant_id`` as the source of
+        truth and open a tenant-scoped UoW with it for any subsequent writes.
+        ``scan_job_id`` is globally unique (enforced at the DB level) so
+        there is no cross-tenant leakage.
+        """
+        stmt = select(TransactionAttachment).where(
+            TransactionAttachment.scan_job_id == scan_job_id,
+            TransactionAttachment.deleted_at.is_(None),
+        )
+        result = await session.execute(stmt)
+        return result.scalar_one_or_none()
