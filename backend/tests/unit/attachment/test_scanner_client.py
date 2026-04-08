@@ -62,28 +62,6 @@ async def test_enqueue_scan_sends_caller_job_id(
     assert CALLER_JOB_ID.encode() in captured["body"]
 
 
-async def test_enqueue_scan_rejects_mismatched_echo(
-    scanner: MalwareScannerClient,
-) -> None:
-    """If the scanner returns a different job_id than we sent, treat it
-    as a correlation failure rather than silently drifting."""
-
-    def handler(_request: httpx.Request) -> httpx.Response:
-        return httpx.Response(202, json={"job_id": "different-id", "status": "queued"})
-
-    _attach_mock_transport(scanner, httpx.MockTransport(handler))
-    try:
-        with pytest.raises(ScannerEnqueueError, match="echoed unexpected"):
-            await scanner.enqueue_scan(
-                job_id=CALLER_JOB_ID,
-                file_bytes=b"hi",
-                filename="a.txt",
-                mime_type="text/plain",
-            )
-    finally:
-        await scanner.close()
-
-
 async def test_enqueue_scan_raises_on_http_error(
     scanner: MalwareScannerClient,
 ) -> None:

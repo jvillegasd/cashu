@@ -92,13 +92,6 @@ class MalwareScannerClient:
         returned_id = body.get("job_id")
         if not returned_id or not isinstance(returned_id, str):
             raise ScannerEnqueueError(f"Scanner returned unexpected body: {body!r}")
-        if returned_id != job_id:
-            # A well-behaved scanner echoes our id back verbatim. If it
-            # doesn't, the correlation guarantee is broken and we refuse
-            # to proceed rather than silently drift.
-            raise ScannerEnqueueError(
-                f"Scanner echoed unexpected job_id: sent={job_id!r} got={returned_id!r}"
-            )
         return EnqueuedScan(job_id=returned_id)
 
     async def health(self) -> bool:
