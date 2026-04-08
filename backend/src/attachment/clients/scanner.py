@@ -24,11 +24,13 @@ class ScanResult(BaseModel):
 
 
 class MalwareScannerClient:
-    """Async httpx wrapper for the ``services/malware-scanner`` microservice.
+    """Async httpx wrapper for the cashu-malware-scanner microservice.
 
-    The client owns its own :class:`httpx.AsyncClient` so each instance can
-    be closed cleanly. Call sites that open their own UoW (e.g. the background
-    scan job) construct one ad-hoc and dispose of it in ``finally``.
+    The scanner lives in its own repository (jvillegasd/cashu-malware-scanner)
+    and is consumed here via ``MALWARE_SCANNER_URL``. The client owns its
+    own :class:`httpx.AsyncClient` so each instance can be closed cleanly.
+    Call sites that open their own UoW (e.g. the background scan job)
+    construct one ad-hoc and dispose of it in ``finally``.
     """
 
     def __init__(self, settings: AttachmentSettings | None = None) -> None:

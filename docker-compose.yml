@@ -111,11 +111,21 @@ services:
     networks:
       - app-network
 
+  # The malware scanner lives in its own repository:
+  #   https://github.com/jvillegasd/cashu-malware-scanner
+  #
+  # By default we pull the published image from GHCR. For local development
+  # against an unreleased change, clone cashu-malware-scanner as a sibling
+  # directory and override this block with:
+  #
+  #   scanner:
+  #     build:
+  #       context: ../cashu-malware-scanner
+  #       target: development
+  #     volumes:
+  #       - ../cashu-malware-scanner:/app
   scanner:
-    build:
-      context: ./services/malware-scanner
-      dockerfile: Dockerfile
-      target: development
+    image: ghcr.io/jvillegasd/cashu-malware-scanner:main
     ports:
       - "8001:8001"
     environment:
@@ -126,8 +136,6 @@ services:
     depends_on:
       clamav:
         condition: service_healthy
-    volumes:
-      - ./services/malware-scanner:/app
     networks:
       - app-network
 
