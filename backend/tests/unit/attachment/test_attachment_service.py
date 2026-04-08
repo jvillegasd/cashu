@@ -25,14 +25,17 @@ def _make_uow(
     uow = AsyncMock()
 
     if transaction_exists:
-        uow.transactions.get_by_id.return_value = MagicMock(id=1)
+        uow.transactions.lock_for_update.return_value = None
     else:
-        uow.transactions.get_by_id.side_effect = NotFound()
+        uow.transactions.lock_for_update.side_effect = NotFound()
 
     uow.transaction_attachments.count_for_transaction.return_value = existing_count
 
     created = attachment or MagicMock(
-        id=99, storage_key="1/1/abc.pdf", transaction_id=1
+        id=99,
+        storage_key="1/1/abc.pdf",
+        transaction_id=1,
+        scan_job_id="preexisting-scan-job-id",
     )
     uow.transaction_attachments.create.return_value = created
     uow.transaction_attachments.get_by_id.return_value = created
@@ -177,6 +180,58 @@ class TestUploadAttachment:
                 uow=uow,
                 r2=r2,
             )
+
+    async def test_locks_parent_transaction_before_counting(self) -> None:
+        """Regression for PR#39 review: the count-then-insert TOCTOU on
+        MAX_ATTACHMENTS_PER_TRANSACTION is closed by taking a row-level
+        lock on the parent transaction first so concurrent uploads
+        serialize.
+        """
+        uow = _make_uow()
+        r2 = _make_r2()
+
+        call_order: list[str] = []
+        uow.transactions.lock_for_update.side_effect = (
+            lambda _id: call_order.append("lock") or None
+        )
+        uow.transaction_attachments.count_for_transaction.side_effect = (
+            lambda _id: call_order.append("count") or 0
+        )
+
+        await upload_attachment(
+            transaction_id=1,
+            tenant_id=10,
+            file=_make_upload_file(),
+            user_id=7,
+            uow=uow,
+            r2=r2,
+        )
+
+        assert call_order == ["lock", "count"], call_order
+
+    async def test_scan_job_id_persisted_at_create_time(self) -> None:
+        """Regression for PR#39 review: the correlation key must be
+        written on the attachment row *before* the scanner POST runs,
+        so a lost response still leaves the row matchable by the
+        eventual signed webhook.
+        """
+        uow = _make_uow()
+        r2 = _make_r2()
+
+        await upload_attachment(
+            transaction_id=1,
+            tenant_id=10,
+            file=_make_upload_file(),
+            user_id=7,
+            uow=uow,
+            r2=r2,
+        )
+
+        create_kwargs = uow.transaction_attachments.create.await_args.kwargs
+        assert "scan_job_id" in create_kwargs
+        assert isinstance(create_kwargs["scan_job_id"], str)
+        # Hex UUID without dashes — 32 characters.
+        assert len(create_kwargs["scan_job_id"]) == 32
 
     async def test_db_failure_cleans_up_r2_object(self) -> None:
         uow = _make_uow()

@@ -61,11 +61,15 @@ async def upload_transaction_attachment(
     )
     # Schedule the scanner enqueue to run after this response is sent.
     # The scanner will post back the verdict to our webhook endpoint when
-    # it finishes — see ``src/attachment/webhooks.py``.
+    # it finishes — see ``src/attachment/webhooks.py``. The scan_job_id
+    # was already persisted on the attachment row at insert time so that
+    # a late webhook can correlate even if the upcoming POST response is
+    # lost in transit.
     background_tasks.add_task(
         enqueue_scan_job,
         attachment_id=attachment.id,
         tenant_id=tenant_id,
+        scan_job_id=attachment.scan_job_id,
         file_bytes=file_bytes,
         file_name=attachment.file_name,
         mime_type=mime_type,

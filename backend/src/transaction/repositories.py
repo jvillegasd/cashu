@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import case, func, literal, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from src.category.models import Category, CategoryGroup
+from src.exceptions import NotFound
 from src.tenant.repositories import TenantableRepository
 from src.transaction.models import Transaction
 
@@ -50,6 +51,37 @@ class TransactionRepository(TenantableRepository[Transaction]):
         audit_context: "AuditContext | None" = None,
     ):
         super().__init__(Transaction, session, tenant_id, audit_context=audit_context)
+
+    async def lock_for_update(self, transaction_id: int) -> None:
+        """Acquire a row-level lock on a transaction within the current UoW.
+
+        Used by child-row write paths (e.g. attachment uploads) that need
+        to enforce a per-transaction invariant against concurrent writers
+        — the classic TOCTOU is a count-then-insert where two requests
+        both observe the same pre-insert sibling count and push the
+        total past a limit.
+
+        Holds ``SELECT ... FOR UPDATE`` on the parent row for the
+        duration of the enclosing transaction so any other request
+        wanting to write children to the same transaction serializes
+        behind us. The lock releases automatically on commit/rollback.
+
+        Raises :class:`NotFound` if the transaction does not exist or
+        has been soft-deleted, so callers can treat this as both an
+        existence check and a lock acquisition in one round trip.
+        """
+        stmt = (
+            select(Transaction.id)
+            .where(
+                Transaction.id == transaction_id,
+                Transaction.tenant_id == self._tenant_id,
+                Transaction.deleted_at.is_(None),
+            )
+            .with_for_update()
+        )
+        result = await self._session.execute(stmt)
+        if result.scalar_one_or_none() is None:
+            raise NotFound()
 
     async def sum_by_categories_in_month(
         self, month: date, category_ids: list[int]

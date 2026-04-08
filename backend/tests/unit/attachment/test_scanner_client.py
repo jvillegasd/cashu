@@ -30,16 +30,27 @@ def _attach_mock_transport(
     )
 
 
-async def test_enqueue_scan_returns_job_id(scanner: MalwareScannerClient) -> None:
+CALLER_JOB_ID = "a" * 32
+
+
+async def test_enqueue_scan_sends_caller_job_id(
+    scanner: MalwareScannerClient,
+) -> None:
+    captured: dict[str, bytes] = {}
+
     def handler(request: httpx.Request) -> httpx.Response:
         assert request.method == "POST"
         assert request.url.path == "/scan"
         assert request.headers["x-api-key"]
-        return httpx.Response(202, json={"job_id": "abc123", "status": "queued"})
+        captured["body"] = request.content
+        return httpx.Response(
+            202, json={"job_id": CALLER_JOB_ID, "status": "queued"}
+        )
 
     _attach_mock_transport(scanner, httpx.MockTransport(handler))
     try:
         enqueued = await scanner.enqueue_scan(
+            job_id=CALLER_JOB_ID,
             file_bytes=b"hello",
             filename="a.txt",
             mime_type="text/plain",
@@ -47,7 +58,34 @@ async def test_enqueue_scan_returns_job_id(scanner: MalwareScannerClient) -> Non
     finally:
         await scanner.close()
 
-    assert enqueued.job_id == "abc123"
+    assert enqueued.job_id == CALLER_JOB_ID
+    # The caller-supplied id must appear in the multipart body so the
+    # scanner uses it as the arq job id.
+    assert CALLER_JOB_ID.encode() in captured["body"]
+
+
+async def test_enqueue_scan_rejects_mismatched_echo(
+    scanner: MalwareScannerClient,
+) -> None:
+    """If the scanner returns a different job_id than we sent, treat it
+    as a correlation failure rather than silently drifting."""
+
+    def handler(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            202, json={"job_id": "different-id", "status": "queued"}
+        )
+
+    _attach_mock_transport(scanner, httpx.MockTransport(handler))
+    try:
+        with pytest.raises(ScannerEnqueueError, match="echoed unexpected"):
+            await scanner.enqueue_scan(
+                job_id=CALLER_JOB_ID,
+                file_bytes=b"hi",
+                filename="a.txt",
+                mime_type="text/plain",
+            )
+    finally:
+        await scanner.close()
 
 
 async def test_enqueue_scan_raises_on_http_error(
@@ -60,6 +98,7 @@ async def test_enqueue_scan_raises_on_http_error(
     try:
         with pytest.raises(ScannerEnqueueError):
             await scanner.enqueue_scan(
+                job_id=CALLER_JOB_ID,
                 file_bytes=b"hi",
                 filename="a.txt",
                 mime_type="text/plain",
@@ -78,6 +117,7 @@ async def test_enqueue_scan_raises_on_transport_error(
     try:
         with pytest.raises(ScannerEnqueueError):
             await scanner.enqueue_scan(
+                job_id=CALLER_JOB_ID,
                 file_bytes=b"hi",
                 filename="a.txt",
                 mime_type="text/plain",
@@ -96,6 +136,7 @@ async def test_enqueue_scan_raises_on_bad_body(
     try:
         with pytest.raises(ScannerEnqueueError):
             await scanner.enqueue_scan(
+                job_id=CALLER_JOB_ID,
                 file_bytes=b"hi",
                 filename="a.txt",
                 mime_type="text/plain",

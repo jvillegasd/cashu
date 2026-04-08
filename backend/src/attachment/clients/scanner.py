@@ -55,38 +55,51 @@ class MalwareScannerClient:
     async def enqueue_scan(
         self,
         *,
+        job_id: str,
         file_bytes: bytes,
         filename: str,
         mime_type: str,
     ) -> EnqueuedScan:
-        """POST a file to ``/scan`` and return the scanner's job id.
+        """POST a file to ``/scan`` under a caller-supplied ``job_id``.
 
-        The scanner enqueues the job and replies with ``202 Accepted`` plus
-        ``{"job_id": "...", "status": "queued"}``. We persist the job id on
-        the attachment row so the eventual webhook callback can be matched
-        back to us in O(1).
+        The scanner echoes the job id back in the ``202 Accepted`` body
+        and uses it as the arq task id on its side, so a retry with the
+        same id is idempotent: the scanner either enqueues it fresh or
+        recognises a duplicate and returns the same id without re-
+        enqueuing. This gives us end-to-end idempotency across a lost
+        HTTP response — the caller already has ``job_id`` persisted on
+        the attachment row before the POST runs.
 
-        The callback URL is configured on the scanner side (there's exactly
-        one trusted caller — this backend — on the shared internal network)
-        so we do not pass it per-request.
+        The callback URL is configured on the scanner side (there's
+        exactly one trusted caller — this backend — on the shared
+        internal network) so we do not pass it per-request.
 
-        Raises :class:`ScannerEnqueueError` on any transport or HTTP error —
-        the upload row itself is kept in ``scan_status='pending'`` by the
-        caller so it can be retried later.
+        Raises :class:`ScannerEnqueueError` on any transport or HTTP
+        error; callers flip the attachment row to ``error`` in that
+        case, but a late webhook can still promote it to clean/infected
+        because the correlation key was persisted before the POST.
         """
         files = {"file": (filename, file_bytes, mime_type)}
+        data = {"job_id": job_id}
         try:
-            response = await self._client.post("/scan", files=files)
+            response = await self._client.post("/scan", files=files, data=data)
             response.raise_for_status()
         except (httpx.HTTPError, httpx.TimeoutException) as exc:
             logger.warning("Malware scanner enqueue failed: %s", exc)
             raise ScannerEnqueueError(str(exc)) from exc
 
         body = response.json()
-        job_id = body.get("job_id")
-        if not job_id or not isinstance(job_id, str):
+        returned_id = body.get("job_id")
+        if not returned_id or not isinstance(returned_id, str):
             raise ScannerEnqueueError(f"Scanner returned unexpected body: {body!r}")
-        return EnqueuedScan(job_id=job_id)
+        if returned_id != job_id:
+            # A well-behaved scanner echoes our id back verbatim. If it
+            # doesn't, the correlation guarantee is broken and we refuse
+            # to proceed rather than silently drift.
+            raise ScannerEnqueueError(
+                f"Scanner echoed unexpected job_id: sent={job_id!r} got={returned_id!r}"
+            )
+        return EnqueuedScan(job_id=returned_id)
 
     async def health(self) -> bool:
         """Return True if the scanner responds 200 on ``/health``.

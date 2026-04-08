@@ -18,6 +18,7 @@ processes:
 from __future__ import annotations
 
 import logging
+import uuid
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
@@ -70,8 +71,13 @@ async def upload_attachment(
     immediately. The file bytes are handed back rather than re-read from
     R2 so the scanner sees the exact bytes the client sent.
     """
+    # Lock the parent transaction row for the duration of this UoW so
+    # concurrent uploads serialize and the count-then-insert below cannot
+    # race past ``MAX_ATTACHMENTS_PER_TRANSACTION``. The lock doubles as
+    # an existence check; a missing row surfaces as NotFound just like
+    # the previous ``get_by_id`` did.
     try:
-        await uow.transactions.get_by_id(transaction_id)
+        await uow.transactions.lock_for_update(transaction_id)
     except NotFound as exc:
         raise TransactionNotFoundForAttachment() from exc
 
@@ -104,6 +110,14 @@ async def upload_attachment(
     )
     await r2.upload(storage_key, data, detected_mime)
 
+    # Generate the correlation key *before* the row is created so it is
+    # persisted atomically with the attachment itself. The scanner
+    # accepts it as its own ``job_id``, meaning that even if the later
+    # enqueue POST response is lost in transit, cashu already has the
+    # key on disk — the eventual signed webhook still matches the
+    # attachment row via ``find_by_scan_job_id``.
+    scan_job_id = uuid.uuid4().hex
+
     try:
         attachment = await uow.transaction_attachments.create(
             transaction_id=transaction_id,
@@ -113,6 +127,7 @@ async def upload_attachment(
             storage_key=storage_key,
             storage_bucket=r2.bucket,
             scan_status=SCAN_STATUS_PENDING,
+            scan_job_id=scan_job_id,
             uploaded_by_user_id=user_id,
         )
     except Exception:
@@ -152,40 +167,53 @@ async def enqueue_scan_job(
     *,
     attachment_id: int,
     tenant_id: int,
+    scan_job_id: str,
     file_bytes: bytes,
     file_name: str,
     mime_type: str,
 ) -> None:
-    """Post the attachment to the scanner and persist the returned job id.
+    """Post the attachment to the scanner and flip the row to ``scanning``.
 
     This coroutine is scheduled via FastAPI's ``BackgroundTasks`` so the
     upload response returns before the scanner is contacted. It owns its
     own :class:`UnitOfWork` because the request-scoped one has already
     been committed and closed by the time this runs.
 
-    On success the attachment row flips to ``scanning`` and stores
-    ``scan_job_id``. The scanner will eventually POST a signed webhook to
-    ``/webhooks/malware-scan`` with that same id, at which point
-    :func:`apply_scan_result` applies the final verdict.
+    ``scan_job_id`` is **caller-generated** and already persisted on the
+    attachment row by :func:`upload_attachment`. We pass it to the
+    scanner so the scanner uses it as its own job id — which means:
 
-    On any failure the row is flipped to ``error`` with ``scan_details``
-    explaining why — the attachment is still listable but download will be
-    disabled until an operator (or a retry worker, future scope) reruns
-    the enqueue.
+    * If the POST succeeds normally, the scanner will later post a
+      signed webhook with this same id and :func:`apply_scan_result`
+      correlates it trivially.
+    * If the POST times out after the scanner accepted the upload
+      (lost response), the row still carries the id, and the eventual
+      webhook still matches. The row may sit in ``error`` for a bit,
+      but the late webhook is allowed to transition ``error →
+      clean/infected`` so the final state is still correct.
+    * If the POST never reached the scanner at all, nothing can
+      transition the row and it stays in ``error`` for operator review.
+
+    Without this correlation key, a lost response would strand infected
+    R2 objects because the webhook handler had nothing to match against.
     """
     from src.unit_of_work import UnitOfWork
 
     scanner = MalwareScannerClient()
     try:
         try:
-            enqueued = await scanner.enqueue_scan(
+            await scanner.enqueue_scan(
+                job_id=scan_job_id,
                 file_bytes=file_bytes,
                 filename=file_name,
                 mime_type=mime_type,
             )
         except ScannerEnqueueError as exc:
             logger.warning(
-                "Scanner enqueue failed for attachment %s: %s", attachment_id, exc
+                "Scanner enqueue failed for attachment %s (scan_job_id=%s): %s",
+                attachment_id,
+                scan_job_id,
+                exc,
             )
             async with UnitOfWork(tenant_id=tenant_id) as uow:
                 await uow.transaction_attachments.update_by_id(
@@ -200,12 +228,11 @@ async def enqueue_scan_job(
             await uow.transaction_attachments.update_by_id(
                 attachment_id,
                 scan_status=SCAN_STATUS_SCANNING,
-                scan_job_id=enqueued.job_id,
             )
         logger.info(
-            "Enqueued scan for attachment %s under job_id=%s",
+            "Enqueued scan for attachment %s under scan_job_id=%s",
             attachment_id,
-            enqueued.job_id,
+            scan_job_id,
         )
     except Exception:
         logger.exception(
