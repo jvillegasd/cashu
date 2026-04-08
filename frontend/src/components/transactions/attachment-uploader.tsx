@@ -25,6 +25,10 @@ const ACCEPTED_MIME_TYPES = [
   "image/gif",
   "image/webp",
   "application/pdf",
+  "application/zip",
+  // Browsers sometimes report the legacy x-zip-compressed MIME for .zip
+  // uploads — accept both so drag-and-drop from older clients still works.
+  "application/x-zip-compressed",
 ];
 const ACCEPTED_EXTENSIONS = [
   ".txt",
@@ -36,6 +40,7 @@ const ACCEPTED_EXTENSIONS = [
   ".gif",
   ".webp",
   ".pdf",
+  ".zip",
 ];
 const DEFAULT_MAX_SIZE = 10 * 1024 * 1024; // 10 MB — matches backend default
 

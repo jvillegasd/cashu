@@ -38,12 +38,25 @@ class TestDetectMimeType:
             (b"\x89PNG\r\n\x1a\nrest", "image/png"),
             (b"GIF89a...", "image/gif"),
             (b"%PDF-1.7\nrest", "application/pdf"),
+            (b"PK\x03\x04\x14\x00rest", "application/zip"),
+            (b"PK\x05\x06\x00\x00empty", "application/zip"),
         ],
     )
     def test_detects_binary_types_from_magic_bytes(
         self, data: bytes, expected: str
     ) -> None:
         assert detect_mime_type(data, file_name="x", content_type=None) == expected
+
+    def test_zip_via_extension_fallback(self) -> None:
+        # Some tools write ZIPs without the standard PK signature prefix at
+        # byte 0 — extension fallback catches them via ``application/zip``
+        # in ALLOWED_MIME_TYPES.
+        assert (
+            detect_mime_type(
+                b"PK\x03\x04\x14\x00\x00", file_name="bundle.zip", content_type=None
+            )
+            == "application/zip"
+        )
 
     def test_detects_webp_with_riff_and_webp_marker(self) -> None:
         data = b"RIFF\x00\x00\x00\x00WEBPVP8 ..."

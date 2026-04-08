@@ -24,6 +24,11 @@ SCAN_STATUS_VALUES = frozenset(
 
 # MIME type whitelist. Not env-configurable — changing this is a code-level
 # decision because it is a security boundary.
+#
+# ``application/zip`` is accepted because users commonly attach bundled
+# receipts or document packs. The archive is still streamed through clamd
+# like every other upload — clamd scans nested entries automatically, so
+# an infected file inside a zip is flagged exactly like a loose upload.
 ALLOWED_MIME_TYPES: frozenset[str] = frozenset(
     (
         "text/plain",
@@ -34,6 +39,7 @@ ALLOWED_MIME_TYPES: frozenset[str] = frozenset(
         "image/gif",
         "image/webp",
         "application/pdf",
+        "application/zip",
     )
 )
 
@@ -50,6 +56,7 @@ EXTENSION_TO_MIME: dict[str, str] = {
     ".gif": "image/gif",
     ".webp": "image/webp",
     ".pdf": "application/pdf",
+    ".zip": "application/zip",
 }
 
 # Audit action names for the semantic ATTACHMENT_QUARANTINED event emitted

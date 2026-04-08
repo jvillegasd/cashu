@@ -16,6 +16,12 @@ from src.attachment.constants import (
 #
 # Tuple format: (prefix_bytes, offset, mime_type). ``offset`` lets us match
 # types like WebP which have "WEBP" at byte 8 after a RIFF header.
+#
+# Note on ZIP: office formats like .docx/.xlsx also start with ``PK\x03\x04``
+# because they are ZIP containers. We do not distinguish them here — any
+# ZIP-shaped payload is treated as ``application/zip`` and the clamd scan
+# inside the scanner microservice inspects the entries before we ever
+# expose the file for download.
 _MAGIC_BYTES: tuple[tuple[bytes, int, str], ...] = (
     (b"\xff\xd8\xff", 0, "image/jpeg"),
     (b"\x89PNG\r\n\x1a\n", 0, "image/png"),
@@ -23,6 +29,9 @@ _MAGIC_BYTES: tuple[tuple[bytes, int, str], ...] = (
     (b"GIF89a", 0, "image/gif"),
     (b"%PDF-", 0, "application/pdf"),
     (b"RIFF", 0, "image/webp"),  # refined below with WEBP at offset 8
+    (b"PK\x03\x04", 0, "application/zip"),
+    (b"PK\x05\x06", 0, "application/zip"),  # empty archive
+    (b"PK\x07\x08", 0, "application/zip"),  # spanned archive
 )
 
 _WEBP_MARKER = (b"WEBP", 8)

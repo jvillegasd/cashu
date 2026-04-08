@@ -23,6 +23,8 @@ function formatBytes(bytes: number): string {
 function iconForMime(mime: string): string {
   if (mime.startsWith("image/")) return "image";
   if (mime === "application/pdf") return "picture_as_pdf";
+  if (mime === "application/zip" || mime === "application/x-zip-compressed")
+    return "folder_zip";
   if (mime.startsWith("text/")) return "description";
   return "attach_file";
 }

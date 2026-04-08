@@ -464,7 +464,7 @@
     "attachments": {
       "title": "Attachments",
       "dropHint": "Drop files here or click to browse",
-      "supportedFormats": "Text, images, PDF — max {{size}}",
+      "supportedFormats": "Text, images, PDF, ZIP — max {{size}}",
       "empty": "No attachments on this transaction.",
       "download": "Download",
       "delete": "Remove",

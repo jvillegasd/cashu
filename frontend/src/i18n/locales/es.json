@@ -464,7 +464,7 @@
     "attachments": {
       "title": "Adjuntos",
       "dropHint": "Arrastra archivos aquí o haz clic para explorar",
-      "supportedFormats": "Texto, imágenes y PDF — máximo {{size}}",
+      "supportedFormats": "Texto, imágenes, PDF y ZIP — máximo {{size}}",
       "empty": "Esta transacción no tiene adjuntos.",
       "download": "Descargar",
       "delete": "Quitar",
