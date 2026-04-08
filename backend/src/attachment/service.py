@@ -182,7 +182,6 @@ async def enqueue_scan_job(
                 file_bytes=file_bytes,
                 filename=file_name,
                 mime_type=mime_type,
-                callback_url=attachment_settings.MALWARE_SCANNER_CALLBACK_URL,
             )
         except ScannerEnqueueError as exc:
             logger.warning(
@@ -272,49 +271,44 @@ async def apply_scan_result(
     storage_key = attachment.storage_key
 
     r2 = R2Client()
-    try:
-        async with UnitOfWork(tenant_id=tenant_id) as uow:
-            if status == "clean":
-                await uow.transaction_attachments.update_by_id(
-                    attachment_id,
-                    scan_status=SCAN_STATUS_CLEAN,
-                    scan_completed_at=datetime.now(UTC),
-                    scan_details=None,
+    async with UnitOfWork(tenant_id=tenant_id) as uow:
+        if status == "clean":
+            await uow.transaction_attachments.update_by_id(
+                attachment_id,
+                scan_status=SCAN_STATUS_CLEAN,
+                scan_completed_at=datetime.now(UTC),
+                scan_details=None,
+            )
+        elif status == "infected":
+            try:
+                await r2.delete(storage_key)
+            except Exception:  # noqa: BLE001 — best-effort quarantine
+                logger.exception(
+                    "R2 delete during quarantine failed for %s", storage_key
                 )
-            elif status == "infected":
-                try:
-                    await r2.delete(storage_key)
-                except Exception:  # noqa: BLE001 — best-effort quarantine
-                    logger.exception(
-                        "R2 delete during quarantine failed for %s", storage_key
-                    )
-                await uow.transaction_attachments.update_by_id(
-                    attachment_id,
-                    scan_status=SCAN_STATUS_INFECTED,
-                    scan_completed_at=datetime.now(UTC),
-                    scan_details=threat_name,
-                )
-                await log_audit_event(
-                    uow,
-                    AuditEventIn(
-                        action=ATTACHMENT_QUARANTINED,
-                        resource_type="transaction_attachment",
-                        resource_id=attachment_id,
-                        user_id=None,
-                        tenant_id=tenant_id,
-                        ip_address=None,
-                        user_agent=None,
-                        details={"threat_name": threat_name},
-                    ),
-                )
-            else:
-                await uow.transaction_attachments.update_by_id(
-                    attachment_id,
-                    scan_status=SCAN_STATUS_ERROR,
-                    scan_completed_at=datetime.now(UTC),
-                    scan_details=detail or "scanner_error",
-                )
-    finally:
-        # R2Client holds an aioboto3 session that needs to close cleanly
-        # even if the DB write above raised.
-        await r2.close()
+            await uow.transaction_attachments.update_by_id(
+                attachment_id,
+                scan_status=SCAN_STATUS_INFECTED,
+                scan_completed_at=datetime.now(UTC),
+                scan_details=threat_name,
+            )
+            await log_audit_event(
+                uow,
+                AuditEventIn(
+                    action=ATTACHMENT_QUARANTINED,
+                    resource_type="transaction_attachment",
+                    resource_id=attachment_id,
+                    user_id=None,
+                    tenant_id=tenant_id,
+                    ip_address=None,
+                    user_agent=None,
+                    details={"threat_name": threat_name},
+                ),
+            )
+        else:
+            await uow.transaction_attachments.update_by_id(
+                attachment_id,
+                scan_status=SCAN_STATUS_ERROR,
+                scan_completed_at=datetime.now(UTC),
+                scan_details=detail or "scanner_error",
+            )

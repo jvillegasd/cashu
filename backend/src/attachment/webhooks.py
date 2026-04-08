@@ -35,9 +35,8 @@ router = APIRouter(prefix="/webhooks", tags=["Webhooks"])
 class MalwareScanWebhookBody(BaseModel):
     """Wire shape of the payload posted by the scanner worker.
 
-    Mirrors the scanner's :class:`src.schemas.WebhookPayload`. We validate
-    the fields we care about and ignore any extras so future scanner
-    versions can add metadata without breaking this receiver.
+    We validate the fields we care about and ignore any extras so future
+    scanner versions can add metadata without breaking this receiver.
     """
 
     job_id: str

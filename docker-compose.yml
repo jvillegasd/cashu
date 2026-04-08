@@ -21,7 +21,6 @@ services:
       # container name ``scanner-api`` regardless of whether cashu itself
       # is up. See the scanner repo's docker-compose.yml for the stack.
       - MALWARE_SCANNER_URL=http://scanner-api:8001
-      - MALWARE_SCANNER_CALLBACK_URL=http://backend:8000/webhooks/malware-scan
     volumes:
       - ./backend:/backend
     depends_on:

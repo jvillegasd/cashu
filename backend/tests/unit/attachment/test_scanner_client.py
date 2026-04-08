@@ -31,13 +31,10 @@ def _attach_mock_transport(
 
 
 async def test_enqueue_scan_returns_job_id(scanner: MalwareScannerClient) -> None:
-    captured: dict[str, object] = {}
-
     def handler(request: httpx.Request) -> httpx.Response:
         assert request.method == "POST"
         assert request.url.path == "/scan"
         assert request.headers["x-api-key"]
-        captured["body"] = request.content
         return httpx.Response(202, json={"job_id": "abc123", "status": "queued"})
 
     _attach_mock_transport(scanner, httpx.MockTransport(handler))
@@ -46,13 +43,11 @@ async def test_enqueue_scan_returns_job_id(scanner: MalwareScannerClient) -> Non
             file_bytes=b"hello",
             filename="a.txt",
             mime_type="text/plain",
-            callback_url="http://backend/webhooks/malware-scan",
         )
     finally:
         await scanner.close()
 
     assert enqueued.job_id == "abc123"
-    assert b"callback_url" in captured["body"]  # type: ignore[operator]
 
 
 async def test_enqueue_scan_raises_on_http_error(
@@ -68,7 +63,6 @@ async def test_enqueue_scan_raises_on_http_error(
                 file_bytes=b"hi",
                 filename="a.txt",
                 mime_type="text/plain",
-                callback_url="http://backend/webhooks/malware-scan",
             )
     finally:
         await scanner.close()
@@ -87,7 +81,6 @@ async def test_enqueue_scan_raises_on_transport_error(
                 file_bytes=b"hi",
                 filename="a.txt",
                 mime_type="text/plain",
-                callback_url="http://backend/webhooks/malware-scan",
             )
     finally:
         await scanner.close()
@@ -106,7 +99,6 @@ async def test_enqueue_scan_raises_on_bad_body(
                 file_bytes=b"hi",
                 filename="a.txt",
                 mime_type="text/plain",
-                callback_url="http://backend/webhooks/malware-scan",
             )
     finally:
         await scanner.close()

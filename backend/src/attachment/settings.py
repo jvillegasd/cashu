@@ -39,7 +39,10 @@ class AttachmentSettings(BaseSettings):
     # The scanner is a standalone FastAPI service (jvillegasd/cashu-malware-
     # scanner) that accepts uploads, enqueues scan jobs in arq/Redis, and
     # posts an HMAC-signed webhook when the verdict is ready. This backend
-    # is the webhook receiver. See src/attachment/webhooks.py.
+    # is the webhook receiver. See src/attachment/webhooks.py. The webhook
+    # *destination* URL is configured on the scanner side (it has exactly
+    # one trusted caller on the internal network), so cashu only needs the
+    # enqueue URL, the API key, and the shared HMAC secret.
     MALWARE_SCANNER_URL: str = "http://scanner-api:8001"
     MALWARE_SCANNER_TIMEOUT_SECONDS: int = 30
     # Shared secret the scanner expects in the X-API-Key header when we
@@ -52,10 +55,6 @@ class AttachmentSettings(BaseSettings):
     # How long a signed webhook is accepted after its ``X-Timestamp`` — any
     # further and we reject it as a replay.
     MALWARE_SCANNER_CALLBACK_MAX_AGE_SECONDS: int = 300
-    # Public URL at which this backend exposes the webhook endpoint. Passed
-    # to the scanner as ``callback_url`` on every enqueue. In dev this is
-    # reachable over the shared ``cashu-microservices`` docker network.
-    MALWARE_SCANNER_CALLBACK_URL: str = "http://backend:8000/webhooks/malware-scan"
 
     @property
     def max_attachment_size_bytes(self) -> int:

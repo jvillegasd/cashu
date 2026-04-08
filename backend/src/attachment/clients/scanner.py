@@ -41,8 +41,7 @@ class MalwareScannerClient:
     The scanner lives in its own repository (jvillegasd/cashu-malware-scanner)
     and is consumed here via ``MALWARE_SCANNER_URL``. The client owns its
     own :class:`httpx.AsyncClient` so each instance can be closed cleanly.
-    Call sites construct one ad-hoc and dispose of it in ``finally``; we
-    could pool a long-lived client later if upload rate warrants it.
+    Call sites construct one ad-hoc and dispose of it in ``finally``.
     """
 
     def __init__(self, settings: AttachmentSettings | None = None) -> None:
@@ -59,23 +58,25 @@ class MalwareScannerClient:
         file_bytes: bytes,
         filename: str,
         mime_type: str,
-        callback_url: str,
     ) -> EnqueuedScan:
         """POST a file to ``/scan`` and return the scanner's job id.
 
         The scanner enqueues the job and replies with ``202 Accepted`` plus
         ``{"job_id": "...", "status": "queued"}``. We persist the job id on
-        the attachment row so the webhook handler can match the eventual
-        callback back to us in O(1).
+        the attachment row so the eventual webhook callback can be matched
+        back to us in O(1).
+
+        The callback URL is configured on the scanner side (there's exactly
+        one trusted caller — this backend — on the shared internal network)
+        so we do not pass it per-request.
 
         Raises :class:`ScannerEnqueueError` on any transport or HTTP error —
         the upload row itself is kept in ``scan_status='pending'`` by the
         caller so it can be retried later.
         """
         files = {"file": (filename, file_bytes, mime_type)}
-        data = {"callback_url": callback_url}
         try:
-            response = await self._client.post("/scan", files=files, data=data)
+            response = await self._client.post("/scan", files=files)
             response.raise_for_status()
         except (httpx.HTTPError, httpx.TimeoutException) as exc:
             logger.warning("Malware scanner enqueue failed: %s", exc)
