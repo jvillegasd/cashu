@@ -1,0 +1,55 @@
+name: Malware Scanner CI
+
+on:
+  push:
+    branches: [main]
+    paths: ['services/malware-scanner/**']
+  pull_request:
+    branches: [main]
+    paths: ['services/malware-scanner/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  checks: write
+  pull-requests: write
+
+jobs:
+  test:
+    name: Lint and Test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/malware-scanner
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+
+      - name: Install dependencies
+        run: uv sync
+
+      - name: Run linting
+        run: uv run ruff check .
+
+      - name: Run format check
+        run: uv run ruff format --check .
+
+      - name: Run tests
+        run: uv run pytest
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build production image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./services/malware-scanner
+          target: production
+          push: false
+          tags: cashu-malware-scanner:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

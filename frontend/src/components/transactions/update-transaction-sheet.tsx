@@ -10,7 +10,17 @@ import { useAllCategoryGroups } from "@/hooks/use-categories";
 import { useAllAccounts } from "@/hooks/use-accounts";
 import { useUpdateTransaction } from "@/hooks/use-transactions";
 import { useRecurrentTransactions, useCreateRecurrent } from "@/hooks/use-recurrent";
-import type { Transaction, RecurrentTransaction } from "@/types";
+import {
+  useDeleteAttachment,
+  useDownloadAttachment,
+  useTransactionAttachments,
+  useUploadAttachment,
+} from "@/hooks/use-transaction-attachments";
+import { AttachmentList } from "@/components/transactions/attachment-list";
+import { AttachmentUploader } from "@/components/transactions/attachment-uploader";
+import type { Transaction, RecurrentTransaction, TransactionAttachment } from "@/types";
+
+const MAX_ATTACHMENTS_PER_TRANSACTION = 5;
 
 interface UpdateTransactionSheetProps {
   open: boolean;
@@ -465,6 +475,64 @@ export function UpdateTransactionSheet({ open, onOpenChange, transaction, readOn
   });
   const updateTransaction = useUpdateTransaction();
 
+  const attachmentsQuery = useTransactionAttachments(transaction?.id ?? null);
+  const uploadAttachment = useUploadAttachment();
+  const deleteAttachment = useDeleteAttachment();
+  const downloadAttachment = useDownloadAttachment();
+  const attachments: TransactionAttachment[] = attachmentsQuery.data ?? [];
+  const remainingAttachmentSlots =
+    MAX_ATTACHMENTS_PER_TRANSACTION - attachments.length;
+
+  async function handleAttachmentUpload(files: File[]) {
+    if (!transaction) return;
+    for (const file of files) {
+      try {
+        await uploadAttachment.mutateAsync({
+          transactionId: transaction.id,
+          file,
+        });
+      } catch (err) {
+        const detail =
+          (err as { body?: { detail?: string } })?.body?.detail ??
+          t("transactions.attachments.uploadFailedTitle");
+        showErrorToast(
+          t("transactions.attachments.uploadFailedTitle"),
+          detail,
+        );
+      }
+    }
+  }
+
+  async function handleAttachmentDelete(attachment: TransactionAttachment) {
+    if (!transaction) return;
+    try {
+      await deleteAttachment.mutateAsync({
+        transactionId: transaction.id,
+        attachmentId: attachment.id,
+      });
+    } catch {
+      showErrorToast(
+        t("transactions.attachments.deleteFailedTitle"),
+        t("transactions.attachments.deleteFailedTitle"),
+      );
+    }
+  }
+
+  async function handleAttachmentDownload(attachment: TransactionAttachment) {
+    if (!transaction) return;
+    try {
+      await downloadAttachment.mutateAsync({
+        transactionId: transaction.id,
+        attachmentId: attachment.id,
+      });
+    } catch {
+      showErrorToast(
+        t("transactions.attachments.downloadFailedTitle"),
+        t("transactions.attachments.downloadFailedTitle"),
+      );
+    }
+  }
+
   const allCategories = categoryGroups.flatMap((g) => g.categories);
   const allAccounts = accountsList.filter(
     (a) => a.status === "active" || a.id === transaction?.accountId
@@ -773,6 +841,35 @@ export function UpdateTransactionSheet({ open, onOpenChange, transaction, readOn
                 <textarea value={notes} onChange={(e) => setNotes(e.target.value)}
                   className={cn("w-full bg-surface-container-low border-none rounded-lg p-4 text-on-surface focus:ring-2 focus:ring-primary-container/10 transition-shadow resize-none placeholder:text-surface-dim outline-none", isReadOnly && "opacity-70 cursor-not-allowed")}
                   placeholder={t("transactions.addSheet.notesPlaceholder")} rows={3} disabled={isReadOnly} />
+              </div>
+
+              {/* Attachments */}
+              <div className="space-y-2">
+                <label className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant">
+                  {t("transactions.attachments.title")}
+                </label>
+                {!isReadOnly && (
+                  <AttachmentUploader
+                    onFilesSelected={handleAttachmentUpload}
+                    remainingSlots={remainingAttachmentSlots}
+                    disabled={uploadAttachment.isPending}
+                  />
+                )}
+                <AttachmentList
+                  attachments={attachments}
+                  onDownload={handleAttachmentDownload}
+                  onDelete={isReadOnly ? undefined : handleAttachmentDelete}
+                  downloadingId={
+                    downloadAttachment.isPending
+                      ? (downloadAttachment.variables?.attachmentId ?? null)
+                      : null
+                  }
+                  deletingId={
+                    deleteAttachment.isPending
+                      ? (deleteAttachment.variables?.attachmentId ?? null)
+                      : null
+                  }
+                />
               </div>
             </div>
 

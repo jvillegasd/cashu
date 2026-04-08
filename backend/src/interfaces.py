@@ -10,6 +10,7 @@ from abc import ABC, abstractmethod
 from sqlalchemy.ext.asyncio import AsyncSession
 from src.account.repositories import AccountRepository
 from src.admin.repositories import AdminAnalyticsRepository
+from src.attachment.repositories import TransactionAttachmentRepository
 from src.audit.repositories import AuditLogRepository
 from src.auth.repositories import (
     AuthRefreshTokenRepository,
@@ -206,6 +207,12 @@ class IUnitOfWork(ABC):
     @abstractmethod
     def transactions(self) -> TransactionRepository:
         """Lazy-loaded repository for transactions."""
+        pass
+
+    @property
+    @abstractmethod
+    def transaction_attachments(self) -> TransactionAttachmentRepository:
+        """Lazy-loaded repository for transaction attachments."""
         pass
 
     @property
