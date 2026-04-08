@@ -24,7 +24,6 @@ from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Request, Response, status
 from pydantic import BaseModel, ValidationError
-
 from src.attachment.service import apply_scan_result
 from src.attachment.settings import attachment_settings
 
@@ -48,7 +47,9 @@ class MalwareScanWebhookBody(BaseModel):
     detail: str | None = None
 
 
-def _verify_signature(raw_body: bytes, signature_header: str, timestamp_header: str) -> None:
+def _verify_signature(
+    raw_body: bytes, signature_header: str, timestamp_header: str
+) -> None:
     """Verify X-Signature + X-Timestamp match the HMAC the scanner signed with.
 
     Raises 401 if the headers are missing/malformed, 400 if the timestamp is

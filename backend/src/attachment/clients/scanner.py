@@ -84,9 +84,7 @@ class MalwareScannerClient:
         body = response.json()
         job_id = body.get("job_id")
         if not job_id or not isinstance(job_id, str):
-            raise ScannerEnqueueError(
-                f"Scanner returned unexpected body: {body!r}"
-            )
+            raise ScannerEnqueueError(f"Scanner returned unexpected body: {body!r}")
         return EnqueuedScan(job_id=job_id)
 
     async def health(self) -> bool:

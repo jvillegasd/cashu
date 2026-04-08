@@ -253,9 +253,7 @@ async def apply_scan_result(
         )
 
     if attachment is None:
-        logger.warning(
-            "Webhook for unknown scan_job_id=%s — ignoring", scan_job_id
-        )
+        logger.warning("Webhook for unknown scan_job_id=%s — ignoring", scan_job_id)
         return
 
     if attachment.scan_status in (

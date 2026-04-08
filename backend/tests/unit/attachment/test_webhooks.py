@@ -80,9 +80,7 @@ def test_webhook_rejects_stale_timestamp(client: TestClient) -> None:
     stale_ts = int(time.time()) - (
         attachment_settings.MALWARE_SCANNER_CALLBACK_MAX_AGE_SECONDS + 60
     )
-    headers = _sign(
-        body, attachment_settings.MALWARE_SCANNER_CALLBACK_SECRET, stale_ts
-    )
+    headers = _sign(body, attachment_settings.MALWARE_SCANNER_CALLBACK_SECRET, stale_ts)
     response = client.post("/webhooks/malware-scan", content=body, headers=headers)
     assert response.status_code == 400
 
@@ -99,9 +97,7 @@ def test_webhook_rejects_malformed_body(client: TestClient) -> None:
     headers = _sign(
         bad_body, attachment_settings.MALWARE_SCANNER_CALLBACK_SECRET, int(time.time())
     )
-    response = client.post(
-        "/webhooks/malware-scan", content=bad_body, headers=headers
-    )
+    response = client.post("/webhooks/malware-scan", content=bad_body, headers=headers)
     assert response.status_code == 422
 
 

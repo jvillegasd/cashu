@@ -55,9 +55,7 @@ class AttachmentSettings(BaseSettings):
     # Public URL at which this backend exposes the webhook endpoint. Passed
     # to the scanner as ``callback_url`` on every enqueue. In dev this is
     # reachable over the shared ``cashu-microservices`` docker network.
-    MALWARE_SCANNER_CALLBACK_URL: str = (
-        "http://backend:8000/webhooks/malware-scan"
-    )
+    MALWARE_SCANNER_CALLBACK_URL: str = "http://backend:8000/webhooks/malware-scan"
 
     @property
     def max_attachment_size_bytes(self) -> int:
