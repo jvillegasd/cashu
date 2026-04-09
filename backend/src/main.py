@@ -6,6 +6,7 @@ from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from src.account.router import router as account_router
 from src.admin.router import router as admin_router
+from src.attachment.router import internal_router as attachment_internal_router
 from src.attachment.router import router as attachment_router
 from src.attachment.webhooks import router as malware_webhook_router
 from src.auth.router import router as auth_router
@@ -95,6 +96,7 @@ app.include_router(category_group_router)
 app.include_router(category_router)
 app.include_router(transaction_router)
 app.include_router(attachment_router)
+app.include_router(attachment_internal_router)
 app.include_router(malware_webhook_router)
 app.include_router(recurrent_router)
 app.include_router(budget_router)

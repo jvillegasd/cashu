@@ -70,7 +70,7 @@ class TestUploadAttachment:
         r2 = _make_r2()
         file = _make_upload_file()
 
-        attachment, data, mime = await upload_attachment(
+        attachment = await upload_attachment(
             transaction_id=1,
             tenant_id=10,
             file=file,
@@ -79,12 +79,12 @@ class TestUploadAttachment:
             r2=r2,
         )
 
-        assert mime == "application/pdf"
-        assert data.startswith(b"%PDF-")
         r2.upload.assert_awaited_once()
         upload_args = r2.upload.await_args
         storage_key = upload_args.args[0]
         assert storage_key.startswith("10/1/")
+        assert upload_args.args[1].startswith(b"%PDF-")
+        assert upload_args.args[2] == "application/pdf"
         uow.transaction_attachments.create.assert_awaited_once()
         assert attachment is uow.transaction_attachments.create.return_value
 
