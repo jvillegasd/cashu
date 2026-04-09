@@ -460,6 +460,32 @@
       "activeFilters": "Filtros activos aplicados",
       "filtersNote": "Los filtros activos en la pagina de transacciones afectaran los datos exportados.",
       "filtersAppliedNote": "Tienes filtros activos — solo se exportaran las transacciones que coincidan."
+    },
+    "attachments": {
+      "title": "Adjuntos",
+      "dropHint": "Arrastra archivos aquí o haz clic para explorar",
+      "supportedFormats": "Texto, imágenes, PDF y ZIP — máximo {{size}}",
+      "empty": "Esta transacción no tiene adjuntos.",
+      "download": "Descargar",
+      "delete": "Quitar",
+      "limitReachedHint": "Se alcanzó el límite de adjuntos",
+      "limitReachedTitle": "Se alcanzó el límite de adjuntos",
+      "limitReachedDetail": "Solo puedes agregar {{remaining}} adjuntos más a esta transacción.",
+      "typeNotAllowedTitle": "Tipo de archivo no permitido",
+      "typeNotAllowedDetail": "{{name}} no es un tipo de archivo permitido.",
+      "sizeExceededTitle": "Archivo demasiado grande",
+      "sizeExceededDetail": "{{name}} pesa {{size}} (máximo {{max}}).",
+      "uploadFailedTitle": "No se pudieron subir los adjuntos",
+      "uploadFailedDetail": "{{count}} adjuntos no se pudieron subir.",
+      "deleteFailedTitle": "No se pudo quitar el adjunto",
+      "downloadFailedTitle": "No se pudo abrir el adjunto",
+      "status": {
+        "pending": "Pendiente",
+        "scanning": "Analizando",
+        "clean": "Seguro",
+        "infected": "Infectado",
+        "error": "Error de análisis"
+      }
     }
   },
   "recurrent": {

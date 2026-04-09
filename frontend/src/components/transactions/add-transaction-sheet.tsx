@@ -9,6 +9,12 @@ import { formatCurrency } from "@/lib/currency";
 import { useAllCategoryGroups } from "@/hooks/use-categories";
 import { useAllAccounts } from "@/hooks/use-accounts";
 import { useCreateTransaction } from "@/hooks/use-transactions";
+import { useUploadAttachment } from "@/hooks/use-transaction-attachments";
+import { AttachmentUploader } from "@/components/transactions/attachment-uploader";
+import { AttachmentList } from "@/components/transactions/attachment-list";
+import type { TransactionAttachment } from "@/types";
+
+const MAX_ATTACHMENTS_PER_TRANSACTION = 5;
 
 interface AddTransactionSheetProps {
   open: boolean;
@@ -67,6 +73,8 @@ export function AddTransactionSheet({ open, onOpenChange }: AddTransactionSheetP
   );
   const [notes, setNotes] = useState("");
   const [errors, setErrors] = useState<FormErrors>({});
+  const [pendingAttachments, setPendingAttachments] = useState<File[]>([]);
+  const uploadAttachment = useUploadAttachment();
 
   const activeAccounts = accounts.filter((a) => a.status === "active");
   const allCategories = categoryGroups.flatMap((g: { categories: { id: number; name: string }[] }) => g.categories);
@@ -80,6 +88,7 @@ export function AddTransactionSheet({ open, onOpenChange }: AddTransactionSheetP
     setNotes("");
     setErrors({});
     setType("expense");
+    setPendingAttachments([]);
   }
 
   function validate(): boolean {
@@ -109,11 +118,11 @@ export function AddTransactionSheet({ open, onOpenChange }: AddTransactionSheetP
     return true;
   }
 
-  function handleSave() {
+  async function handleSave() {
     if (!validate()) return;
     const parsed = parseFloat(amount);
-    createTransaction.mutate(
-      {
+    try {
+      const created = await createTransaction.mutateAsync({
         date,
         payee: payee.trim(),
         amount: type === "expense" ? -parsed : parsed,
@@ -121,17 +130,68 @@ export function AddTransactionSheet({ open, onOpenChange }: AddTransactionSheetP
         notes: notes.trim(),
         account_id: account ? Number(account) : null,
         category_id: category ? Number(category) : null,
-      },
-      {
-        onSuccess: () => {
-          onOpenChange(false);
-          showSuccessToast(t("transactions.addSheet.saved"), `${formatCurrency(parsed)} — ${payee}`);
-          resetForm();
-        },
-        onError: () => showErrorToast(t("transactions.addSheet.saveFailed"), t("transactions.addSheet.saveFailed")),
-      },
-    );
+      });
+
+      // Upload attachments in parallel against the newly created transaction.
+      // Individual failures are toasted but never roll back the saved row.
+      if (pendingAttachments.length > 0 && created.id) {
+        const uploads = await Promise.allSettled(
+          pendingAttachments.map((file) =>
+            uploadAttachment.mutateAsync({
+              transactionId: created.id,
+              file,
+            }),
+          ),
+        );
+        const failures = uploads.filter((r) => r.status === "rejected").length;
+        if (failures > 0) {
+          showErrorToast(
+            t("transactions.attachments.uploadFailedTitle"),
+            t("transactions.attachments.uploadFailedDetail", {
+              count: failures,
+            }),
+          );
+        }
+      }
+
+      onOpenChange(false);
+      showSuccessToast(t("transactions.addSheet.saved"), `${formatCurrency(parsed)} — ${payee}`);
+      resetForm();
+    } catch {
+      showErrorToast(
+        t("transactions.addSheet.saveFailed"),
+        t("transactions.addSheet.saveFailed"),
+      );
+    }
   }
+
+  const remainingSlots =
+    MAX_ATTACHMENTS_PER_TRANSACTION - pendingAttachments.length;
+
+  function handleFilesSelected(files: File[]) {
+    setPendingAttachments((prev) => [...prev, ...files]);
+  }
+
+  function handleRemovePending(index: number) {
+    setPendingAttachments((prev) => prev.filter((_, i) => i !== index));
+  }
+
+  // Bridge the plain File list onto the AttachmentList presentational component
+  // by building lightweight placeholder rows with the same shape.
+  const pendingRows: TransactionAttachment[] = pendingAttachments.map(
+    (file, index) => ({
+      id: -1 - index, // negative ids — sentinel values never mapped to real rows
+      transactionId: 0,
+      fileName: file.name,
+      fileSize: file.size,
+      mimeType: file.type || "application/octet-stream",
+      scanStatus: "pending",
+      scanDetails: null,
+      scanCompletedAt: null,
+      uploadedByUserId: 0,
+      createdAt: new Date().toISOString(),
+    }),
+  );
 
   function handleClose() {
     onOpenChange(false);
@@ -316,6 +376,26 @@ export function AddTransactionSheet({ open, onOpenChange }: AddTransactionSheetP
               placeholder={t("transactions.addSheet.notesPlaceholder")}
               rows={4}
             />
+          </div>
+
+          {/* Attachments */}
+          <div className="space-y-2">
+            <label className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant">
+              {t("transactions.attachments.title")}
+            </label>
+            <AttachmentUploader
+              onFilesSelected={handleFilesSelected}
+              remainingSlots={remainingSlots}
+            />
+            {pendingRows.length > 0 && (
+              <AttachmentList
+                attachments={pendingRows}
+                onDelete={(row) => {
+                  const index = -1 - row.id;
+                  handleRemovePending(index);
+                }}
+              />
+            )}
           </div>
         </div>
 

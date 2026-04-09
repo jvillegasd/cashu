@@ -10,13 +10,27 @@ services:
       - ./backend/.env
     environment:
       - DATABASE_URL=postgresql+asyncpg://${DATABASE_USER:-username}:${DATABASE_PASSWORD:-password}@db:5432/${DATABASE_NAME:-cashu_db}
+      - R2_ENDPOINT_URL=http://minio:9000
+      - R2_ACCESS_KEY_ID=minioadmin
+      - R2_SECRET_ACCESS_KEY=minioadmin
+      - R2_BUCKET_NAME=cashu-attachments
+      - R2_REGION=auto
+      # The scanner is a standalone microservice (jvillegasd/cashu-malware-
+      # scanner). It runs in its own compose stack attached to the shared
+      # ``cashu-microservices`` external network, so we reach it by the
+      # container name ``scanner-api`` regardless of whether cashu itself
+      # is up. See the scanner repo's docker-compose.yml for the stack.
+      - MALWARE_SCANNER_URL=http://scanner-api:8001
     volumes:
       - ./backend:/backend
     depends_on:
       db:
         condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
     networks:
       - app-network
+      - cashu-microservices
 
   frontend:
     build:
@@ -54,9 +68,64 @@ services:
     networks:
       - app-network
 
+  minio:
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - app-network
+
+  minio-init:
+    image: minio/mc:latest
+    depends_on:
+      minio:
+        condition: service_healthy
+    entrypoint: >
+      /bin/sh -c "
+      mc alias set local http://minio:9000 minioadmin minioadmin &&
+      mc mb -p local/cashu-attachments || true &&
+      exit 0"
+    networks:
+      - app-network
+
+  # The malware scanner microservice lives in its own repository and runs
+  # as a standalone compose stack:
+  #
+  #   https://github.com/jvillegasd/cashu-malware-scanner
+  #
+  # To bring everything up locally:
+  #
+  #   # in the scanner clone
+  #   docker compose up -d
+  #   # back here
+  #   docker compose up -d
+  #
+  # The scanner's compose file creates the ``cashu-microservices`` bridge
+  # network; the backend attaches to it above so it can reach ``scanner-api``
+  # by container name. The scanner handles clamav, redis, worker, and API
+  # on its own — there is no scanner-related service in this file anymore.
+
 volumes:
   postgres_data:
+  minio_data:
 
 networks:
   app-network:
     driver: bridge
+  # Shared cross-stack network owned by the scanner repo. We mark it
+  # ``external: true`` so this stack never tries to create or delete it —
+  # it must already exist before ``docker compose up``.
+  cashu-microservices:
+    external: true

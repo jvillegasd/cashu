@@ -460,6 +460,32 @@
       "activeFilters": "Active filters applied",
       "filtersNote": "Active filters on the transactions page will affect the exported data.",
       "filtersAppliedNote": "You have active filters — only matching transactions will be exported."
+    },
+    "attachments": {
+      "title": "Attachments",
+      "dropHint": "Drop files here or click to browse",
+      "supportedFormats": "Text, images, PDF, ZIP — max {{size}}",
+      "empty": "No attachments on this transaction.",
+      "download": "Download",
+      "delete": "Remove",
+      "limitReachedHint": "Attachment limit reached",
+      "limitReachedTitle": "Attachment limit reached",
+      "limitReachedDetail": "Only {{remaining}} more attachments are allowed on this transaction.",
+      "typeNotAllowedTitle": "Unsupported file type",
+      "typeNotAllowedDetail": "{{name}} is not an allowed file type.",
+      "sizeExceededTitle": "File too large",
+      "sizeExceededDetail": "{{name}} is {{size}} (max {{max}}).",
+      "uploadFailedTitle": "Attachment upload failed",
+      "uploadFailedDetail": "{{count}} attachments could not be uploaded.",
+      "deleteFailedTitle": "Could not remove attachment",
+      "downloadFailedTitle": "Could not open attachment",
+      "status": {
+        "pending": "Pending",
+        "scanning": "Scanning",
+        "clean": "Safe",
+        "infected": "Infected",
+        "error": "Scan error"
+      }
     }
   },
   "recurrent": {

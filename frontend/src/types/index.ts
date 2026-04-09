@@ -16,6 +16,26 @@ export interface Transaction {
   recurrent: { id: number; merchant: string; cadence: string; expectedAmount: number } | null;
 }
 
+export type AttachmentScanStatus =
+  | "pending"
+  | "scanning"
+  | "clean"
+  | "infected"
+  | "error";
+
+export interface TransactionAttachment {
+  id: number;
+  transactionId: number;
+  fileName: string;
+  fileSize: number;
+  mimeType: string;
+  scanStatus: AttachmentScanStatus;
+  scanDetails: string | null;
+  scanCompletedAt: string | null;
+  uploadedByUserId: number;
+  createdAt: string;
+}
+
 export interface Account {
   id: number;
   name: string;

@@ -27,6 +27,7 @@ dependencies = [
     "apscheduler>=3.11.2",
     "python-multipart>=0.0.17",
     "slowapi>=0.1.9",
+    "aioboto3>=13.2.0,<14.0.0",
 ]
 
 [dependency-groups]

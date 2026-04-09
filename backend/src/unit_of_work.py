@@ -19,6 +19,7 @@ from fastapi import Depends
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from src.account.repositories import AccountRepository
 from src.admin.repositories import AdminAnalyticsRepository
+from src.attachment.repositories import TransactionAttachmentRepository
 from src.audit.repositories import AuditLogRepository
 from src.auth.repositories import (
     AuthRefreshTokenRepository,
@@ -96,6 +97,7 @@ class UnitOfWork(IUnitOfWork):
         self._category_groups: CategoryGroupRepository | None = None
         self._categories: CategoryRepository | None = None
         self._transactions: TransactionRepository | None = None
+        self._transaction_attachments: TransactionAttachmentRepository | None = None
         self._recurrent_transactions: RecurrentTransactionRepository | None = None
         self._recurrent_payments: RecurrentPaymentRepository | None = None
         self._budgets: BudgetRepository | None = None
@@ -191,6 +193,18 @@ class UnitOfWork(IUnitOfWork):
                 audit_context=self._audit_context,
             )
         return self._transactions
+
+    @property
+    def transaction_attachments(self) -> TransactionAttachmentRepository:
+        if self._tenant_id is None:
+            raise TenantNotFound()
+        if self._transaction_attachments is None:
+            self._transaction_attachments = TransactionAttachmentRepository(
+                self.session,
+                self._tenant_id,
+                audit_context=self._audit_context,
+            )
+        return self._transaction_attachments
 
     @property
     def recurrent_transactions(self) -> RecurrentTransactionRepository:
