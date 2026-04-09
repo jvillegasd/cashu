@@ -64,8 +64,6 @@ def test_internal_download_returns_presigned_url(
     assert response.json() == {
         "url": "https://storage.example/presigned",
         "expires_at": "2026-04-09T12:00:00+0000",
-        "storage_bucket": "cashu-attachments",
-        "storage_key": "10/1/abc.pdf",
         "file_name": "receipt.pdf",
         "mime_type": "application/pdf",
         "file_size": 123,

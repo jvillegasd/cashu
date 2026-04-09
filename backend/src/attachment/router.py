@@ -218,8 +218,6 @@ async def get_internal_scan_download(
     return ScannerDownloadOut(
         url=url,
         expires_at=expires_at,
-        storage_bucket=attachment.storage_bucket,
-        storage_key=attachment.storage_key,
         file_name=attachment.file_name,
         mime_type=attachment.mime_type,
         file_size=attachment.file_size,

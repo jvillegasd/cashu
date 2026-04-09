@@ -35,8 +35,9 @@ router = APIRouter(prefix="/webhooks", tags=["Webhooks"])
 class MalwareScanWebhookBody(BaseModel):
     """Wire shape of the payload posted by the scanner worker.
 
-    We validate the fields we care about and ignore any extras so future
-    scanner versions can add metadata without breaking this receiver.
+    Matches the scanner's ``ScanResult`` model (serialised via
+    ``model_dump(mode="json")``) plus the ``job_id`` envelope added by
+    ``deliver_scan_result``.
     """
 
     job_id: str
@@ -44,6 +45,8 @@ class MalwareScanWebhookBody(BaseModel):
     threat_name: str | None = None
     scanned_at: str
     detail: str | None = None
+    filename: str | None = None
+    mime_type: str | None = None
 
 
 def _verify_signature(

@@ -42,12 +42,13 @@ class ScannerDownloadOut(PresignedDownloadOut):
 
     Returned by ``GET /internal/attachments/scans/{scan_job_id}/download``.
     The scanner worker uses ``url`` to stream the object into clamd and
-    the remaining fields to validate integrity (expected key, expected
-    size) and reconstruct the filename for logging/verdict payloads.
+    the remaining fields to validate integrity (expected size) and
+    reconstruct the filename for logging/verdict payloads.
+
+    Matches the scanner's ``DownloadGrant`` schema exactly:
+    ``url, expires_at, file_name, mime_type, file_size``.
     """
 
-    storage_bucket: str
-    storage_key: str
     file_name: str
     mime_type: str
     file_size: int
