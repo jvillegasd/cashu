@@ -13,12 +13,11 @@ from src.attachment.constants import (
     SCAN_STATUS_CLEAN,
     SCAN_STATUS_INFECTED,
 )
-from src.attachment.settings import attachment_settings
 from src.attachment.dependencies import (
     R2ClientDependency,
-    require_internal_scanner_token,
     require_create_attachment,
     require_delete_attachment,
+    require_internal_scanner_token,
     require_read_attachment,
 )
 from src.attachment.exceptions import (
@@ -36,6 +35,7 @@ from src.attachment.service import (
     enqueue_scan_job,
     upload_attachment,
 )
+from src.attachment.settings import attachment_settings
 from src.auth.dependencies import verified_user
 from src.auth.schemas import UserOut
 from src.dependencies import (
