@@ -29,6 +29,11 @@ class AttachmentSettings(BaseSettings):
 
     # Short-lived presigned GET URLs handed to the frontend for downloads
     PRESIGNED_URL_TTL_SECONDS: int = 300
+    # Shorter TTL for presigned GET URLs minted for the scanner worker.
+    # The worker fetches the object immediately after calling the internal
+    # presign endpoint, so a tight window reduces the blast radius of any
+    # leaked URL without affecting user-facing downloads.
+    SCANNER_PRESIGN_TTL_SECONDS: int = 120
 
     # Upload limits
     MAX_ATTACHMENT_SIZE_MB: int = 10
@@ -48,6 +53,9 @@ class AttachmentSettings(BaseSettings):
     # Shared secret the scanner expects in the X-API-Key header when we
     # enqueue a job. Must match the scanner's SCANNER_API_KEY env.
     MALWARE_SCANNER_API_KEY: str = "change-me"
+    # Shared bearer-ish token used by the scanner worker to fetch a fresh
+    # presigned R2 download URL from Cashu immediately before scanning.
+    MALWARE_SCANNER_INTERNAL_TOKEN: str = "change-me"
     # Shared secret used by the scanner to HMAC-sign outbound webhook
     # callbacks. Must match the scanner's CALLBACK_SECRET env. The webhook
     # handler verifies the X-Signature header before trusting the body.

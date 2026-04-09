@@ -1,10 +1,6 @@
-"""Tests for the httpx-based MalwareScannerClient.
+"""Tests for the httpx-based MalwareScannerClient."""
 
-The client is now enqueue-only: it POSTs a file to ``/scan`` and returns
-the scanner's ``job_id``. Transport failures surface as
-:class:`ScannerEnqueueError` so the upload service can flip the row to
-``scan_status='error'`` without hiding the cause.
-"""
+import json
 
 import httpx
 import pytest
@@ -31,35 +27,39 @@ def _attach_mock_transport(
 
 
 CALLER_JOB_ID = "a" * 32
+MANIFEST_KWARGS: dict[str, object] = {
+    "attachment_id": 42,
+    "storage_bucket": "cashu-attachments",
+    "storage_key": "10/1/abc.pdf",
+    "file_size": 12345,
+    "mime_type": "application/pdf",
+    "file_name": "receipt.pdf",
+}
 
 
-async def test_enqueue_scan_sends_caller_job_id(
+async def test_enqueue_scan_sends_manifest_payload(
     scanner: MalwareScannerClient,
 ) -> None:
-    captured: dict[str, bytes] = {}
+    captured: dict[str, object] = {}
 
     def handler(request: httpx.Request) -> httpx.Response:
         assert request.method == "POST"
         assert request.url.path == "/scan"
         assert request.headers["x-api-key"]
-        captured["body"] = request.content
+        # content-type is JSON — no multipart anywhere in the body
+        assert request.headers["content-type"].startswith("application/json")
+        captured["body"] = request.read().decode()
         return httpx.Response(202, json={"job_id": CALLER_JOB_ID, "status": "queued"})
 
     _attach_mock_transport(scanner, httpx.MockTransport(handler))
     try:
-        enqueued = await scanner.enqueue_scan(
-            job_id=CALLER_JOB_ID,
-            file_bytes=b"hello",
-            filename="a.txt",
-            mime_type="text/plain",
-        )
+        enqueued = await scanner.enqueue_scan(job_id=CALLER_JOB_ID, **MANIFEST_KWARGS)
     finally:
         await scanner.close()
 
     assert enqueued.job_id == CALLER_JOB_ID
-    # The caller-supplied id must appear in the multipart body so the
-    # scanner uses it as the arq job id.
-    assert CALLER_JOB_ID.encode() in captured["body"]
+    body = json.loads(captured["body"])
+    assert body == {"job_id": CALLER_JOB_ID, **MANIFEST_KWARGS}
 
 
 async def test_enqueue_scan_raises_on_http_error(
@@ -71,12 +71,7 @@ async def test_enqueue_scan_raises_on_http_error(
     _attach_mock_transport(scanner, httpx.MockTransport(handler))
     try:
         with pytest.raises(ScannerEnqueueError):
-            await scanner.enqueue_scan(
-                job_id=CALLER_JOB_ID,
-                file_bytes=b"hi",
-                filename="a.txt",
-                mime_type="text/plain",
-            )
+            await scanner.enqueue_scan(job_id=CALLER_JOB_ID, **MANIFEST_KWARGS)
     finally:
         await scanner.close()
 
@@ -90,12 +85,7 @@ async def test_enqueue_scan_raises_on_transport_error(
     _attach_mock_transport(scanner, httpx.MockTransport(handler))
     try:
         with pytest.raises(ScannerEnqueueError):
-            await scanner.enqueue_scan(
-                job_id=CALLER_JOB_ID,
-                file_bytes=b"hi",
-                filename="a.txt",
-                mime_type="text/plain",
-            )
+            await scanner.enqueue_scan(job_id=CALLER_JOB_ID, **MANIFEST_KWARGS)
     finally:
         await scanner.close()
 
@@ -109,12 +99,7 @@ async def test_enqueue_scan_raises_on_bad_body(
     _attach_mock_transport(scanner, httpx.MockTransport(handler))
     try:
         with pytest.raises(ScannerEnqueueError):
-            await scanner.enqueue_scan(
-                job_id=CALLER_JOB_ID,
-                file_bytes=b"hi",
-                filename="a.txt",
-                mime_type="text/plain",
-            )
+            await scanner.enqueue_scan(job_id=CALLER_JOB_ID, **MANIFEST_KWARGS)
     finally:
         await scanner.close()
 

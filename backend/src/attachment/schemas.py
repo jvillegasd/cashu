@@ -35,3 +35,19 @@ class PresignedDownloadOut(Schema):
 
     url: str
     expires_at: UTCDatetime
+
+
+class ScannerDownloadOut(PresignedDownloadOut):
+    """Scanner-only response with the object manifest plus a presigned URL.
+
+    Returned by ``GET /internal/attachments/scans/{scan_job_id}/download``.
+    The scanner worker uses ``url`` to stream the object into clamd and
+    the remaining fields to validate integrity (expected key, expected
+    size) and reconstruct the filename for logging/verdict payloads.
+    """
+
+    storage_bucket: str
+    storage_key: str
+    file_name: str
+    mime_type: str
+    file_size: int

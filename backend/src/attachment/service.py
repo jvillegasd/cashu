@@ -6,8 +6,9 @@ processes:
 1. **Enqueue** (this process): :func:`upload_attachment` stores the file
    in R2 and creates a ``scan_status='pending'`` row.
    :func:`enqueue_scan_job` is then scheduled as a FastAPI background task
-   and POSTs the bytes to the scanner microservice, which replies with a
-   ``job_id``. We persist that id and flip the row to ``scanning``.
+   and POSTs the persisted ``scan_job_id`` to the scanner microservice,
+   which later asks Cashu for a fresh presigned R2 download URL. We then
+   flip the row to ``scanning``.
 
 2. **Apply verdict** (the scanner worker, delivered here via webhook):
    :func:`apply_scan_result` is called by the webhook router after HMAC
@@ -62,14 +63,12 @@ async def upload_attachment(
     user_id: int,
     uow: "IUnitOfWork",
     r2: R2Client,
-) -> tuple[TransactionAttachment, bytes, str]:
+) -> TransactionAttachment:
     """Validate, store in R2, and persist a new attachment row.
 
-    Returns ``(attachment, file_bytes, detected_mime)`` — the caller is
-    responsible for scheduling :func:`enqueue_scan_job` via FastAPI's
-    ``BackgroundTasks`` using these values so the HTTP response returns
-    immediately. The file bytes are handed back rather than re-read from
-    R2 so the scanner sees the exact bytes the client sent.
+    Returns the created attachment row. The caller is responsible for
+    scheduling :func:`enqueue_scan_job` via FastAPI's ``BackgroundTasks``
+    so the HTTP response returns immediately.
     """
     # Lock the parent transaction row for the duration of this UoW so
     # concurrent uploads serialize and the count-then-insert below cannot
@@ -140,7 +139,7 @@ async def upload_attachment(
             logger.exception("R2 cleanup failed for %s", storage_key)
         raise
 
-    return attachment, data, detected_mime
+    return attachment
 
 
 async def delete_attachment(
@@ -167,26 +166,27 @@ async def enqueue_scan_job(
     *,
     attachment_id: int,
     tenant_id: int,
-    scan_job_id: str,
-    file_bytes: bytes,
-    file_name: str,
-    mime_type: str,
 ) -> None:
-    """Post the attachment to the scanner and flip the row to ``scanning``.
+    """Enqueue the attachment for scanning and flip the row to ``scanning``.
 
     This coroutine is scheduled via FastAPI's ``BackgroundTasks`` so the
     upload response returns before the scanner is contacted. It owns its
     own :class:`UnitOfWork` because the request-scoped one has already
     been committed and closed by the time this runs.
 
-    ``scan_job_id`` is **caller-generated** and already persisted on the
-    attachment row by :func:`upload_attachment`. We pass it to the
-    scanner so the scanner uses it as its own job id — which means:
+    The manifest sent to the scanner (``scan_job_id`` + R2 coordinates +
+    file metadata) is read from the persisted attachment row — not
+    threaded through from the upload handler — so the background task
+    signature stays narrow and there is a single source of truth for the
+    object's location and size.
+
+    The persisted ``scan_job_id`` doubles as the scanner's arq task id
+    and as cashu's correlation key:
 
     * If the POST succeeds normally, the scanner will later post a
       signed webhook with this same id and :func:`apply_scan_result`
       correlates it trivially.
-    * If the POST times out after the scanner accepted the upload
+    * If the POST times out after the scanner accepted the enqueue
       (lost response), the row still carries the id, and the eventual
       webhook still matches. The row may sit in ``error`` for a bit,
       but the late webhook is allowed to transition ``error →
@@ -199,14 +199,33 @@ async def enqueue_scan_job(
     """
     from src.unit_of_work import UnitOfWork
 
+    try:
+        async with UnitOfWork(tenant_id=tenant_id) as uow:
+            attachment = await uow.transaction_attachments.get_by_id(attachment_id)
+            scan_job_id = attachment.scan_job_id
+            storage_bucket = attachment.storage_bucket
+            storage_key = attachment.storage_key
+            file_size = attachment.file_size
+            file_name = attachment.file_name
+            mime_type = attachment.mime_type
+    except NotFound:
+        logger.warning(
+            "enqueue_scan_job called for missing attachment %s — ignoring",
+            attachment_id,
+        )
+        return
+
     scanner = MalwareScannerClient()
     try:
         try:
             await scanner.enqueue_scan(
                 job_id=scan_job_id,
-                file_bytes=file_bytes,
-                filename=file_name,
+                attachment_id=attachment_id,
+                storage_bucket=storage_bucket,
+                storage_key=storage_key,
+                file_size=file_size,
                 mime_type=mime_type,
+                file_name=file_name,
             )
         except ScannerEnqueueError as exc:
             logger.warning(

@@ -1,8 +1,9 @@
 """Attachment domain FastAPI dependencies."""
 
+import hmac
 from typing import Annotated
 
-from fastapi import Depends
+from fastapi import Depends, Header, HTTPException, status
 from src.attachment.clients.r2 import R2Client
 from src.attachment.clients.scanner import MalwareScannerClient
 from src.attachment.constants import (
@@ -10,6 +11,7 @@ from src.attachment.constants import (
     DELETE_ATTACHMENT_PERMISSION,
     READ_ATTACHMENT_PERMISSION,
 )
+from src.attachment.settings import attachment_settings
 from src.security.dependencies import RBACAuthorizer
 
 require_read_attachment = Depends(RBACAuthorizer(READ_ATTACHMENT_PERMISSION))
@@ -35,6 +37,20 @@ def get_malware_scanner_client() -> MalwareScannerClient:
     that need the scanner should do so inside a ``try/finally``.
     """
     return MalwareScannerClient()
+
+
+def require_internal_scanner_token(
+    scanner_token: Annotated[str | None, Header(alias="X-Scanner-Token")] = None,
+) -> None:
+    """Authenticate scanner-only internal endpoints with a shared token."""
+    if scanner_token is None or not hmac.compare_digest(
+        scanner_token,
+        attachment_settings.MALWARE_SCANNER_INTERNAL_TOKEN,
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid scanner token",
+        )
 
 
 R2ClientDependency = Annotated[R2Client, Depends(get_r2_client)]

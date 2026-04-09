@@ -1,10 +1,4 @@
-"""HTTP client for the malware-scanner microservice.
-
-The scanner is asynchronous: this client's job is to enqueue a scan job
-and return the ``job_id`` that the scanner will eventually reference when
-it POSTs the signed webhook back to ``/webhooks/malware-scan``. The
-client never waits for the verdict — that arrives out-of-band.
-"""
+"""HTTP client for the malware-scanner microservice."""
 
 from __future__ import annotations
 
@@ -56,11 +50,14 @@ class MalwareScannerClient:
         self,
         *,
         job_id: str,
-        file_bytes: bytes,
-        filename: str,
+        attachment_id: int,
+        storage_bucket: str,
+        storage_key: str,
+        file_size: int,
         mime_type: str,
+        file_name: str,
     ) -> EnqueuedScan:
-        """POST a file to ``/scan`` under a caller-supplied ``job_id``.
+        """POST a manifest enqueue request under a caller-supplied id.
 
         The scanner echoes the job id back in the ``202 Accepted`` body
         and uses it as the arq task id on its side, so a retry with the
@@ -69,6 +66,13 @@ class MalwareScannerClient:
         enqueuing. This gives us end-to-end idempotency across a lost
         HTTP response — the caller already has ``job_id`` persisted on
         the attachment row before the POST runs.
+
+        The payload is **metadata only** — no file bytes. The scanner
+        stores the manifest in its own queue and, when a worker picks
+        the job up, asks cashu for a fresh short-lived presigned GET
+        URL via the internal download endpoint. That keeps scanner-side
+        R2 credentials out of the picture and avoids the queue-growth
+        and URL-expiry problems of pushing bytes through Redis.
 
         The callback URL is configured on the scanner side (there's
         exactly one trusted caller — this backend — on the shared
@@ -79,10 +83,17 @@ class MalwareScannerClient:
         case, but a late webhook can still promote it to clean/infected
         because the correlation key was persisted before the POST.
         """
-        files = {"file": (filename, file_bytes, mime_type)}
-        data = {"job_id": job_id}
+        payload = {
+            "job_id": job_id,
+            "attachment_id": attachment_id,
+            "storage_bucket": storage_bucket,
+            "storage_key": storage_key,
+            "file_size": file_size,
+            "mime_type": mime_type,
+            "file_name": file_name,
+        }
         try:
-            response = await self._client.post("/scan", files=files, data=data)
+            response = await self._client.post("/scan", json=payload)
             response.raise_for_status()
         except (httpx.HTTPError, httpx.TimeoutException) as exc:
             logger.warning("Malware scanner enqueue failed: %s", exc)
