@@ -492,12 +492,21 @@ export function UpdateTransactionSheet({ open, onOpenChange, transaction, readOn
           file,
         });
       } catch (err) {
-        const detail =
-          (err as { body?: { detail?: string } })?.body?.detail ??
-          t("transactions.attachments.uploadFailedTitle");
+        const raw = (err as { body?: { detail?: unknown } })?.body?.detail;
+        let detail: string;
+        if (typeof raw === "string") {
+          detail = raw;
+        } else if (Array.isArray(raw) && raw.length > 0) {
+          detail = raw
+            .map((e: Record<string, unknown>) => (e.msg as string) ?? "")
+            .filter(Boolean)
+            .join("; ");
+        } else {
+          detail = t("transactions.attachments.uploadFailedTitle");
+        }
         showErrorToast(
           t("transactions.attachments.uploadFailedTitle"),
-          detail,
+          detail || t("transactions.attachments.uploadFailedTitle"),
         );
       }
     }

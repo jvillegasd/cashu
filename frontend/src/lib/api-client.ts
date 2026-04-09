@@ -96,12 +96,13 @@ export class ApiClient {
    * Use when you need access to headers (e.g., Set-Cookie) or status codes.
    */
   async raw(path: string, init?: RequestInit): Promise<Response> {
+    const headers = new Headers(init?.headers);
+    if (!headers.has("content-type")) {
+      headers.set("Content-Type", "application/json");
+    }
     return fetch(`${this.baseURL}${path}`, {
       ...init,
-      headers: {
-        "Content-Type": "application/json",
-        ...init?.headers,
-      },
+      headers,
     });
   }
 }
