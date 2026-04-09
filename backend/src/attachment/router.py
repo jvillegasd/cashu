@@ -83,6 +83,7 @@ async def upload_transaction_attachment(
         enqueue_scan_job,
         attachment_id=attachment.id,
         tenant_id=tenant_id,
+        scan_job_id=attachment.scan_job_id,
     )
     return TransactionAttachmentOut.model_validate(attachment, from_attributes=True)
 

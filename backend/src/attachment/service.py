@@ -166,6 +166,7 @@ async def enqueue_scan_job(
     *,
     attachment_id: int,
     tenant_id: int,
+    scan_job_id: str,
 ) -> None:
     """Enqueue the attachment for scanning and flip the row to ``scanning``.
 
@@ -174,14 +175,15 @@ async def enqueue_scan_job(
     own :class:`UnitOfWork` because the request-scoped one has already
     been committed and closed by the time this runs.
 
-    The manifest sent to the scanner (``scan_job_id`` + R2 coordinates +
-    file metadata) is read from the persisted attachment row — not
-    threaded through from the upload handler — so the background task
-    signature stays narrow and there is a single source of truth for the
-    object's location and size.
+    Only ``scan_job_id`` is sent to the scanner — it is the sole
+    correlation key. The scanner worker fetches all file metadata
+    (presigned URL, name, MIME type, expected size) from cashu's
+    internal download endpoint at processing time, so no manifest needs
+    to be loaded or forwarded here.
 
-    The persisted ``scan_job_id`` doubles as the scanner's arq task id
-    and as cashu's correlation key:
+    ``scan_job_id`` is **caller-generated** and already persisted on the
+    attachment row by :func:`upload_attachment`. We pass it to the
+    scanner so the scanner uses it as its own job id — which means:
 
     * If the POST succeeds normally, the scanner will later post a
       signed webhook with this same id and :func:`apply_scan_result`
@@ -199,33 +201,11 @@ async def enqueue_scan_job(
     """
     from src.unit_of_work import UnitOfWork
 
-    try:
-        async with UnitOfWork(tenant_id=tenant_id) as uow:
-            attachment = await uow.transaction_attachments.get_by_id(attachment_id)
-            scan_job_id = attachment.scan_job_id
-            storage_bucket = attachment.storage_bucket
-            storage_key = attachment.storage_key
-            file_size = attachment.file_size
-            file_name = attachment.file_name
-            mime_type = attachment.mime_type
-    except NotFound:
-        logger.warning(
-            "enqueue_scan_job called for missing attachment %s — ignoring",
-            attachment_id,
-        )
-        return
-
     scanner = MalwareScannerClient()
     try:
         try:
             await scanner.enqueue_scan(
                 job_id=scan_job_id,
-                attachment_id=attachment_id,
-                storage_bucket=storage_bucket,
-                storage_key=storage_key,
-                file_size=file_size,
-                mime_type=mime_type,
-                file_name=file_name,
             )
         except ScannerEnqueueError as exc:
             logger.warning(

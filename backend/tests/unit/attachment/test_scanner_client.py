@@ -1,7 +1,5 @@
 """Tests for the httpx-based MalwareScannerClient."""
 
-import json
-
 import httpx
 import pytest
 from src.attachment.clients.scanner import (
@@ -27,17 +25,9 @@ def _attach_mock_transport(
 
 
 CALLER_JOB_ID = "a" * 32
-MANIFEST_KWARGS: dict[str, object] = {
-    "attachment_id": 42,
-    "storage_bucket": "cashu-attachments",
-    "storage_key": "10/1/abc.pdf",
-    "file_size": 12345,
-    "mime_type": "application/pdf",
-    "file_name": "receipt.pdf",
-}
 
 
-async def test_enqueue_scan_sends_manifest_payload(
+async def test_enqueue_scan_sends_caller_job_id(
     scanner: MalwareScannerClient,
 ) -> None:
     captured: dict[str, object] = {}
@@ -46,20 +36,17 @@ async def test_enqueue_scan_sends_manifest_payload(
         assert request.method == "POST"
         assert request.url.path == "/scan"
         assert request.headers["x-api-key"]
-        # content-type is JSON — no multipart anywhere in the body
-        assert request.headers["content-type"].startswith("application/json")
         captured["body"] = request.read().decode()
         return httpx.Response(202, json={"job_id": CALLER_JOB_ID, "status": "queued"})
 
     _attach_mock_transport(scanner, httpx.MockTransport(handler))
     try:
-        enqueued = await scanner.enqueue_scan(job_id=CALLER_JOB_ID, **MANIFEST_KWARGS)
+        enqueued = await scanner.enqueue_scan(job_id=CALLER_JOB_ID)
     finally:
         await scanner.close()
 
     assert enqueued.job_id == CALLER_JOB_ID
-    body = json.loads(captured["body"])
-    assert body == {"job_id": CALLER_JOB_ID, **MANIFEST_KWARGS}
+    assert captured["body"] == f'{{"job_id":"{CALLER_JOB_ID}"}}'
 
 
 async def test_enqueue_scan_raises_on_http_error(
@@ -71,7 +58,7 @@ async def test_enqueue_scan_raises_on_http_error(
     _attach_mock_transport(scanner, httpx.MockTransport(handler))
     try:
         with pytest.raises(ScannerEnqueueError):
-            await scanner.enqueue_scan(job_id=CALLER_JOB_ID, **MANIFEST_KWARGS)
+            await scanner.enqueue_scan(job_id=CALLER_JOB_ID)
     finally:
         await scanner.close()
 
@@ -85,7 +72,7 @@ async def test_enqueue_scan_raises_on_transport_error(
     _attach_mock_transport(scanner, httpx.MockTransport(handler))
     try:
         with pytest.raises(ScannerEnqueueError):
-            await scanner.enqueue_scan(job_id=CALLER_JOB_ID, **MANIFEST_KWARGS)
+            await scanner.enqueue_scan(job_id=CALLER_JOB_ID)
     finally:
         await scanner.close()
 
@@ -99,7 +86,7 @@ async def test_enqueue_scan_raises_on_bad_body(
     _attach_mock_transport(scanner, httpx.MockTransport(handler))
     try:
         with pytest.raises(ScannerEnqueueError):
-            await scanner.enqueue_scan(job_id=CALLER_JOB_ID, **MANIFEST_KWARGS)
+            await scanner.enqueue_scan(job_id=CALLER_JOB_ID)
     finally:
         await scanner.close()
 
