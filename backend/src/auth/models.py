@@ -141,6 +141,15 @@ class UserSetting(Base):
     budget_alert_threshold_critical: Mapped[int] = mapped_column(
         Integer, nullable=False, default=DEFAULT_BUDGET_ALERT_CRITICAL_PCT
     )
+    budget_period_type: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="monthly", server_default="monthly"
+    )
+    budget_period_anchor: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True, default=None
+    )
+    budget_period_interval: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=1, server_default="1"
+    )
 
     # Relationships
     user: Mapped["AuthUser"] = relationship("AuthUser")

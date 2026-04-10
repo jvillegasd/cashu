@@ -489,6 +489,27 @@ function BudgetSection() {
     });
   }
 
+  function handlePeriodTypeChange(value: string) {
+    updateSettings.mutate({ budgetPeriodType: value as "monthly" | "weekly" | "biweekly" | "custom_days" }, {
+      onSuccess: () => showSaveToast(t("settings.saved.budget")),
+    });
+  }
+
+  function handlePeriodAnchorChange(value: string) {
+    updateSettings.mutate({ budgetPeriodAnchor: value || null }, {
+      onSuccess: () => showSaveToast(t("settings.saved.budget")),
+    });
+  }
+
+  function handlePeriodIntervalChange(value: string) {
+    const num = parseInt(value, 10);
+    if (num > 0) {
+      updateSettings.mutate({ budgetPeriodInterval: num }, {
+        onSuccess: () => showSaveToast(t("settings.saved.budget")),
+      });
+    }
+  }
+
   function handleAddCurrency(code: string) {
     if (settings.supportedCurrencies.includes(code)) return;
     const updated = [...settings.supportedCurrencies, code];
@@ -587,6 +608,52 @@ function BudgetSection() {
           <span className="material-symbols-outlined absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-on-surface-variant">expand_more</span>
         </div>
       </div>
+      {/* Budget Period */}
+      <div className="space-y-3">
+        <label className="block text-[10px] font-bold text-on-surface-variant uppercase tracking-widest">{t("settings.budget.periodType")}</label>
+        <div className="relative">
+          <select
+            value={settings.budgetPeriodType}
+            onChange={(e) => handlePeriodTypeChange(e.target.value)}
+            className={cn(inputClass, "appearance-none cursor-pointer")}
+          >
+            <option value="monthly">{t("settings.budget.periodMonthly")}</option>
+            <option value="weekly">{t("settings.budget.periodWeekly")}</option>
+            <option value="biweekly">{t("settings.budget.periodBiweekly")}</option>
+            <option value="custom_days">{t("settings.budget.periodCustom")}</option>
+          </select>
+          <span className="material-symbols-outlined absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-on-surface-variant">expand_more</span>
+        </div>
+        <p className="text-[10px] text-on-surface-variant">{t("settings.budget.periodHelp")}</p>
+      </div>
+      {settings.budgetPeriodType !== "monthly" && (
+        <>
+          <div className="space-y-3">
+            <label className="block text-[10px] font-bold text-on-surface-variant uppercase tracking-widest">{t("settings.budget.periodAnchor")}</label>
+            <input
+              type="date"
+              value={settings.budgetPeriodAnchor?.slice(0, 10) ?? ""}
+              onChange={(e) => handlePeriodAnchorChange(e.target.value)}
+              className={inputClass}
+            />
+            <p className="text-[10px] text-on-surface-variant">{t("settings.budget.periodAnchorHelp")}</p>
+          </div>
+          {settings.budgetPeriodType === "custom_days" && (
+            <div className="space-y-3">
+              <label className="block text-[10px] font-bold text-on-surface-variant uppercase tracking-widest">{t("settings.budget.periodInterval")}</label>
+              <input
+                type="number"
+                min={1}
+                max={365}
+                value={settings.budgetPeriodInterval}
+                onChange={(e) => handlePeriodIntervalChange(e.target.value)}
+                className={inputClass}
+              />
+              <p className="text-[10px] text-on-surface-variant">{t("settings.budget.periodIntervalHelp")}</p>
+            </div>
+          )}
+        </>
+      )}
     </div>
   );
 }

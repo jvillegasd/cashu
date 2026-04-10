@@ -124,6 +124,9 @@ export interface ApiUserSettings {
   notify_account_events: boolean;
   budget_alert_threshold_warning: number;
   budget_alert_threshold_critical: number;
+  budget_period_type: "monthly" | "weekly" | "biweekly" | "custom_days";
+  budget_period_anchor: string | null;
+  budget_period_interval: number;
 }
 
 export interface ApiNotification {

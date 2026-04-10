@@ -111,7 +111,17 @@
       "baseIncome": "Base Income",
       "baseIncomeExpected": "Expected income",
       "baseIncomeCurrent": "Current income activity",
-      "baseIncomeLarger": "Larger of expected or current"
+      "baseIncomeLarger": "Larger of expected or current",
+      "periodType": "Budget Period",
+      "periodMonthly": "Monthly",
+      "periodWeekly": "Weekly",
+      "periodBiweekly": "Bi-weekly",
+      "periodCustom": "Custom (days)",
+      "periodHelp": "How often your budget resets. Choose a period that matches your pay cycle.",
+      "periodAnchor": "Start Date",
+      "periodAnchorHelp": "The date your budget cycles are counted from (e.g. your first payday).",
+      "periodInterval": "Interval (days)",
+      "periodIntervalHelp": "Number of days per budget cycle."
     }
   },
   "emailVerification": {

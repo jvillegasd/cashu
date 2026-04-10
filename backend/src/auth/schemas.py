@@ -267,6 +267,15 @@ class UserSettingOut(Schema):
         default=DEFAULT_BUDGET_ALERT_CRITICAL_PCT,
         description="Budget utilization critical threshold (%)",
     )
+    budget_period_type: str = Field(
+        default="monthly", description="Budget period type (monthly, weekly, biweekly, custom_days)"
+    )
+    budget_period_anchor: str | None = Field(
+        default=None, description="Anchor date for period calculation (ISO 8601)"
+    )
+    budget_period_interval: int = Field(
+        default=1, description="Period interval multiplier"
+    )
 
 
 class UserSettingUpdateIn(Schema):
@@ -314,6 +323,15 @@ class UserSettingUpdateIn(Schema):
         ge=1,
         le=200,
         description="Budget utilization critical threshold (%)",
+    )
+    budget_period_type: str | None = Field(
+        default=None, description="Budget period type"
+    )
+    budget_period_anchor: str | None = Field(
+        default=None, description="Anchor date for period calculation"
+    )
+    budget_period_interval: int | None = Field(
+        default=None, ge=1, le=365, description="Period interval multiplier"
     )
 
     @field_validator("language", mode="after")

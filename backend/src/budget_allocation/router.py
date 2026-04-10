@@ -119,6 +119,48 @@ async def get_month_activity(
 
 
 @router.get(
+    "/periods",
+    dependencies=[require_read_budget],
+)
+async def list_budget_periods(
+    uow: TenantableUnitOfWorkDependency,
+    year: int = Query(..., description="Year to list periods for"),
+):
+    """Return all budget period boundaries for a given year."""
+    from src.budget_allocation.periods import list_periods_for_year
+
+    # Get user's period settings
+    user_setting = None
+    try:
+        user_id = None
+        if hasattr(uow, "_user_id"):
+            user_id = uow._user_id  # noqa: SLF001
+        if user_id:
+            user_setting = await uow.user_settings.get_by_user_id(user_id)
+    except Exception:
+        pass
+
+    period_type = "monthly"
+    anchor = None
+    interval = 1
+    if user_setting:
+        period_type = user_setting.budget_period_type or "monthly"
+        if user_setting.budget_period_anchor:
+            anchor = user_setting.budget_period_anchor.date() if hasattr(user_setting.budget_period_anchor, "date") else user_setting.budget_period_anchor
+        interval = user_setting.budget_period_interval or 1
+
+    from datetime import date as date_type
+
+    anchor_date = anchor if isinstance(anchor, date_type) else None
+
+    periods = list_periods_for_year(year, period_type, anchor_date, interval)
+    return [
+        {"period_start": s.isoformat(), "period_end": e.isoformat()}
+        for s, e in periods
+    ]
+
+
+@router.get(
     "/suggestions",
     response_model=BudgetSuggestionsOut,
     dependencies=[require_read_budget],

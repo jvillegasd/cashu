@@ -18,6 +18,9 @@ function toUserSettings(data: ApiUserSettings): UserSettings {
     notifyAccountEvents: data.notify_account_events,
     budgetAlertThresholdWarning: data.budget_alert_threshold_warning,
     budgetAlertThresholdCritical: data.budget_alert_threshold_critical,
+    budgetPeriodType: data.budget_period_type ?? "monthly",
+    budgetPeriodAnchor: data.budget_period_anchor ?? null,
+    budgetPeriodInterval: data.budget_period_interval ?? 1,
   };
 }
 
@@ -38,6 +41,9 @@ function toApiPayload(
   if (data.notifyAccountEvents !== undefined) payload.notify_account_events = data.notifyAccountEvents;
   if (data.budgetAlertThresholdWarning !== undefined) payload.budget_alert_threshold_warning = data.budgetAlertThresholdWarning;
   if (data.budgetAlertThresholdCritical !== undefined) payload.budget_alert_threshold_critical = data.budgetAlertThresholdCritical;
+  if (data.budgetPeriodType !== undefined) payload.budget_period_type = data.budgetPeriodType;
+  if (data.budgetPeriodAnchor !== undefined) payload.budget_period_anchor = data.budgetPeriodAnchor;
+  if (data.budgetPeriodInterval !== undefined) payload.budget_period_interval = data.budgetPeriodInterval;
   return payload as Partial<ApiUserSettings>;
 }
 
