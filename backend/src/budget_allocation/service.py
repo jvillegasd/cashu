@@ -12,6 +12,7 @@ from src.budget_allocation.schemas import (
     BudgetSummaryOut,
     BudgetSummaryTotals,
 )
+from src.category.constants import RolloverType
 from src.interfaces import IUnitOfWork
 
 
@@ -25,6 +26,84 @@ async def compute_activity(
     return await uow.transactions.sum_by_categories_in_month(
         month, category_ids, primary_currency=primary_currency
     )
+
+
+def _next_month(d: date) -> date:
+    """Return the first day of the month after ``d``."""
+    if d.month == 12:
+        return date(d.year + 1, 1, 1)
+    return date(d.year, d.month + 1, 1)
+
+
+async def _compute_carryover_for_categories(
+    uow: IUnitOfWork,
+    month: date,
+    categories: list[dict[str, Any]],
+) -> dict[int, float]:
+    """Compute carryover amounts for categories with rollover enabled.
+
+    Walks forward from each category's ``rollover_start_month`` to the month
+    before ``month``, accumulating ``available = budgeted + activity +
+    prev_carryover`` per month. The final accumulated available becomes
+    the carryover into ``month``.
+
+    Returns ``{category_id: carryover_amount}``.
+    """
+    rollover_cats = [
+        c
+        for c in categories
+        if c.get("rollover_type", RolloverType.NONE) != RolloverType.NONE
+        and c.get("rollover_start_month") is not None
+        and c["rollover_start_month"] < month
+        and not c.get("is_income", False)
+    ]
+
+    if not rollover_cats:
+        return {}
+
+    # Find the earliest start month across all rollover categories
+    earliest_start = min(c["rollover_start_month"] for c in rollover_cats)
+
+    # Build list of months from earliest_start to the month before `month`
+    months: list[date] = []
+    cursor = earliest_start
+    while cursor < month:
+        months.append(cursor)
+        cursor = _next_month(cursor)
+
+    if not months:
+        return {}
+
+    rollover_cat_ids = [c["category_id"] for c in rollover_cats]
+
+    # Batch-fetch budgeted amounts and activity for all relevant months
+    budgeted_by_month: dict[date, dict[int, float]] = {}
+    activity_by_month: dict[date, dict[int, float]] = {}
+
+    for m in months:
+        budgeted_by_month[m] = await uow.budgets.get_budgeted_by_category(m)
+        activity_by_month[m] = await uow.transactions.sum_by_categories_in_month(
+            m, rollover_cat_ids
+        )
+
+    # Compute carryover iteratively for each category
+    carryover: dict[int, float] = {}
+    for cat in rollover_cats:
+        cid = cat["category_id"]
+        start = cat["rollover_start_month"]
+        accumulated = 0.0
+
+        for m in months:
+            if m < start:
+                continue
+            budgeted = budgeted_by_month.get(m, {}).get(cid, 0)
+            activity = activity_by_month.get(m, {}).get(cid, 0)
+            available = budgeted + activity + accumulated
+            accumulated = available
+
+        carryover[cid] = accumulated
+
+    return carryover
 
 
 async def get_budget_summary(
@@ -46,6 +125,8 @@ async def get_budget_summary(
                     "group_id": g.id,
                     "group_name": g.name,
                     "is_income": g.treat_as_income or c.treat_as_income,
+                    "rollover_type": c.rollover_type,
+                    "rollover_start_month": c.rollover_start_month,
                 }
             )
 
@@ -59,51 +140,55 @@ async def get_budget_summary(
                 "group_id": None,
                 "group_name": None,
                 "is_income": c.treat_as_income,
+                "rollover_type": c.rollover_type,
+                "rollover_start_month": c.rollover_start_month,
             }
         )
 
     category_ids = [c["category_id"] for c in all_categories]
 
     # 2. Get budgets for this month
-    from src.constants import BRACKET_OPERATORS
-    from src.pagination import PaginationParams
-    from src.schemas import QueryFilter
+    budget_by_cat = await uow.budgets.get_budgeted_by_category(month)
 
-    month_filter = [
-        QueryFilter(
-            field_name="month",
-            operation=BRACKET_OPERATORS["[eq]"],
-            value=month,
-        )
-    ]
-    budgets = await uow.budgets.find_all(
-        filters=month_filter,
-        sort_by="category_id",
-        pagination=PaginationParams(page=1, page_size=100),
-    )
-    budget_by_cat: dict[int, tuple[int, float]] = {}
-    for b in budgets.items:
-        budget_by_cat[b.category_id] = (b.id, float(b.budgeted))
+    budget_id_by_cat = await uow.budgets.get_budget_ids_by_category(month)
 
     # 3. Get activity split by recurring vs other
     recurring_map, other_map = await uow.transactions.sum_by_categories_in_month_split(
         month, category_ids, primary_currency=primary_currency
     )
 
-    # 4. Build per-category summaries
+    # 4. Compute carryover for categories with rollover enabled
+    carryover_map = await _compute_carryover_for_categories(
+        uow, month, all_categories
+    )
+
+    # 5. Build per-category summaries
     categories: list[BudgetSummaryCategory] = []
     inflow_totals = BudgetSummaryTotals()
     outflow_totals = BudgetSummaryTotals()
+    general_pool_carryover = 0.0
 
     for cat in all_categories:
         cid = cat["category_id"]
-        budget_entry = budget_by_cat.get(cid)
-        budget_id = budget_entry[0] if budget_entry else None
-        budgeted = budget_entry[1] if budget_entry else 0
+        budget_id = budget_id_by_cat.get(cid)
+        budgeted = budget_by_cat.get(cid, 0)
         recurring_activity = recurring_map.get(cid, 0)
         other_activity = other_map.get(cid, 0)
         activity = recurring_activity + other_activity
-        available = budgeted + activity
+        rollover_type = cat.get("rollover_type", RolloverType.NONE)
+
+        # Compute carryover contribution
+        raw_carryover = carryover_map.get(cid, 0)
+
+        if rollover_type == RolloverType.SAME_CATEGORY:
+            carryover = raw_carryover
+        elif rollover_type == RolloverType.GENERAL_POOL:
+            general_pool_carryover += raw_carryover
+            carryover = 0.0
+        else:
+            carryover = 0.0
+
+        available = budgeted + activity + carryover
 
         cat_summary = BudgetSummaryCategory(
             category=BudgetSummaryCategoryInfo(
@@ -118,6 +203,7 @@ async def get_budget_summary(
                 budgeted=budgeted,
                 activity=activity,
                 available=available,
+                carryover=carryover,
                 recurring_activity=recurring_activity,
                 other_activity=other_activity,
             ),
@@ -129,6 +215,7 @@ async def get_budget_summary(
         totals.budgeted += budgeted
         totals.activity += activity
         totals.available += available
+        totals.carryover += carryover
         totals.recurring_activity += recurring_activity
         totals.other_activity += other_activity
 
@@ -136,6 +223,7 @@ async def get_budget_summary(
         month=month,
         totals={"inflow": inflow_totals, "outflow": outflow_totals},
         categories=categories,
+        general_pool_carryover=general_pool_carryover,
     )
 
 

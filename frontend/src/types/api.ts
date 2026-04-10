@@ -47,6 +47,8 @@ export interface ApiCategory {
   treat_as_income: boolean;
   hidden: boolean;
   category_group_id: number | null;
+  rollover_type: "none" | "same_category" | "general_pool";
+  rollover_start_month: string | null;
   created_at: string;
   updated_at: string | null;
 }
@@ -156,6 +158,7 @@ export interface ApiBudgetSummaryTotals {
   budgeted: number;
   activity: number;
   available: number;
+  carryover: number;
   recurring_activity: number;
   other_activity: number;
 }
@@ -173,6 +176,7 @@ export interface ApiBudgetSummaryCategoryTotals {
   budgeted: number;
   activity: number;
   available: number;
+  carryover: number;
   recurring_activity: number;
   other_activity: number;
 }
@@ -189,6 +193,7 @@ export interface ApiBudgetSummary {
     outflow: ApiBudgetSummaryTotals;
   };
   categories: ApiBudgetSummaryCategory[];
+  general_pool_carryover: number;
 }
 
 export interface ApiImportRowError {

@@ -47,6 +47,7 @@ export function useBudgetsForDisplay(month: string, baseIncome: BaseIncome = "ex
         budgeted: entry.totals.budgeted,
         activity: entry.totals.activity,
         available,
+        carryover: entry.totals.carryover ?? 0,
       };
 
       const groupName = entry.category.group_name ?? "Other";
@@ -60,6 +61,7 @@ export function useBudgetsForDisplay(month: string, baseIncome: BaseIncome = "ex
     return {
       budgetInflow: toGroups(inflowMap),
       budgetOutflow: toGroups(outflowMap),
+      generalPoolCarryover: summary.general_pool_carryover ?? 0,
     };
   }, [summary, baseIncome]);
 

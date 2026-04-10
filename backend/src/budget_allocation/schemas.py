@@ -29,6 +29,7 @@ class BudgetSummaryTotals(Schema):
     budgeted: float = 0
     activity: float = 0
     available: float = 0
+    carryover: float = 0
     recurring_activity: float = 0
     other_activity: float = 0
 
@@ -50,6 +51,7 @@ class BudgetSummaryCategoryTotals(Schema):
     budgeted: float = 0
     activity: float = 0
     available: float = 0
+    carryover: float = 0
     recurring_activity: float = 0
     other_activity: float = 0
 
@@ -67,6 +69,7 @@ class BudgetSummaryOut(Schema):
     month: date
     totals: dict[str, BudgetSummaryTotals]
     categories: list[BudgetSummaryCategory]
+    general_pool_carryover: float = 0
 
 
 class BudgetOut(Schema):

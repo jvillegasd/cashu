@@ -69,6 +69,7 @@ export interface BudgetRow {
   budgeted: number;
   activity: number;
   available: number;
+  carryover: number;
 }
 
 export interface BudgetGroup {
@@ -105,12 +106,16 @@ export interface RecurrentTransaction {
   cycles: RecurrentCycle[];
 }
 
+export type RolloverType = "none" | "same_category" | "general_pool";
+
 export interface Category {
   id: number;
   name: string;
   description: string;
   treatAsIncome: boolean;
   hidden: boolean;
+  rolloverType: RolloverType;
+  rolloverStartMonth: string | null;
 }
 
 export interface CategoryGroup {

@@ -68,6 +68,8 @@ export function CategorySheet({ open, onOpenChange, category, readOnly = false }
   const [groupId, setGroupId] = useState<string>(parentGroup ? String(parentGroup.id) : "");
   const [ownTreatAsIncome, setOwnTreatAsIncome] = useState(category?.treatAsIncome ?? false);
   const [ownHidden, setOwnHidden] = useState(category?.hidden ?? false);
+  const [rolloverType, setRolloverType] = useState(category?.rolloverType ?? "none");
+  const [rolloverStartMonth, setRolloverStartMonth] = useState(category?.rolloverStartMonth ?? "");
   const [error, setError] = useState("");
 
   const selectedGroup = categoryGroups.find((g: CategoryGroup) => String(g.id) === groupId);
@@ -87,6 +89,8 @@ export function CategorySheet({ open, onOpenChange, category, readOnly = false }
       treat_as_income: selectedGroup ? selectedGroup.treatAsIncome : ownTreatAsIncome,
       hidden: selectedGroup ? selectedGroup.hidden : ownHidden,
       category_group_id: groupId ? Number(groupId) : null,
+      rollover_type: rolloverType,
+      rollover_start_month: rolloverType !== "none" && rolloverStartMonth ? rolloverStartMonth : null,
     };
     const callbacks = {
       onSuccess: () => {
@@ -220,6 +224,52 @@ export function CategorySheet({ open, onOpenChange, category, readOnly = false }
                   <div className={cn("absolute top-1 left-1 w-4 h-4 rounded-full transition-transform duration-200 ease-in-out", ownHidden ? "translate-x-[18px] bg-on-primary" : "translate-x-0 bg-on-surface-variant")} />
                 </button>
               </div>
+
+              {/* Rollover Settings */}
+              {!ownTreatAsIncome && (
+                <div className="border-t border-outline-variant/15 pt-4 space-y-4">
+                  <div className="space-y-2">
+                    <label className="text-xs font-bold text-on-surface-variant uppercase tracking-widest">
+                      {t("categories.sheet.rolloverType")}
+                    </label>
+                    <div className="relative">
+                      <select
+                        value={rolloverType}
+                        onChange={(e) => setRolloverType(e.target.value as "none" | "same_category" | "general_pool")}
+                        className={cn(inputClass, "appearance-none cursor-pointer", isReadOnly && "opacity-70 cursor-not-allowed")}
+                        disabled={isReadOnly}
+                      >
+                        <option value="none">{t("categories.sheet.rolloverNone")}</option>
+                        <option value="same_category">{t("categories.sheet.rolloverSameCategory")}</option>
+                        <option value="general_pool">{t("categories.sheet.rolloverGeneralPool")}</option>
+                      </select>
+                      <span className="material-symbols-outlined absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-on-surface-variant text-sm">expand_more</span>
+                    </div>
+                    <p className="text-[10px] text-on-surface-variant">
+                      {rolloverType === "none" && t("categories.sheet.rolloverNoneHelp")}
+                      {rolloverType === "same_category" && t("categories.sheet.rolloverSameCategoryHelp")}
+                      {rolloverType === "general_pool" && t("categories.sheet.rolloverGeneralPoolHelp")}
+                    </p>
+                  </div>
+                  {rolloverType !== "none" && (
+                    <div className="space-y-2">
+                      <label className="text-xs font-bold text-on-surface-variant uppercase tracking-widest">
+                        {t("categories.sheet.rolloverStartMonth")}
+                      </label>
+                      <input
+                        type="month"
+                        value={rolloverStartMonth ? rolloverStartMonth.slice(0, 7) : ""}
+                        onChange={(e) => setRolloverStartMonth(e.target.value ? `${e.target.value}-01` : "")}
+                        className={cn(inputClass, isReadOnly && "opacity-70 cursor-not-allowed")}
+                        disabled={isReadOnly}
+                      />
+                      <p className="text-[10px] text-on-surface-variant">
+                        {t("categories.sheet.rolloverStartMonthHelp")}
+                      </p>
+                    </div>
+                  )}
+                </div>
+              )}
             </>
           )}
         </div>
