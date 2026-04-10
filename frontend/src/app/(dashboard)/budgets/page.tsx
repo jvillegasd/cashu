@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { addMonths, subMonths, startOfMonth, format } from "date-fns";
 import type { BudgetGroup } from "@/types";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { useBudgetsForDisplay, useCopyBudget, useCreateBudget, useUpdateBudget, useClearBudgets } from "@/hooks/use-budgets";
+import { useBudgetsForDisplay, useCopyBudget, useCreateBudget, useUpdateBudget, useClearBudgets, useMoveBudget } from "@/hooks/use-budgets";
 import { useSettings } from "@/providers/user-settings-provider";
 import { usePermissions } from "@/hooks/use-permissions";
 
@@ -151,6 +151,143 @@ function ClearPeriodDialog({ open, onOpenChange, currentMonth }: { open: boolean
               {t("budgets.clearPeriod")}
             </button>
           </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/* ─── Move Money Dialog ─── */
+function MoveMoneyDialog({
+  open,
+  onOpenChange,
+  currentMonth,
+  outflowGroups,
+}: {
+  open: boolean;
+  onOpenChange: (v: boolean) => void;
+  currentMonth: Date;
+  outflowGroups: BudgetGroup[];
+}) {
+  const { t } = useTranslation();
+  const moveBudget = useMoveBudget();
+  const [fromCatId, setFromCatId] = useState("");
+  const [toCatId, setToCatId] = useState("");
+  const [amount, setAmount] = useState("");
+
+  const allRows = outflowGroups.flatMap((g) => g.rows);
+  const fromRow = allRows.find((r) => String(r.categoryId) === fromCatId);
+  const toRow = allRows.find((r) => String(r.categoryId) === toCatId);
+  const parsedAmount = parseFloat(amount) || 0;
+  const canSubmit = fromCatId && toCatId && fromCatId !== toCatId && parsedAmount > 0;
+
+  function handleMove() {
+    if (!canSubmit) return;
+    moveBudget.mutate(
+      {
+        month: format(currentMonth, "yyyy-MM-dd"),
+        from_category_id: Number(fromCatId),
+        to_category_id: Number(toCatId),
+        amount: parsedAmount,
+      },
+      {
+        onSuccess: () => {
+          onOpenChange(false);
+          showSuccessToast(
+            t("budgets.moneyMoved"),
+            t("budgets.movedAmount", { amount: formatCurrency(parsedAmount) }),
+          );
+          setFromCatId("");
+          setToCatId("");
+          setAmount("");
+        },
+      },
+    );
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="bg-surface-container-lowest rounded-xl max-w-md p-0 border-none shadow-ambient">
+        <div className="p-8 space-y-6">
+          <div>
+            <h2 className="text-xl font-bold text-on-surface mb-1">{t("budgets.moveMoneyTitle")}</h2>
+            <p className="text-sm text-on-surface-variant">{t("budgets.moveMoneyDescription")}</p>
+          </div>
+
+          <div className="space-y-2">
+            <label className="text-xs font-bold text-on-surface-variant uppercase tracking-widest">{t("budgets.moveFrom")}</label>
+            <div className="relative">
+              <select
+                value={fromCatId}
+                onChange={(e) => setFromCatId(e.target.value)}
+                className="w-full bg-surface-container-low border-none rounded-lg p-4 text-sm text-on-surface focus:ring-2 focus:ring-primary-container/10 outline-none appearance-none cursor-pointer"
+              >
+                <option value="">{t("budgets.selectCategory")}</option>
+                {allRows.filter((r) => r.available > 0).map((r) => (
+                  <option key={r.categoryId} value={String(r.categoryId)}>
+                    {r.category} ({formatCurrency(r.available)} {t("budgets.available").toLowerCase()})
+                  </option>
+                ))}
+              </select>
+              <span className="material-symbols-outlined absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-on-surface-variant text-sm">expand_more</span>
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <label className="text-xs font-bold text-on-surface-variant uppercase tracking-widest">{t("budgets.moveTo")}</label>
+            <div className="relative">
+              <select
+                value={toCatId}
+                onChange={(e) => setToCatId(e.target.value)}
+                className="w-full bg-surface-container-low border-none rounded-lg p-4 text-sm text-on-surface focus:ring-2 focus:ring-primary-container/10 outline-none appearance-none cursor-pointer"
+              >
+                <option value="">{t("budgets.selectCategory")}</option>
+                {allRows.filter((r) => String(r.categoryId) !== fromCatId).map((r) => (
+                  <option key={r.categoryId} value={String(r.categoryId)}>
+                    {r.category} ({formatCurrency(r.available)} {t("budgets.available").toLowerCase()})
+                  </option>
+                ))}
+              </select>
+              <span className="material-symbols-outlined absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-on-surface-variant text-sm">expand_more</span>
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <label className="text-xs font-bold text-on-surface-variant uppercase tracking-widest">{t("budgets.amount")}</label>
+            <input
+              type="text"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))}
+              placeholder="0.00"
+              className="w-full bg-surface-container-low border-none rounded-lg p-4 text-sm text-on-surface focus:ring-2 focus:ring-primary-container/10 outline-none"
+            />
+          </div>
+
+          {fromRow && toRow && parsedAmount > 0 && (
+            <div className="bg-surface-container-low rounded-lg p-4 space-y-2 text-sm">
+              <div className="flex justify-between">
+                <span className="text-on-surface-variant">{fromRow.category}</span>
+                <span className="font-bold text-on-surface">{formatCurrency(fromRow.available)} → {formatCurrency(fromRow.available - parsedAmount)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-on-surface-variant">{toRow.category}</span>
+                <span className="font-bold text-on-surface">{formatCurrency(toRow.available)} → {formatCurrency(toRow.available + parsedAmount)}</span>
+              </div>
+            </div>
+          )}
+
+          <button
+            onClick={handleMove}
+            disabled={!canSubmit}
+            className={cn(
+              "w-full py-3 text-sm font-bold rounded-lg transition-all active:scale-[0.98]",
+              canSubmit
+                ? "bg-primary-container text-on-primary hover:opacity-90 shadow-sm"
+                : "bg-surface-dim text-on-surface-variant/40 cursor-not-allowed"
+            )}
+          >
+            {t("budgets.moveMoneyAction")}
+          </button>
         </div>
       </DialogContent>
     </Dialog>
@@ -358,6 +495,7 @@ export default function BudgetsPage() {
   const [month, setMonth] = useState(() => startOfMonth(new Date()));
   const [copyOpen, setCopyOpen] = useState(false);
   const [clearOpen, setClearOpen] = useState(false);
+  const [moveOpen, setMoveOpen] = useState(false);
 
   const monthStr = format(month, "yyyy-MM-dd");
   const { settings } = useSettings();
@@ -487,8 +625,17 @@ export default function BudgetsPage() {
           </div>
 
           {/* Action Buttons */}
-          {(canCreateBudget || canDeleteBudget) && (
+          {(canCreateBudget || canUpdateBudget || canDeleteBudget) && (
             <div className="flex flex-col gap-3">
+              {canEditBudget && (
+                <button
+                  onClick={() => setMoveOpen(true)}
+                  className="flex items-center justify-center gap-2 px-4 py-3 rounded-lg bg-surface-container-lowest text-on-surface font-semibold text-sm hover:bg-surface-container-low transition-colors shadow-ambient"
+                >
+                  <span className="material-symbols-outlined text-lg">swap_horiz</span>
+                  {t("budgets.moveMoney")}
+                </button>
+              )}
               {canCreateBudget && (
                 <button
                   onClick={() => setCopyOpen(true)}
@@ -515,6 +662,7 @@ export default function BudgetsPage() {
       {/* Modals */}
       <CopyBudgetDialog open={copyOpen} onOpenChange={setCopyOpen} currentMonth={month} />
       <ClearPeriodDialog open={clearOpen} onOpenChange={setClearOpen} currentMonth={month} />
+      <MoveMoneyDialog open={moveOpen} onOpenChange={setMoveOpen} currentMonth={month} outflowGroups={budgetOutflow} />
     </div>
   );
 }

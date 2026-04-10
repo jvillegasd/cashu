@@ -225,6 +225,51 @@ async def get_budget_summary(
     )
 
 
+async def move_budget(
+    month: date,
+    from_category_id: int,
+    to_category_id: int,
+    amount: float,
+    uow: IUnitOfWork,
+) -> tuple[float, float]:
+    """Move budget between two categories by adjusting their budgeted amounts.
+
+    Decreases ``budgeted`` on the source and increases it on the target.
+    Creates budget records via upsert if they don't exist yet.
+
+    Returns ``(from_new_budgeted, to_new_budgeted)``.
+    """
+    # Upsert source: decrease budgeted
+    from_budget = await uow.budgets.find_by_month_and_category(
+        month, from_category_id
+    )
+    from_old = float(from_budget.budgeted) if from_budget else 0
+    from_new = from_old - amount
+
+    if from_budget:
+        await uow.budgets.update_by_id(from_budget.id, budgeted=from_new)
+    else:
+        await uow.budgets.create(
+            month=month, budgeted=from_new, category_id=from_category_id
+        )
+
+    # Upsert target: increase budgeted
+    to_budget = await uow.budgets.find_by_month_and_category(
+        month, to_category_id
+    )
+    to_old = float(to_budget.budgeted) if to_budget else 0
+    to_new = to_old + amount
+
+    if to_budget:
+        await uow.budgets.update_by_id(to_budget.id, budgeted=to_new)
+    else:
+        await uow.budgets.create(
+            month=month, budgeted=to_new, category_id=to_category_id
+        )
+
+    return from_new, to_new
+
+
 async def copy_budget(data: BudgetCopyIn, uow: IUnitOfWork) -> List[Budget]:
     """Copy budget values from one month to another using bulk INSERT...SELECT.
 

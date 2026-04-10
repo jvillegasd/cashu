@@ -72,6 +72,25 @@ class BudgetSummaryOut(Schema):
     general_pool_carryover: float = 0
 
 
+class BudgetMoveIn(Schema):
+    """Move available budget between two outflow categories."""
+
+    month: date
+    from_category_id: int
+    to_category_id: int
+    amount: float = Field(gt=0, description="Amount to move (must be positive)")
+
+
+class BudgetMoveOut(Schema):
+    """Result of a budget move operation."""
+
+    from_category_id: int
+    from_new_budgeted: float
+    to_category_id: int
+    to_new_budgeted: float
+    amount_moved: float
+
+
 class BudgetOut(Schema):
     id: int
     month: date

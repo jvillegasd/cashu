@@ -12,6 +12,8 @@ from src.auth.schemas import UserOut
 from src.budget_allocation.schemas import (
     BudgetCopyIn,
     BudgetCreateIn,
+    BudgetMoveIn,
+    BudgetMoveOut,
     BudgetOut,
     BudgetSummaryOut,
     BudgetUpdateIn,
@@ -200,6 +202,58 @@ async def update_budget(
     out = BudgetOut.model_validate(budget, from_attributes=True)
     out.activity = activity_map.get(budget.category_id, 0)
     return out
+
+
+@router.post(
+    "/move",
+    response_model=BudgetMoveOut,
+    dependencies=[require_update_budget],
+)
+async def move_budget_endpoint(
+    data: BudgetMoveIn,
+    uow: TenantableUnitOfWorkDependency,
+    audit: AuditContextDependency,
+):
+    """Move available budget from one category to another."""
+    from src.budget_allocation import service
+
+    if data.from_category_id == data.to_category_id:
+        from fastapi import HTTPException
+
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Source and target categories must be different.",
+        )
+
+    from_new, to_new = await service.move_budget(
+        month=data.month,
+        from_category_id=data.from_category_id,
+        to_category_id=data.to_category_id,
+        amount=data.amount,
+        uow=uow,
+    )
+    await log_audit_event(
+        uow,
+        audit.event(
+            action=AuditAction.BUDGET_UPDATED,
+            resource_type=AuditResource.BUDGET,
+            resource_id=None,
+            details={
+                "action": "move",
+                "month": data.month.isoformat(),
+                "from_category_id": data.from_category_id,
+                "to_category_id": data.to_category_id,
+                "amount": str(data.amount),
+            },
+        ),
+    )
+    return BudgetMoveOut(
+        from_category_id=data.from_category_id,
+        from_new_budgeted=from_new,
+        to_category_id=data.to_category_id,
+        to_new_budgeted=to_new,
+        amount_moved=data.amount,
+    )
 
 
 @router.post(

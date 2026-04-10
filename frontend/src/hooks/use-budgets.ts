@@ -108,6 +108,19 @@ export function useCopyBudget() {
   });
 }
 
+export function useMoveBudget() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (data: {
+      month: string;
+      from_category_id: number;
+      to_category_id: number;
+      amount: number;
+    }) => apiClient.post<unknown>("/budgets/move", data),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["budgets"] }),
+  });
+}
+
 export function useDeleteBudget() {
   const qc = useQueryClient();
   return useMutation({

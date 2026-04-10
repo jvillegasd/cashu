@@ -617,7 +617,17 @@
     "clearedMessage": "All values for {{month}} have been reset",
     "mustBeGte": "Must be ≥",
     "sumOfCategories": "(sum of categories)",
-    "groupBudgetTooltip": "Group budget must be ≥ sum of categories"
+    "groupBudgetTooltip": "Group budget must be ≥ sum of categories",
+    "moveMoney": "Move money",
+    "moveMoneyTitle": "Move Money",
+    "moveMoneyDescription": "Redistribute available funds between categories without changing your total budget.",
+    "moveFrom": "From Category",
+    "moveTo": "To Category",
+    "amount": "Amount",
+    "selectCategory": "Select a category",
+    "moveMoneyAction": "Move Money",
+    "moneyMoved": "Money Moved",
+    "movedAmount": "{{amount}} redistributed successfully"
   },
   "theme": {
     "light": "Light",
