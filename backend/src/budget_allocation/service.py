@@ -6,6 +6,7 @@ from typing import Any, List
 from src.budget_allocation.models import Budget
 from src.budget_allocation.schemas import (
     BudgetCopyIn,
+    BudgetSuggestionsOut,
     BudgetSummaryCategory,
     BudgetSummaryCategoryInfo,
     BudgetSummaryCategoryTotals,
@@ -365,6 +366,67 @@ async def move_budget(
         )
 
     return from_new, to_new
+
+
+async def get_budget_suggestions(
+    month: date, category_id: int, uow: IUnitOfWork
+) -> BudgetSuggestionsOut:
+    """Compute contextual suggestions for setting a budget amount."""
+    # Previous month data
+    prev_month = date(month.year, month.month - 1, 1) if month.month > 1 else date(
+        month.year - 1, 12, 1
+    )
+
+    prev_budget = await uow.budgets.find_by_month_and_category(prev_month, category_id)
+    prev_budgeted = float(prev_budget.budgeted) if prev_budget else None
+
+    prev_activity_map = await uow.transactions.sum_by_categories_in_month(
+        prev_month, [category_id]
+    )
+    prev_activity_raw = prev_activity_map.get(category_id)
+    prev_activity = abs(prev_activity_raw) if prev_activity_raw is not None else None
+
+    # 3-month average activity
+    activity_values: list[float] = []
+    cursor = prev_month
+    for _ in range(3):
+        act_map = await uow.transactions.sum_by_categories_in_month(
+            cursor, [category_id]
+        )
+        val = act_map.get(category_id)
+        if val is not None:
+            activity_values.append(abs(val))
+        if cursor.month == 1:
+            cursor = date(cursor.year - 1, 12, 1)
+        else:
+            cursor = date(cursor.year, cursor.month - 1, 1)
+
+    average_activity_3m = (
+        round(sum(activity_values) / len(activity_values), 2)
+        if activity_values
+        else None
+    )
+
+    # Recurring total for this category
+    recurring_map, _ = await uow.transactions.sum_by_categories_in_month_split(
+        month, [category_id]
+    )
+    recurring_raw = recurring_map.get(category_id)
+    recurring_total = abs(recurring_raw) if recurring_raw else None
+
+    # Left to budget: inflow available - total outflow budgeted
+    summary = await get_budget_summary(month, uow)
+    inflow_available = summary.totals.get("inflow", BudgetSummaryTotals()).available
+    outflow_budgeted = summary.totals.get("outflow", BudgetSummaryTotals()).budgeted
+    left_to_budget = inflow_available + outflow_budgeted  # outflow budgeted is positive
+
+    return BudgetSuggestionsOut(
+        previous_budgeted=prev_budgeted,
+        previous_activity=prev_activity,
+        average_activity_3m=average_activity_3m,
+        recurring_total=recurring_total,
+        left_to_budget=max(left_to_budget, 0),
+    )
 
 
 async def copy_budget(data: BudgetCopyIn, uow: IUnitOfWork) -> List[Budget]:

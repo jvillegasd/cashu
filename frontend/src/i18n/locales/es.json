@@ -627,7 +627,12 @@
     "selectCategory": "Selecciona una categoria",
     "moveMoneyAction": "Mover Dinero",
     "moneyMoved": "Dinero Movido",
-    "movedAmount": "{{amount}} redistribuido exitosamente"
+    "movedAmount": "{{amount}} redistribuido exitosamente",
+    "suggPrev": "prev",
+    "suggSpent": "gasto",
+    "suggAvg": "prom",
+    "suggRecur": "recur",
+    "suggLeft": "resto"
   },
   "theme": {
     "light": "Claro",

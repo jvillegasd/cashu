@@ -15,6 +15,7 @@ from src.budget_allocation.schemas import (
     BudgetMoveIn,
     BudgetMoveOut,
     BudgetOut,
+    BudgetSuggestionsOut,
     BudgetSummaryOut,
     BudgetUpdateIn,
 )
@@ -115,6 +116,22 @@ async def get_month_activity(
     return await compute_activity(
         uow, month, category_ids, primary_currency=settings.primary_currency
     )
+
+
+@router.get(
+    "/suggestions",
+    response_model=BudgetSuggestionsOut,
+    dependencies=[require_read_budget],
+)
+async def budget_suggestions(
+    uow: TenantableUnitOfWorkDependency,
+    month: date = Query(..., description="Month (yyyy-MM-dd)"),
+    category_id: int = Query(..., description="Category ID"),
+):
+    """Contextual suggestions for setting a budget amount."""
+    from src.budget_allocation.service import get_budget_suggestions
+
+    return await get_budget_suggestions(month, category_id, uow)
 
 
 @router.post(

@@ -627,7 +627,12 @@
     "selectCategory": "Select a category",
     "moveMoneyAction": "Move Money",
     "moneyMoved": "Money Moved",
-    "movedAmount": "{{amount}} redistributed successfully"
+    "movedAmount": "{{amount}} redistributed successfully",
+    "suggPrev": "prev",
+    "suggSpent": "spent",
+    "suggAvg": "avg",
+    "suggRecur": "recur",
+    "suggLeft": "left"
   },
   "theme": {
     "light": "Light",
