@@ -414,11 +414,18 @@ async def get_budget_suggestions(
     recurring_raw = recurring_map.get(category_id)
     recurring_total = abs(recurring_raw) if recurring_raw else None
 
-    # Left to budget: inflow available - total outflow budgeted
+    # Left to budget: income available minus what has already been assigned
+    # to outflow categories. Outflow ``budgeted`` values are stored positive
+    # in the DB (the amount earmarked), so this is a subtraction — not an
+    # addition. General-pool carryover is included on the inflow side since
+    # it represents unassigned money from previous periods (same logic the
+    # budget page sidebar uses for "Remaining to Assign").
     summary = await get_budget_summary(month, uow)
     inflow_available = summary.totals.get("inflow", BudgetSummaryTotals()).available
     outflow_budgeted = summary.totals.get("outflow", BudgetSummaryTotals()).budgeted
-    left_to_budget = inflow_available + outflow_budgeted  # outflow budgeted is positive
+    left_to_budget = (
+        inflow_available + summary.general_pool_carryover - outflow_budgeted
+    )
 
     return BudgetSuggestionsOut(
         previous_budgeted=prev_budgeted,
