@@ -225,6 +225,44 @@ async def get_budget_summary(
     )
 
 
+async def _compute_category_available(
+    uow: IUnitOfWork, month: date, category_id: int, rollover_type: str,
+    rollover_start_month: date | None, is_income: bool
+) -> float:
+    """Compute a single category's available balance for the given month.
+
+    Mirrors the same arithmetic ``get_budget_summary`` uses so the move
+    validation matches what the user sees in the UI: ``budgeted + activity
+    + same_category_carryover``. General-pool carryover is intentionally
+    excluded — it lives in the shared pool, not on the category itself.
+    """
+    budget = await uow.budgets.find_by_month_and_category(month, category_id)
+    budgeted = float(budget.budgeted) if budget else 0.0
+
+    activity_map = await uow.transactions.sum_by_categories_in_month(
+        month, [category_id]
+    )
+    activity = activity_map.get(category_id, 0.0)
+
+    carryover = 0.0
+    if rollover_type == RolloverType.SAME_CATEGORY:
+        carryover_map = await _compute_carryover_for_categories(
+            uow,
+            month,
+            [
+                {
+                    "category_id": category_id,
+                    "rollover_type": rollover_type,
+                    "rollover_start_month": rollover_start_month,
+                    "is_income": is_income,
+                }
+            ],
+        )
+        carryover = carryover_map.get(category_id, 0.0)
+
+    return budgeted + activity + carryover
+
+
 async def move_budget(
     month: date,
     from_category_id: int,
@@ -232,14 +270,73 @@ async def move_budget(
     amount: float,
     uow: IUnitOfWork,
 ) -> tuple[float, float]:
-    """Move budget between two categories by adjusting their budgeted amounts.
+    """Move budget between two outflow categories for a given month.
 
-    Decreases ``budgeted`` on the source and increases it on the target.
-    Creates budget records via upsert if they don't exist yet.
+    Validates both categories exist within the tenant, are not income,
+    and that the source has enough available balance to cover the move.
+    On success, decreases ``budgeted`` on the source and increases it on
+    the target, creating budget records via upsert as needed.
 
     Returns ``(from_new_budgeted, to_new_budgeted)``.
     """
-    # Upsert source: decrease budgeted
+    from fastapi import HTTPException, status
+
+    from src.exceptions import NotFound
+
+    # 1. Load both categories within tenant scope. ``get_by_id`` raises
+    # NotFound for missing or soft-deleted rows and the tenantable repo
+    # restricts to the current tenant.
+    try:
+        from_category = await uow.categories.get_by_id(from_category_id)
+    except NotFound:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Source category {from_category_id} not found.",
+        )
+    try:
+        to_category = await uow.categories.get_by_id(to_category_id)
+    except NotFound:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Target category {to_category_id} not found.",
+        )
+
+    # 2. Reject income categories (move only applies to outflow envelopes).
+    # Inherit the income flag from the group when the category is grouped.
+    def _is_income(cat: Any) -> bool:
+        if cat.treat_as_income:
+            return True
+        if cat.category_group is not None and cat.category_group.treat_as_income:
+            return True
+        return False
+
+    if _is_income(from_category) or _is_income(to_category):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Move is only supported between outflow categories.",
+        )
+
+    # 3. Compute source's current available and reject if it cannot cover
+    # the move. Available uses the same formula as the budget summary so
+    # the user sees a consistent balance.
+    from_available = await _compute_category_available(
+        uow,
+        month,
+        from_category_id,
+        from_category.rollover_type,
+        from_category.rollover_start_month,
+        _is_income(from_category),
+    )
+    if amount > from_available:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=(
+                f"Source category has ${from_available:.2f} available, "
+                f"cannot move ${amount:.2f}."
+            ),
+        )
+
+    # 4. Upsert source: decrease budgeted.
     from_budget = await uow.budgets.find_by_month_and_category(
         month, from_category_id
     )
@@ -253,7 +350,7 @@ async def move_budget(
             month=month, budgeted=from_new, category_id=from_category_id
         )
 
-    # Upsert target: increase budgeted
+    # 5. Upsert target: increase budgeted.
     to_budget = await uow.budgets.find_by_month_and_category(
         month, to_category_id
     )
