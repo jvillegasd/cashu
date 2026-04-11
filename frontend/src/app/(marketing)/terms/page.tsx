@@ -52,7 +52,7 @@ export default function TermsOfServicePage() {
               <h1 className="text-3xl font-extrabold tracking-tighter text-on-surface">Terms of Service</h1>
             </div>
             <p className="text-sm text-on-surface-variant">
-              Effective date: April 5, 2026 &middot; Version 1.0
+              Effective date: April 11, 2026 &middot; Version 1.2
             </p>
           </div>
 
@@ -61,7 +61,10 @@ export default function TermsOfServicePage() {
             <P>
               By creating an account or using Cashu, you agree to be bound by these Terms of Service
               (&quot;Terms&quot;). If you do not agree to these Terms, do not use the service.
-              These Terms apply to all users of the Cashu application.
+              These Terms apply to all users of the Cashu application. You must be at least 13 years
+              of age to use Cashu. If you are between 13 and the age of majority in your
+              jurisdiction, you may only use Cashu with the permission and supervision of a parent
+              or legal guardian.
             </P>
           </Section>
 
@@ -107,11 +110,11 @@ export default function TermsOfServicePage() {
             <P>You agree to use Cashu only for lawful purposes. You must not:</P>
             <List items={[
               "Use the service for any illegal or fraudulent activity",
-              "Attempt to gain unauthorized access to other users' data or workspaces",
+              "Attempt to gain unauthorized access to other users\u2019 data or workspaces",
               "Use automated tools, bots, or scrapers to access the service",
               "Attempt to reverse-engineer, decompile, or disassemble the application",
               "Interfere with or disrupt the service, servers, or networks",
-              "Upload malicious files or content through the CSV import feature",
+              "Upload malicious files or content through the CSV import or attachment features",
               "Circumvent rate limiting or other security measures",
               "Create multiple accounts to abuse free-tier limits or circumvent restrictions",
             ]} />
@@ -180,6 +183,13 @@ export default function TermsOfServicePage() {
               You may not copy, modify, distribute, or create derivative works of the application
               without prior written consent.
             </P>
+
+            <h3 className="text-sm font-semibold text-on-surface mt-4">Feedback</h3>
+            <P>
+              If you provide feedback, suggestions, or ideas about the service, such feedback is
+              non-confidential and we may freely use it to improve Cashu without any obligation
+              or compensation to you.
+            </P>
           </Section>
 
           {/* Service Availability */}
@@ -190,6 +200,14 @@ export default function TermsOfServicePage() {
               "We may modify, suspend, or discontinue features with reasonable notice when possible.",
               "We are not liable for any data loss resulting from service interruptions. We recommend exporting your data periodically.",
             ]} />
+
+            <h3 className="text-sm font-semibold text-on-surface mt-4">Modifications to the Service</h3>
+            <P>
+              We reserve the right to modify, update, or discontinue any part of the service at any
+              time. For material changes that significantly affect your use of Cashu, we will
+              provide reasonable advance notice through the application or via email. Your continued
+              use of the service after such changes constitutes acceptance.
+            </P>
           </Section>
 
           {/* Termination */}
@@ -223,27 +241,86 @@ export default function TermsOfServicePage() {
             ]} />
           </Section>
 
-          {/* Changes to Terms */}
-          <Section title="12. Changes to These Terms">
+          {/* Indemnification */}
+          <Section title="12. Indemnification">
             <P>
-              We may update these Terms from time to time. When we make material changes, we will
-              update the &quot;Effective date&quot; at the top of this page. Your continued use of
-              Cashu after changes take effect constitutes acceptance of the updated Terms.
-              If you disagree with the changes, you should stop using the service and delete your account.
+              You agree to indemnify, defend, and hold harmless Cashu and its affiliates, officers,
+              agents, and employees from and against any claims, liabilities, damages, losses, costs,
+              or expenses (including reasonable legal fees) arising out of or related to:
+            </P>
+            <List items={[
+              "Your use of or access to the service",
+              "Your violation of these Terms",
+              "Your violation of any applicable law or regulation",
+              "Any content or data you submit to the service",
+              "Your negligence or willful misconduct",
+            ]} />
+          </Section>
+
+          {/* Dispute Resolution */}
+          <Section title="13. Dispute Resolution">
+            <h3 className="text-sm font-semibold text-on-surface mt-4">Informal Resolution</h3>
+            <P>
+              Before initiating any formal proceedings, you agree to first attempt to resolve any
+              dispute informally by contacting us at legal@cashu.app. We will try to resolve the
+              matter within 30 days of receiving your notice.
+            </P>
+
+            <h3 className="text-sm font-semibold text-on-surface mt-4">Governing Law</h3>
+            <P>
+              These Terms are governed by and construed in accordance with the laws of the Republic
+              of Colombia. Any disputes that cannot be resolved informally will be subject to the
+              exclusive jurisdiction of the courts of Colombia, except where applicable mandatory
+              consumer protection or data protection law gives you rights in your country of
+              residence that cannot be waived or limited by these Terms.
             </P>
           </Section>
 
-          {/* Governing Law */}
-          <Section title="13. Governing Law">
+          {/* Changes to Terms */}
+          <Section title="14. Changes to These Terms">
             <P>
-              These Terms are governed by and construed in accordance with the laws of the jurisdiction
-              in which Cashu operates. Any disputes arising from these Terms or your use of the service
-              will be subject to the exclusive jurisdiction of the courts in that jurisdiction.
+              We may update these Terms from time to time. When we make material changes, we will
+              update the &quot;Effective date&quot; and version number at the top of this page.
+              Your continued use of Cashu after changes take effect constitutes acceptance of the
+              updated Terms. If you disagree with the changes, you should stop using the service
+              and delete your account.
+            </P>
+          </Section>
+
+          {/* Severability */}
+          <Section title="15. Severability">
+            <P>
+              If any provision of these Terms is found to be invalid, illegal, or unenforceable by
+              a court of competent jurisdiction, that provision will be deemed severed from these
+              Terms and will not affect the validity or enforceability of the remaining provisions,
+              which will continue in full force and effect.
+            </P>
+          </Section>
+
+          {/* Entire Agreement */}
+          <Section title="16. Entire Agreement">
+            <P>
+              These Terms, together with our{" "}
+              <Link href="/privacy" className="text-primary font-medium hover:underline">
+                Privacy Policy
+              </Link>
+              , constitute the entire agreement between you and Cashu regarding your use of the
+              service. They supersede all prior and contemporaneous understandings, agreements,
+              representations, and warranties, both written and oral.
+            </P>
+          </Section>
+
+          {/* Waiver */}
+          <Section title="17. Waiver">
+            <P>
+              Our failure to exercise or enforce any right or provision of these Terms will not
+              constitute a waiver of such right or provision. Any waiver must be in writing and
+              signed by Cashu to be effective.
             </P>
           </Section>
 
           {/* Contact */}
-          <Section title="14. Contact">
+          <Section title="18. Contact">
             <P>
               If you have questions about these Terms of Service, please contact us at:
             </P>
