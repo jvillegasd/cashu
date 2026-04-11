@@ -270,7 +270,7 @@ class UserSettingOut(Schema):
     budget_period_type: str = Field(
         default="monthly", description="Budget period type (monthly, weekly, biweekly, custom_days)"
     )
-    budget_period_anchor: str | None = Field(
+    budget_period_anchor: UTCDatetime | None = Field(
         default=None, description="Anchor date for period calculation (ISO 8601)"
     )
     budget_period_interval: int = Field(
@@ -327,12 +327,32 @@ class UserSettingUpdateIn(Schema):
     budget_period_type: str | None = Field(
         default=None, description="Budget period type"
     )
-    budget_period_anchor: str | None = Field(
+    budget_period_anchor: UTCDatetime | None = Field(
         default=None, description="Anchor date for period calculation"
     )
     budget_period_interval: int | None = Field(
         default=None, ge=1, le=365, description="Period interval multiplier"
     )
+
+    @model_validator(mode="after")
+    def validate_period_anchor_required(self) -> "UserSettingUpdateIn":
+        """Require anchor when switching to a non-monthly period type.
+
+        Partial updates make it tricky to enforce "non-monthly ⇒ anchor
+        must exist" against the stored row, but we can at least block
+        the most common footgun: a payload that sets period_type to
+        non-monthly without also supplying an anchor. The route layer
+        still needs to handle users who previously saved an inconsistent
+        state, but this plugs the UI-side regression path.
+        """
+        fields_set = self.model_fields_set
+        if "budget_period_type" in fields_set and self.budget_period_type and self.budget_period_type != "monthly":
+            anchor_set = "budget_period_anchor" in fields_set and self.budget_period_anchor is not None
+            if not anchor_set:
+                raise ValueError(
+                    "budget_period_anchor is required when setting a non-monthly period type"
+                )
+        return self
 
     @field_validator("language", mode="after")
     @classmethod

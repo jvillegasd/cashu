@@ -127,6 +127,10 @@ async def list_budget_periods(
     year: int = Query(..., description="Year to list periods for"),
 ):
     """Return all budget period boundaries for a given year."""
+    from datetime import date as date_type
+
+    from fastapi import HTTPException
+
     from src.budget_allocation.periods import list_periods_for_year
 
     # Get user's period settings
@@ -141,19 +145,30 @@ async def list_budget_periods(
         pass
 
     period_type = "monthly"
-    anchor = None
+    anchor: date_type | None = None
     interval = 1
     if user_setting:
         period_type = user_setting.budget_period_type or "monthly"
         if user_setting.budget_period_anchor:
-            anchor = user_setting.budget_period_anchor.date() if hasattr(user_setting.budget_period_anchor, "date") else user_setting.budget_period_anchor
+            raw = user_setting.budget_period_anchor
+            anchor = raw.date() if hasattr(raw, "date") else raw
         interval = user_setting.budget_period_interval or 1
 
-    from datetime import date as date_type
+    # Guard against legacy inconsistent state where a user has a
+    # non-monthly period type saved without an anchor (which was
+    # possible before the settings schema validator was added).
+    # Return 422 instead of letting the ValueError from periods.py
+    # escape as a 500.
+    if period_type != "monthly" and anchor is None:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=(
+                "Budget period settings are incomplete: a non-monthly period "
+                "type requires an anchor date. Please set one in Settings."
+            ),
+        )
 
-    anchor_date = anchor if isinstance(anchor, date_type) else None
-
-    periods = list_periods_for_year(year, period_type, anchor_date, interval)
+    periods = list_periods_for_year(year, period_type, anchor, interval)
     return [
         {"period_start": s.isoformat(), "period_end": e.isoformat()}
         for s, e in periods

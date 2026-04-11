@@ -490,7 +490,18 @@ function BudgetSection() {
   }
 
   function handlePeriodTypeChange(value: string) {
-    updateSettings.mutate({ budgetPeriodType: value as "monthly" | "weekly" | "biweekly" | "custom_days" }, {
+    const periodType = value as "monthly" | "weekly" | "biweekly" | "custom_days";
+    // When switching to a non-monthly type, the backend requires an anchor.
+    // If one is not already set, default to today so the update doesn't
+    // fail server-side validation and leave the UI out of sync.
+    const payload: Partial<{
+      budgetPeriodType: typeof periodType;
+      budgetPeriodAnchor: string;
+    }> = { budgetPeriodType: periodType };
+    if (periodType !== "monthly" && !settings.budgetPeriodAnchor) {
+      payload.budgetPeriodAnchor = new Date().toISOString();
+    }
+    updateSettings.mutate(payload, {
       onSuccess: () => showSaveToast(t("settings.saved.budget")),
     });
   }
