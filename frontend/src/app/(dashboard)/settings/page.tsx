@@ -499,7 +499,9 @@ function BudgetSection() {
       budgetPeriodAnchor: string;
     }> = { budgetPeriodType: periodType };
     if (periodType !== "monthly" && !settings.budgetPeriodAnchor) {
-      payload.budgetPeriodAnchor = new Date().toISOString();
+      const now = new Date();
+      const localDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+      payload.budgetPeriodAnchor = localDate;
     }
     updateSettings.mutate(payload, {
       onSuccess: () => showSaveToast(t("settings.saved.budget")),

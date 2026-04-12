@@ -4,7 +4,7 @@ import re
 from uuid import UUID
 
 from pydantic import ConfigDict, EmailStr, Field, field_validator, model_validator
-from src.auth.constants import VALID_THEMES, BaseIncome
+from src.auth.constants import VALID_THEMES, BaseIncome, BudgetPeriodType
 from src.notification.constants import (
     DEFAULT_BUDGET_ALERT_CRITICAL_PCT,
     DEFAULT_BUDGET_ALERT_WARNING_PCT,
@@ -267,8 +267,8 @@ class UserSettingOut(Schema):
         default=DEFAULT_BUDGET_ALERT_CRITICAL_PCT,
         description="Budget utilization critical threshold (%)",
     )
-    budget_period_type: str = Field(
-        default="monthly",
+    budget_period_type: BudgetPeriodType = Field(
+        default=BudgetPeriodType.MONTHLY,
         description="Budget period type (monthly, weekly, biweekly, custom_days)",
     )
     budget_period_anchor: UTCDatetime | None = Field(
@@ -325,7 +325,7 @@ class UserSettingUpdateIn(Schema):
         le=200,
         description="Budget utilization critical threshold (%)",
     )
-    budget_period_type: str | None = Field(
+    budget_period_type: BudgetPeriodType | None = Field(
         default=None, description="Budget period type"
     )
     budget_period_anchor: UTCDatetime | None = Field(
