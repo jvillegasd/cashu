@@ -28,7 +28,11 @@ export function useBudgetsForDisplay(month: string, baseIncome: BaseIncome = "ex
 
   const result = useMemo(() => {
     if (!summary) {
-      return { budgetInflow: [] as BudgetGroup[], budgetOutflow: [] as BudgetGroup[] };
+      return {
+        budgetInflow: [] as BudgetGroup[],
+        budgetOutflow: [] as BudgetGroup[],
+        generalPoolCarryover: 0,
+      };
     }
 
     const inflowMap: Record<string, BudgetGroup["rows"]> = {};
@@ -47,6 +51,7 @@ export function useBudgetsForDisplay(month: string, baseIncome: BaseIncome = "ex
         budgeted: entry.totals.budgeted,
         activity: entry.totals.activity,
         available,
+        carryover: entry.totals.carryover ?? 0,
       };
 
       const groupName = entry.category.group_name ?? "Other";
@@ -60,6 +65,7 @@ export function useBudgetsForDisplay(month: string, baseIncome: BaseIncome = "ex
     return {
       budgetInflow: toGroups(inflowMap),
       budgetOutflow: toGroups(outflowMap),
+      generalPoolCarryover: summary.general_pool_carryover ?? 0,
     };
   }, [summary, baseIncome]);
 

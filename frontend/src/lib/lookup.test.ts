@@ -1,33 +1,22 @@
 import { describe, it, expect } from "vitest";
 import { buildCategoryLookup, buildAccountLookup } from "./lookup";
-import type { ApiCategoryGroup, ApiAccount } from "@/types/api";
+import type { CategoryLookupGroup } from "./lookup";
+import type { ApiAccount } from "@/types/api";
 
 describe("buildCategoryLookup", () => {
-  const groups: ApiCategoryGroup[] = [
+  const groups: CategoryLookupGroup[] = [
     {
       id: 1,
       name: "Housing",
-      description: "",
-      treat_as_income: false,
-      hidden: false,
       categories: [
-        { id: 10, name: "Rent", description: "", treat_as_income: false, hidden: false, category_group_id: 1, created_at: "", updated_at: null },
-        { id: 11, name: "Utilities", description: "", treat_as_income: false, hidden: false, category_group_id: 1, created_at: "", updated_at: null },
+        { id: 10, name: "Rent" },
+        { id: 11, name: "Utilities" },
       ],
-      created_at: "",
-      updated_at: null,
     },
     {
       id: 2,
       name: "Income",
-      description: "",
-      treat_as_income: true,
-      hidden: false,
-      categories: [
-        { id: 20, name: "Salary", description: "", treat_as_income: true, hidden: false, category_group_id: 2, created_at: "", updated_at: null },
-      ],
-      created_at: "",
-      updated_at: null,
+      categories: [{ id: 20, name: "Salary" }],
     },
   ];
 
@@ -59,8 +48,8 @@ describe("buildCategoryLookup", () => {
   });
 
   it("handles groups with no categories", () => {
-    const emptyGroup: ApiCategoryGroup[] = [
-      { id: 99, name: "Empty", description: "", treat_as_income: false, hidden: false, categories: [], created_at: "", updated_at: null },
+    const emptyGroup: CategoryLookupGroup[] = [
+      { id: 99, name: "Empty", categories: [] },
     ];
     const { categoryGroupName, categoryName } = buildCategoryLookup(emptyGroup);
     expect(categoryGroupName[99]).toBe("Empty");

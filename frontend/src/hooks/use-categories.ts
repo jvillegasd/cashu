@@ -19,6 +19,8 @@ function toCategory(c: ApiCategory): Category {
     description: c.description,
     treatAsIncome: c.treat_as_income,
     hidden: c.hidden,
+    rolloverType: c.rollover_type ?? "none",
+    rolloverStartMonth: c.rollover_start_month ?? null,
   };
 }
 

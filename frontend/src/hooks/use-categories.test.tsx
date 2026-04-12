@@ -26,8 +26,8 @@ const mockGroups: ApiCategoryGroup[] = [
     treat_as_income: false,
     hidden: false,
     categories: [
-      { id: 10, name: "Rent", description: "", treat_as_income: false, hidden: false, category_group_id: 1, created_at: "", updated_at: null },
-      { id: 11, name: "Utilities", description: "", treat_as_income: false, hidden: false, category_group_id: 1, created_at: "", updated_at: null },
+      { id: 10, name: "Rent", description: "", treat_as_income: false, hidden: false, category_group_id: 1, rollover_type: "none", rollover_start_month: null, created_at: "", updated_at: null },
+      { id: 11, name: "Utilities", description: "", treat_as_income: false, hidden: false, category_group_id: 1, rollover_type: "none", rollover_start_month: null, created_at: "", updated_at: null },
     ],
     created_at: "",
     updated_at: null,
@@ -39,7 +39,7 @@ const mockGroups: ApiCategoryGroup[] = [
     treat_as_income: true,
     hidden: false,
     categories: [
-      { id: 20, name: "Salary", description: "", treat_as_income: true, hidden: false, category_group_id: 2, created_at: "", updated_at: null },
+      { id: 20, name: "Salary", description: "", treat_as_income: true, hidden: false, category_group_id: 2, rollover_type: "none", rollover_start_month: null, created_at: "", updated_at: null },
     ],
     created_at: "",
     updated_at: null,
@@ -58,7 +58,7 @@ const groupsResponse: PaginatedResponse<ApiCategoryGroup> = {
 
 const standaloneResponse: PaginatedResponse<ApiCategory> = {
   items: [
-    { id: 99, name: "Miscellaneous", description: "", treat_as_income: false, hidden: false, category_group_id: null, created_at: "", updated_at: null },
+    { id: 99, name: "Miscellaneous", description: "", treat_as_income: false, hidden: false, category_group_id: null, rollover_type: "none", rollover_start_month: null, created_at: "", updated_at: null },
   ],
   total: 1,
   page: -1,

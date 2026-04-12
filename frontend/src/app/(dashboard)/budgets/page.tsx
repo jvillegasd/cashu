@@ -267,9 +267,23 @@ function BudgetGroupRow({
           <td className="py-4 text-right">
             {formatCurrency(row.activity)}
           </td>
-          <td className={`py-4 pr-4 text-right font-bold ${row.available > 0 ? "text-on-tertiary-fixed-variant" : "text-on-surface-variant"}`}>
-            {row.available > 0 ? "+" : ""}
-            {formatCurrency(row.available)}
+          <td className={`py-4 pr-4 text-right font-bold ${row.available > 0 ? "text-on-tertiary-fixed-variant" : row.available < 0 ? "text-error" : "text-on-surface-variant"}`}>
+            <div className="flex items-center justify-end gap-1.5">
+              {row.carryover !== 0 && (
+                <span className={cn(
+                  "text-[10px] font-bold px-1.5 py-0.5 rounded",
+                  row.carryover > 0
+                    ? "bg-tertiary-fixed/10 text-on-tertiary-fixed-variant"
+                    : "bg-error-container text-on-error-container"
+                )}>
+                  {row.carryover > 0 ? "+" : ""}{formatCurrency(row.carryover)}
+                </span>
+              )}
+              <span>
+                {row.available > 0 ? "+" : ""}
+                {formatCurrency(row.available)}
+              </span>
+            </div>
           </td>
         </tr>
       ))}
@@ -347,7 +361,7 @@ export default function BudgetsPage() {
 
   const monthStr = format(month, "yyyy-MM-dd");
   const { settings } = useSettings();
-  const { budgetInflow, budgetOutflow, isLoading, isError, refetch } = useBudgetsForDisplay(monthStr, settings.baseIncome);
+  const { budgetInflow, budgetOutflow, generalPoolCarryover, isLoading, isError, refetch } = useBudgetsForDisplay(monthStr, settings.baseIncome);
   const hasCategories = budgetInflow.length > 0 || budgetOutflow.length > 0;
 
   const prevMonth = useCallback(() => setMonth((m) => subMonths(m, 1)), []);
@@ -368,7 +382,7 @@ export default function BudgetsPage() {
   const totalBudgetedOutflow = budgetOutflow.reduce(
     (s, g) => s + g.rows.reduce((r, row) => r + row.budgeted, 0), 0
   );
-  const remaining = totalInflowAvailable + totalOutflow;
+  const remaining = totalInflowAvailable + totalOutflow + generalPoolCarryover;
   const utilization = totalBudgetedInflow > 0 ? Math.round((totalBudgetedOutflow / totalBudgetedInflow) * 100) : 0;
 
   if (isLoading) return <div className="max-w-[1440px] mx-auto"><div className="flex flex-col gap-4 mb-10"><h1 className="text-[3.5rem] font-bold tracking-tight leading-none text-on-surface">{t("budgets.title")}</h1></div><TableSkeleton rows={8} /></div>;
