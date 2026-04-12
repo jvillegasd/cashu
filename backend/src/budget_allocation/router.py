@@ -183,11 +183,15 @@ async def budget_suggestions(
     uow: TenantableUnitOfWorkDependency,
     month: date = Query(..., description="Month (yyyy-MM-dd)"),
     category_id: int = Query(..., description="Category ID"),
+    user: UserOut = Depends(verified_user),
 ):
     """Contextual suggestions for setting a budget amount."""
     from src.budget_allocation.service import get_budget_suggestions
 
-    return await get_budget_suggestions(month, category_id, uow)
+    settings = await uow.user_settings.get_or_create_by_user_id(user.id)
+    return await get_budget_suggestions(
+        month, category_id, uow, primary_currency=settings.primary_currency
+    )
 
 
 @router.post(
