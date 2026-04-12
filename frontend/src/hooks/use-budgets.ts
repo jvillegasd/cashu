@@ -22,6 +22,23 @@ function computeInflowAvailable(budgeted: number, activity: number, baseIncome: 
   }
 }
 
+/** Budget suggestions for a specific category/month (lazy-loaded on focus). */
+export function useBudgetSuggestions(month: string, categoryId: number | null) {
+  return useQuery({
+    queryKey: ["budgets", "suggestions", month, categoryId],
+    queryFn: () =>
+      apiClient.get<{
+        previous_budgeted: number | null;
+        previous_activity: number | null;
+        average_activity_3m: number | null;
+        recurring_total: number | null;
+        left_to_budget: number;
+      }>("/budgets/suggestions", { params: { month, category_id: categoryId } }),
+    enabled: categoryId !== null,
+    staleTime: 60_000,
+  });
+}
+
 /** Budgets split into inflow/outflow groups, powered by the summary endpoint. */
 export function useBudgetsForDisplay(month: string, baseIncome: BaseIncome = "expected") {
   const { data: summary, isLoading, isError, refetch } = useBudgetSummary(month);

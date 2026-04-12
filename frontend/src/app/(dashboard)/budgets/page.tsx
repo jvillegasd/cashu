@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { addMonths, subMonths, startOfMonth, format } from "date-fns";
 import type { BudgetGroup } from "@/types";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { useBudgetsForDisplay, useCopyBudget, useCreateBudget, useUpdateBudget, useClearBudgets, useMoveBudget } from "@/hooks/use-budgets";
+import { useBudgetsForDisplay, useBudgetSuggestions, useCopyBudget, useCreateBudget, useUpdateBudget, useClearBudgets, useMoveBudget } from "@/hooks/use-budgets";
 import { useSettings } from "@/providers/user-settings-provider";
 import { usePermissions } from "@/hooks/use-permissions";
 
@@ -294,6 +294,51 @@ function MoveMoneyDialog({
   );
 }
 
+/* ─── Suggestion Chips ─── */
+function SuggestionChips({
+  month,
+  categoryId,
+  onSelect,
+}: {
+  month: string;
+  categoryId: number;
+  onSelect: (value: number) => void;
+}) {
+  const { t } = useTranslation();
+  const { data: suggestions } = useBudgetSuggestions(month, categoryId);
+  if (!suggestions) return null;
+
+  const chips: { label: string; value: number }[] = [];
+  if (suggestions.previous_budgeted != null)
+    chips.push({ label: t("budgets.suggPrev"), value: suggestions.previous_budgeted });
+  if (suggestions.previous_activity != null)
+    chips.push({ label: t("budgets.suggSpent"), value: suggestions.previous_activity });
+  if (suggestions.average_activity_3m != null)
+    chips.push({ label: t("budgets.suggAvg"), value: suggestions.average_activity_3m });
+  if (suggestions.recurring_total != null)
+    chips.push({ label: t("budgets.suggRecur"), value: suggestions.recurring_total });
+  if (suggestions.left_to_budget > 0)
+    chips.push({ label: t("budgets.suggLeft"), value: suggestions.left_to_budget });
+
+  if (chips.length === 0) return null;
+
+  return (
+    <div className="absolute top-full left-0 right-0 mt-1 z-20 bg-surface-container-lowest shadow-ambient rounded-lg p-2 flex flex-wrap gap-1.5">
+      {chips.map((chip) => (
+        <button
+          key={chip.label}
+          type="button"
+          onMouseDown={(e) => { e.preventDefault(); onSelect(chip.value); }}
+          className="px-2 py-1 text-[10px] font-bold rounded bg-surface-container-low hover:bg-surface-container-high text-on-surface-variant transition-colors whitespace-nowrap"
+        >
+          {formatCurrency(chip.value)} <span className="text-on-surface-variant/50">{chip.label}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+
 /* ─── Budget Group Row ─── */
 function BudgetGroupRow({
   group,
@@ -389,14 +434,23 @@ function BudgetGroupRow({
           </td>
           <td className="py-4 text-right">
             {editable ? (
-              <input
-                type="text"
-                value={editingCatId === row.categoryId ? editingValue : formatCurrency(row.budgeted)}
-                onFocus={() => handleChildFocus(row.categoryId)}
-                onChange={(e) => handleChildChange(e.target.value)}
-                onBlur={() => handleChildBlur(row.categoryId)}
-                className={inputClass}
-              />
+              <div className="relative inline-block">
+                <input
+                  type="text"
+                  value={editingCatId === row.categoryId ? editingValue : formatCurrency(row.budgeted)}
+                  onFocus={() => handleChildFocus(row.categoryId)}
+                  onChange={(e) => handleChildChange(e.target.value)}
+                  onBlur={() => handleChildBlur(row.categoryId)}
+                  className={inputClass}
+                />
+                {editingCatId === row.categoryId && (
+                  <SuggestionChips
+                    month={month}
+                    categoryId={row.categoryId}
+                    onSelect={(val) => setEditingValue(String(val))}
+                  />
+                )}
+              </div>
             ) : (
               <span className="text-on-surface-variant">{formatCurrency(row.budgeted)}</span>
             )}
@@ -446,7 +500,7 @@ function BudgetSection({
 }) {
   const { t } = useTranslation();
   return (
-    <section className="bg-surface-container-lowest rounded-xl shadow-ambient overflow-hidden">
+    <section className="bg-surface-container-lowest rounded-xl shadow-ambient">
       <div className="p-6 border-b border-outline-variant/10 flex justify-between items-center">
         <h2 className="text-xl font-bold">{title}</h2>
       </div>
@@ -520,7 +574,7 @@ export default function BudgetsPage() {
   const totalBudgetedOutflow = budgetOutflow.reduce(
     (s, g) => s + g.rows.reduce((r, row) => r + row.budgeted, 0), 0
   );
-  const remaining = totalInflowAvailable + totalOutflow + generalPoolCarryover;
+  const remaining = totalInflowAvailable + generalPoolCarryover - totalBudgetedOutflow;
   const utilization = totalBudgetedInflow > 0 ? Math.round((totalBudgetedOutflow / totalBudgetedInflow) * 100) : 0;
 
   if (isLoading) return <div className="max-w-[1440px] mx-auto"><div className="flex flex-col gap-4 mb-10"><h1 className="text-[3.5rem] font-bold tracking-tight leading-none text-on-surface">{t("budgets.title")}</h1></div><TableSkeleton rows={8} /></div>;
@@ -627,7 +681,7 @@ export default function BudgetsPage() {
           {/* Action Buttons */}
           {(canCreateBudget || canUpdateBudget || canDeleteBudget) && (
             <div className="flex flex-col gap-3">
-              {canEditBudget && (
+              {canUpdateBudget && (
                 <button
                   onClick={() => setMoveOpen(true)}
                   className="flex items-center justify-center gap-2 px-4 py-3 rounded-lg bg-surface-container-lowest text-on-surface font-semibold text-sm hover:bg-surface-container-low transition-colors shadow-ambient"

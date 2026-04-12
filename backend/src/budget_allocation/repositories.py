@@ -25,8 +25,22 @@ class BudgetRepository(TenantableRepository[Budget]):
         super().__init__(Budget, session, tenant_id, audit_context=audit_context)
 
     async def find_by_month_and_category(
-        self, month: date, category_id: int
+        self, month: date, category_id: int, *, for_update: bool = False
     ) -> Optional[Budget]:
+        if for_update:
+            stmt = (
+                select(Budget)
+                .where(
+                    Budget.month == month,
+                    Budget.category_id == category_id,
+                    Budget.tenant_id == self._tenant_id,
+                    Budget.deleted_at.is_(None),
+                )
+                .with_for_update()
+            )
+            result = await self._session.execute(stmt)
+            return result.scalar_one_or_none()
+
         filters = [
             QueryFilter(
                 field_name="month",

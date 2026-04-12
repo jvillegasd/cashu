@@ -91,6 +91,16 @@ class BudgetMoveOut(Schema):
     amount_moved: float
 
 
+class BudgetSuggestionsOut(Schema):
+    """Contextual suggestions for setting a budget amount."""
+
+    previous_budgeted: float | None = None
+    previous_activity: float | None = None
+    average_activity_3m: float | None = None
+    recurring_total: float | None = None
+    left_to_budget: float = 0
+
+
 class BudgetOut(Schema):
     id: int
     month: date
