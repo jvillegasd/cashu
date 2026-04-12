@@ -338,6 +338,7 @@ function SuggestionChips({
   );
 }
 
+
 /* ─── Budget Group Row ─── */
 function BudgetGroupRow({
   group,
@@ -499,7 +500,7 @@ function BudgetSection({
 }) {
   const { t } = useTranslation();
   return (
-    <section className="bg-surface-container-lowest rounded-xl shadow-ambient overflow-hidden">
+    <section className="bg-surface-container-lowest rounded-xl shadow-ambient">
       <div className="p-6 border-b border-outline-variant/10 flex justify-between items-center">
         <h2 className="text-xl font-bold">{title}</h2>
       </div>
@@ -573,7 +574,7 @@ export default function BudgetsPage() {
   const totalBudgetedOutflow = budgetOutflow.reduce(
     (s, g) => s + g.rows.reduce((r, row) => r + row.budgeted, 0), 0
   );
-  const remaining = totalInflowAvailable + totalOutflow + generalPoolCarryover;
+  const remaining = totalInflowAvailable + generalPoolCarryover - totalBudgetedOutflow;
   const utilization = totalBudgetedInflow > 0 ? Math.round((totalBudgetedOutflow / totalBudgetedInflow) * 100) : 0;
 
   if (isLoading) return <div className="max-w-[1440px] mx-auto"><div className="flex flex-col gap-4 mb-10"><h1 className="text-[3.5rem] font-bold tracking-tight leading-none text-on-surface">{t("budgets.title")}</h1></div><TableSkeleton rows={8} /></div>;
@@ -680,7 +681,7 @@ export default function BudgetsPage() {
           {/* Action Buttons */}
           {(canCreateBudget || canUpdateBudget || canDeleteBudget) && (
             <div className="flex flex-col gap-3">
-              {canEditBudget && (
+              {canUpdateBudget && (
                 <button
                   onClick={() => setMoveOpen(true)}
                   className="flex items-center justify-center gap-2 px-4 py-3 rounded-lg bg-surface-container-lowest text-on-surface font-semibold text-sm hover:bg-surface-container-low transition-colors shadow-ambient"

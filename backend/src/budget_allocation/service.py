@@ -233,6 +233,7 @@ async def _compute_category_available(
     rollover_type: str,
     rollover_start_month: date | None,
     is_income: bool,
+    primary_currency: str = "USD",
 ) -> float:
     """Compute a single category's available balance for the given month.
 
@@ -245,7 +246,7 @@ async def _compute_category_available(
     budgeted = float(budget.budgeted) if budget else 0.0
 
     activity_map = await uow.transactions.sum_by_categories_in_month(
-        month, [category_id]
+        month, [category_id], primary_currency=primary_currency
     )
     activity = activity_map.get(category_id, 0.0)
 
@@ -274,6 +275,7 @@ async def move_budget(
     to_category_id: int,
     amount: float,
     uow: IUnitOfWork,
+    primary_currency: str = "USD",
 ) -> tuple[float, float]:
     """Move budget between two outflow categories for a given month.
 
@@ -331,6 +333,7 @@ async def move_budget(
         from_category.rollover_type,
         from_category.rollover_start_month,
         _is_income(from_category),
+        primary_currency=primary_currency,
     )
     if amount > from_available:
         raise HTTPException(
@@ -341,8 +344,10 @@ async def move_budget(
             ),
         )
 
-    # 4. Upsert source: decrease budgeted.
-    from_budget = await uow.budgets.find_by_month_and_category(month, from_category_id)
+    # 4. Upsert source: decrease budgeted (FOR UPDATE prevents concurrent moves).
+    from_budget = await uow.budgets.find_by_month_and_category(
+        month, from_category_id, for_update=True
+    )
     from_old = float(from_budget.budgeted) if from_budget else 0
     from_new = from_old - amount
 
@@ -354,7 +359,9 @@ async def move_budget(
         )
 
     # 5. Upsert target: increase budgeted.
-    to_budget = await uow.budgets.find_by_month_and_category(month, to_category_id)
+    to_budget = await uow.budgets.find_by_month_and_category(
+        month, to_category_id, for_update=True
+    )
     to_old = float(to_budget.budgeted) if to_budget else 0
     to_new = to_old + amount
 
@@ -369,7 +376,10 @@ async def move_budget(
 
 
 async def get_budget_suggestions(
-    month: date, category_id: int, uow: IUnitOfWork
+    month: date,
+    category_id: int,
+    uow: IUnitOfWork,
+    primary_currency: str = "USD",
 ) -> BudgetSuggestionsOut:
     """Compute contextual suggestions for setting a budget amount."""
     # Previous month data
@@ -383,7 +393,7 @@ async def get_budget_suggestions(
     prev_budgeted = float(prev_budget.budgeted) if prev_budget else None
 
     prev_activity_map = await uow.transactions.sum_by_categories_in_month(
-        prev_month, [category_id]
+        prev_month, [category_id], primary_currency=primary_currency
     )
     prev_activity_raw = prev_activity_map.get(category_id)
     prev_activity = abs(prev_activity_raw) if prev_activity_raw is not None else None
@@ -393,7 +403,7 @@ async def get_budget_suggestions(
     cursor = prev_month
     for _ in range(3):
         act_map = await uow.transactions.sum_by_categories_in_month(
-            cursor, [category_id]
+            cursor, [category_id], primary_currency=primary_currency
         )
         val = act_map.get(category_id)
         if val is not None:
@@ -411,7 +421,7 @@ async def get_budget_suggestions(
 
     # Recurring total for this category
     recurring_map, _ = await uow.transactions.sum_by_categories_in_month_split(
-        month, [category_id]
+        month, [category_id], primary_currency=primary_currency
     )
     recurring_raw = recurring_map.get(category_id)
     recurring_total = abs(recurring_raw) if recurring_raw else None
@@ -420,9 +430,8 @@ async def get_budget_suggestions(
     # to outflow categories. Outflow ``budgeted`` values are stored positive
     # in the DB (the amount earmarked), so this is a subtraction — not an
     # addition. General-pool carryover is included on the inflow side since
-    # it represents unassigned money from previous periods (same logic the
-    # budget page sidebar uses for "Remaining to Assign").
-    summary = await get_budget_summary(month, uow)
+    # it represents unassigned money from previous periods.
+    summary = await get_budget_summary(month, uow, primary_currency=primary_currency)
     inflow_available = summary.totals.get("inflow", BudgetSummaryTotals()).available
     outflow_budgeted = summary.totals.get("outflow", BudgetSummaryTotals()).budgeted
     left_to_budget = (
