@@ -111,7 +111,17 @@
       "baseIncome": "Ingreso Base",
       "baseIncomeExpected": "Ingreso esperado",
       "baseIncomeCurrent": "Actividad de ingreso actual",
-      "baseIncomeLarger": "Mayor entre esperado o actual"
+      "baseIncomeLarger": "Mayor entre esperado o actual",
+      "periodType": "Periodo de Presupuesto",
+      "periodMonthly": "Mensual",
+      "periodWeekly": "Semanal",
+      "periodBiweekly": "Quincenal",
+      "periodCustom": "Personalizado (dias)",
+      "periodHelp": "Con que frecuencia se reinicia tu presupuesto. Elige un periodo que coincida con tu ciclo de pago.",
+      "periodAnchor": "Fecha de Inicio",
+      "periodAnchorHelp": "La fecha desde la cual se cuentan tus ciclos de presupuesto (ej. tu primer dia de pago).",
+      "periodInterval": "Intervalo (dias)",
+      "periodIntervalHelp": "Numero de dias por ciclo de presupuesto."
     }
   },
   "emailVerification": {

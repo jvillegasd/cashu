@@ -119,6 +119,62 @@ async def get_month_activity(
 
 
 @router.get(
+    "/periods",
+    dependencies=[require_read_budget],
+)
+async def list_budget_periods(
+    uow: TenantableUnitOfWorkDependency,
+    year: int = Query(..., description="Year to list periods for"),
+):
+    """Return all budget period boundaries for a given year."""
+    from datetime import date as date_type
+
+    from fastapi import HTTPException
+
+    from src.budget_allocation.periods import list_periods_for_year
+
+    # Get user's period settings
+    user_setting = None
+    try:
+        user_id = None
+        if hasattr(uow, "_user_id"):
+            user_id = uow._user_id  # noqa: SLF001
+        if user_id:
+            user_setting = await uow.user_settings.get_by_user_id(user_id)
+    except Exception:
+        pass
+
+    period_type = "monthly"
+    anchor: date_type | None = None
+    interval = 1
+    if user_setting:
+        period_type = user_setting.budget_period_type or "monthly"
+        if user_setting.budget_period_anchor:
+            raw = user_setting.budget_period_anchor
+            anchor = raw.date() if hasattr(raw, "date") else raw
+        interval = user_setting.budget_period_interval or 1
+
+    # Guard against legacy inconsistent state where a user has a
+    # non-monthly period type saved without an anchor (which was
+    # possible before the settings schema validator was added).
+    # Return 422 instead of letting the ValueError from periods.py
+    # escape as a 500.
+    if period_type != "monthly" and anchor is None:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=(
+                "Budget period settings are incomplete: a non-monthly period "
+                "type requires an anchor date. Please set one in Settings."
+            ),
+        )
+
+    periods = list_periods_for_year(year, period_type, anchor, interval)
+    return [
+        {"period_start": s.isoformat(), "period_end": e.isoformat()} for s, e in periods
+    ]
+
+
+@router.get(
     "/suggestions",
     response_model=BudgetSuggestionsOut,
     dependencies=[require_read_budget],
@@ -127,11 +183,15 @@ async def budget_suggestions(
     uow: TenantableUnitOfWorkDependency,
     month: date = Query(..., description="Month (yyyy-MM-dd)"),
     category_id: int = Query(..., description="Category ID"),
+    user: UserOut = Depends(verified_user),
 ):
     """Contextual suggestions for setting a budget amount."""
     from src.budget_allocation.service import get_budget_suggestions
 
-    return await get_budget_suggestions(month, category_id, uow)
+    settings = await uow.user_settings.get_or_create_by_user_id(user.id)
+    return await get_budget_suggestions(
+        month, category_id, uow, primary_currency=settings.primary_currency
+    )
 
 
 @router.post(

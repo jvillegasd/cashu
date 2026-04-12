@@ -7,6 +7,13 @@ class BaseIncome(str, Enum):
     LARGER = "larger"
 
 
+class BudgetPeriodType(str, Enum):
+    MONTHLY = "monthly"
+    WEEKLY = "weekly"
+    BIWEEKLY = "biweekly"
+    CUSTOM_DAYS = "custom_days"
+
+
 VALID_THEMES = ("light", "dark", "system")
 
 

@@ -14,9 +14,11 @@ interface MonthNavigatorProps {
   onPrev: () => void;
   onNext: () => void;
   onSelect: (m: Date) => void;
+  /** Override the label displayed between the arrows. If omitted, shows "MMMM yyyy". */
+  label?: string;
 }
 
-export function MonthNavigator({ month, onPrev, onNext, onSelect }: MonthNavigatorProps) {
+export function MonthNavigator({ month, onPrev, onNext, onSelect, label }: MonthNavigatorProps) {
   const [open, setOpen] = useState(false);
   const [pickerYear, setPickerYear] = useState(month.getFullYear());
   const selectedMonth = month.getMonth();
@@ -47,7 +49,7 @@ export function MonthNavigator({ month, onPrev, onNext, onSelect }: MonthNavigat
         className="flex items-center gap-2 px-4 py-1.5 font-bold text-xs uppercase tracking-[0.15em] text-on-surface hover:bg-surface-container-high rounded-lg transition-all cursor-pointer"
       >
         <span className="material-symbols-outlined text-[18px]">calendar_month</span>
-        {format(month, "MMMM yyyy")}
+        {label ?? format(month, "MMMM yyyy")}
         <span
           className="material-symbols-outlined text-on-surface-variant text-[16px] transition-transform duration-200"
           style={{ transform: open ? "rotate(180deg)" : "rotate(0deg)" }}

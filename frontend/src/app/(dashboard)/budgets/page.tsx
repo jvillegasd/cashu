@@ -338,7 +338,6 @@ function SuggestionChips({
   );
 }
 
-
 /* ─── Budget Group Row ─── */
 function BudgetGroupRow({
   group,

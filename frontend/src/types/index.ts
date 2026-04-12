@@ -157,6 +157,8 @@ export type BaseIncome = "expected" | "current" | "larger";
 
 export type Theme = "light" | "dark" | "system";
 
+export type BudgetPeriodType = "monthly" | "weekly" | "biweekly" | "custom_days";
+
 export interface UserSettings {
   language: string;
   budgetName: string;
@@ -171,6 +173,9 @@ export interface UserSettings {
   notifyAccountEvents: boolean;
   budgetAlertThresholdWarning: number;
   budgetAlertThresholdCritical: number;
+  budgetPeriodType: BudgetPeriodType;
+  budgetPeriodAnchor: string | null;
+  budgetPeriodInterval: number;
 }
 
 export interface Notification {
