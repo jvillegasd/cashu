@@ -567,16 +567,13 @@ export default function BudgetsPage() {
   const totalOutflow = budgetOutflow.reduce(
     (s, g) => s + g.rows.reduce((r, row) => r + row.activity, 0), 0
   );
-  const totalAssignedOutflow = budgetOutflow.reduce(
-    (s, g) => s + g.rows.reduce((r, row) => r + row.budgeted, 0), 0
-  );
   const totalBudgetedInflow = budgetInflow.reduce(
     (s, g) => s + g.rows.reduce((r, row) => r + row.budgeted, 0), 0
   );
   const totalBudgetedOutflow = budgetOutflow.reduce(
     (s, g) => s + g.rows.reduce((r, row) => r + row.budgeted, 0), 0
   );
-  const remaining = totalInflowAvailable + generalPoolCarryover - totalAssignedOutflow;
+  const remaining = totalInflowAvailable + generalPoolCarryover - totalBudgetedOutflow;
   const utilization = totalBudgetedInflow > 0 ? Math.round((totalBudgetedOutflow / totalBudgetedInflow) * 100) : 0;
 
   if (isLoading) return <div className="max-w-[1440px] mx-auto"><div className="flex flex-col gap-4 mb-10"><h1 className="text-[3.5rem] font-bold tracking-tight leading-none text-on-surface">{t("budgets.title")}</h1></div><TableSkeleton rows={8} /></div>;
