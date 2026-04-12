@@ -32,6 +32,7 @@ class AccountOut(Schema):
     currency: str
     status: str
     is_default: bool
+    converted_balance: Optional[float] = None
     closed_at: Optional[UTCDatetime] = None
     created_at: UTCDatetime
     updated_at: Optional[UTCDatetime] = None

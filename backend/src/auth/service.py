@@ -126,6 +126,9 @@ async def _create_user_internal(
             tenant_id=tenant_id,
         )
 
+        # Create default user settings (ensures primary_currency is always present)
+        await uow.user_settings.create(user_id=new_user.id)
+
         return UserOut.model_validate(new_user)
 
     except IntegrityError as e:
@@ -203,6 +206,9 @@ async def create_user_from_invitation(
                 tenant_id=personal_tenant.id,
             )
 
+            # Ensure the user has a settings row (required for primary_currency).
+            await uow.user_settings.get_or_create_by_user_id(existing_user.id)
+
             # Mark invitation as used
             await tenant_service.accept_invitation(invitation_token_data, uow)
 
@@ -221,6 +227,9 @@ async def create_user_from_invitation(
                 role_id=role.id if role else None,
                 tenant_id=personal_tenant.id,
             )
+
+            # Create default user settings (required for primary_currency).
+            await uow.user_settings.create(user_id=new_user.id)
 
             # Mark invitation as used
             await tenant_service.accept_invitation(invitation_token_data, uow)
@@ -400,18 +409,14 @@ async def send_verification_email(user: UserOut, verification_token: str):
 
 
 async def get_user_settings(user_id: int, uow: IUnitOfWork) -> UserSettingOut:
-    settings_row = await uow.user_settings.get_by_user_id(user_id)
-    if not settings_row:
-        settings_row = await uow.user_settings.create(user_id=user_id)
+    settings_row = await uow.user_settings.get_or_create_by_user_id(user_id)
     return UserSettingOut.model_validate(settings_row)
 
 
 async def update_user_settings(
     user_id: int, data: UserSettingUpdateIn, uow: IUnitOfWork
 ) -> UserSettingOut:
-    settings_row = await uow.user_settings.get_by_user_id(user_id)
-    if not settings_row:
-        settings_row = await uow.user_settings.create(user_id=user_id)
+    settings_row = await uow.user_settings.get_or_create_by_user_id(user_id)
 
     update_data = data.model_dump(exclude_none=True, exclude_unset=True)
     if update_data:

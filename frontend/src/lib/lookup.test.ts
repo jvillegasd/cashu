@@ -70,8 +70,8 @@ describe("buildCategoryLookup", () => {
 
 describe("buildAccountLookup", () => {
   const accounts: ApiAccount[] = [
-    { id: 1, name: "Main Checking", type: "cash", balance: 5000, currency: "USD", status: "active", is_default: false, closed_at: null, created_at: "", updated_at: null },
-    { id: 2, name: "Visa ****4242", type: "credit", balance: -1500, currency: "USD", status: "active", is_default: false, closed_at: null, created_at: "", updated_at: null },
+    { id: 1, name: "Main Checking", type: "cash", balance: 5000, currency: "USD", status: "active", is_default: false, converted_balance: null, closed_at: null, created_at: "", updated_at: null },
+    { id: 2, name: "Visa ****4242", type: "credit", balance: -1500, currency: "USD", status: "active", is_default: false, converted_balance: null, closed_at: null, created_at: "", updated_at: null },
   ];
 
   it("maps account IDs to names", () => {

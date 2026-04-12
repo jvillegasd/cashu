@@ -88,6 +88,8 @@ class TransactionOut(Schema):
     account_id: int
     category_id: Optional[int] = None
     recurrent_id: Optional[int] = None
+    exchange_rate_id: Optional[int] = None
+    exchange_rate_value: Optional[float] = None
     account: _AccountRef
     category: Optional[_CategoryRef] = None
     recurrent: Optional[_RecurrentRef] = None

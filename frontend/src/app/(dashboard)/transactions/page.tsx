@@ -20,6 +20,7 @@ import { TableSkeleton, QueryError } from "@/components/shared/page-skeleton";
 import { EmptyState } from "@/components/shared/empty-state";
 import type { Transaction } from "@/types";
 import { formatCurrency } from "@/lib/currency";
+import { useSettings } from "@/providers/user-settings-provider";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
 
@@ -169,6 +170,7 @@ function TransactionTable({
   onPageSizeChange: (s: number) => void;
 }) {
   const { t } = useTranslation();
+  const { settings } = useSettings();
   const { canCreateTransaction, canDeleteTransaction } = usePermissions();
   const total = pagination?.total ?? 0;
   const totalPages = pagination?.totalPages ?? 0;
@@ -238,15 +240,25 @@ function TransactionTable({
                   ) : tx.payee}
                 </td>
                 <td className="py-4 text-right">
-                  <span
-                    className={
-                      tx.amount >= 0
-                        ? "text-on-tertiary-fixed-variant font-bold"
-                        : "text-on-surface font-medium"
-                    }
-                  >
-                    {formatCurrency(tx.amount)}
-                  </span>
+                  <div className="flex items-center justify-end gap-1">
+                    {tx.exchangeRateValue != null && tx.currency !== settings.primaryCurrency && (
+                      <span
+                        className="material-symbols-outlined text-[14px] text-on-surface-variant/60 cursor-help"
+                        title={`${tx.currency} → ${settings.primaryCurrency}`}
+                      >
+                        currency_exchange
+                      </span>
+                    )}
+                    <span
+                      className={
+                        tx.amount >= 0
+                          ? "text-on-tertiary-fixed-variant font-bold"
+                          : "text-on-surface font-medium"
+                      }
+                    >
+                      {formatCurrency(tx.amount, tx.currency, settings.currencyLocale)}
+                    </span>
+                  </div>
                 </td>
                 <td className="py-4 text-on-surface-variant pl-4">
                   {tx.account}

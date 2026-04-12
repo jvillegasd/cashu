@@ -8,9 +8,48 @@ from datetime import date, datetime
 from typing import Optional
 
 from src.account.exceptions import AccountClosed
+from src.exchange_rate.service import get_source_rate_info
 from src.interfaces import IUnitOfWork
 from src.pagination import PaginationParams
 from src.transaction.exceptions import InvalidCSVFormat, InvalidEncoding
+from src.transaction.models import Transaction
+
+
+async def attach_exchange_rate(transaction: Transaction, uow: IUnitOfWork) -> None:
+    """Store the EUR-based source rate on a transaction.
+
+    Always writes the rate for the transaction's currency on its date,
+    regardless of the user's current primary currency. This keeps historical
+    amounts convertible even if the user later switches primary currency.
+
+    Writes ``None`` to both fields when no rate is available (e.g. currency
+    not supported or date missing from exchange_rate table), which also
+    clears stale values left over from a prior update.
+
+    Only issues an UPDATE when the resolved values actually changed, to
+    avoid unnecessary audit rows on no-op calls.
+    """
+    rate_info = await get_source_rate_info(transaction.currency, transaction.date, uow)
+    if rate_info is None:
+        new_id: int | None = None
+        new_value: float | None = None
+    else:
+        eur_rate, er_id = rate_info
+        new_id = er_id
+        new_value = float(eur_rate)
+
+    if (
+        transaction.exchange_rate_id == new_id
+        and transaction.exchange_rate_value == new_value
+    ):
+        return
+
+    await uow.transactions.update_by_id(
+        transaction.id,
+        exchange_rate_id=new_id,
+        exchange_rate_value=new_value,
+    )
+
 
 # Mapping of recognized CSV column names to internal field names
 _HEADER_ALIASES: dict[str, str] = {
@@ -184,10 +223,11 @@ async def import_transactions_from_csv(
         except (ValueError, KeyError) as exc:
             errors.append({"row": row_num, "reason": str(exc)})
 
-    # Insert transactions
+    # Insert transactions and attach exchange rates per row
     if valid_rows:
         for row in valid_rows:
-            await uow.transactions.create(**row)
+            tx = await uow.transactions.create(**row)
+            await attach_exchange_rate(tx, uow)
 
         # Recalculate account balance
         from src.account.service import recalculate_balance

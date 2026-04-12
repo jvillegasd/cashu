@@ -74,12 +74,13 @@ export default function TermsOfServicePage() {
               Cashu is a personal budget and expense tracking application that allows you to:
             </P>
             <List items={[
-              "Track financial accounts, transactions, and balances",
+              "Track financial accounts, transactions, and balances in multiple currencies",
               "Create and manage monthly budgets by category",
               "Monitor recurring payments and subscriptions",
               "Import transactions from CSV files",
               "Export your financial data",
               "Organize finances with categories and groups",
+              "View multi-currency totals converted to your primary currency using daily exchange rates from the European Central Bank (ECB)",
               "Receive in-app notifications about your finances",
             ]} />
             <P>
@@ -130,6 +131,8 @@ export default function TermsOfServicePage() {
               "We do not provide financial advice, investment recommendations, or tax guidance.",
               "Budget calculations, projections, and summaries are based solely on the data you enter and may not reflect your actual financial situation.",
               "We do not verify the accuracy of any financial data you input.",
+              "Exchange rates are sourced from the European Central Bank (ECB) via the Frankfurter API and are provided for informational purposes only. Rates are fetched daily and may not reflect real-time market rates. We do not guarantee the accuracy, completeness, or timeliness of exchange rate data. Actual rates charged by your bank or payment provider may differ.",
+              "Currency conversions displayed in Cashu are approximate and should not be used for accounting, tax reporting, or financial decision-making.",
               "You should not rely solely on Cashu for financial decision-making. Consult qualified financial professionals for financial advice.",
               "We are not responsible for any financial decisions made based on information displayed in Cashu.",
             ]} />

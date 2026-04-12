@@ -170,6 +170,19 @@ class UserSettingRepository(BaseRepository[UserSetting]):
         ]
         return await self.find_one(filters=filters)
 
+    async def get_or_create_by_user_id(self, user_id: int) -> UserSetting:
+        """Return the user's settings row, creating one with defaults if missing.
+
+        Existing users from before the settings-at-registration change and
+        users created via code paths that skipped settings creation will get
+        a default row on first read. Callers can rely on this returning a
+        populated ``UserSetting`` with ``primary_currency`` set.
+        """
+        existing = await self.get_by_user_id(user_id)
+        if existing is not None:
+            return existing
+        return await self.create(user_id=user_id)
+
     async def hard_delete_by_user_id(self, user_id: int) -> int:
         """Hard-delete all settings for a user."""
         stmt = delete(UserSetting).where(UserSetting.user_id == user_id)

@@ -28,6 +28,7 @@ from src.auth.repositories import (
 )
 from src.budget_allocation.repositories import BudgetRepository
 from src.category.repositories import CategoryGroupRepository, CategoryRepository
+from src.exchange_rate.repositories import ExchangeRateRepository
 from src.interfaces import IUnitOfWork
 from src.recurrent.repositories import (
     RecurrentPaymentRepository,
@@ -331,6 +332,7 @@ class UnitOfWork(IUnitOfWork):
     def _init_general_repositories(self):
         """Initialize repositories that don't require tenant context."""
         ctx = self._audit_context
+        self.exchange_rates = ExchangeRateRepository(self.session)
         self.audit_logs = AuditLogRepository(self.session, audit_context=ctx)
         self.admin_analytics = AdminAnalyticsRepository(self.session)
         self.auth_users = AuthUserRepository(self.session, audit_context=ctx)

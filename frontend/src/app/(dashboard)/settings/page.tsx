@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { useAuth } from "@/providers/auth-provider";
 import { useSettings } from "@/providers/user-settings-provider";
 import { useUpdateUserSettings } from "@/hooks/use-user-settings";
+import { useCurrencies } from "@/hooks/use-currencies";
 import { useConsentStatus, useExportData, useDeleteAccount } from "@/hooks/use-privacy";
 import { ThemeToggle } from "@/components/shared/theme-toggle";
 import { ApiError } from "@/lib/api-client";
@@ -32,11 +33,11 @@ const tabs = [
 
 type Tab = typeof tabs[number]["id"];
 
-const CURRENCIES = [
-  { code: "USD", label: "United States Dollar (USD)" },
-  { code: "EUR", label: "Euro (EUR)" },
-  { code: "GBP", label: "British Pound (GBP)" },
-  { code: "COP", label: "Colombian Peso (COP)" },
+const FALLBACK_CURRENCIES = [
+  { code: "USD", name: "US Dollar" },
+  { code: "EUR", name: "Euro" },
+  { code: "GBP", name: "British Pound" },
+  { code: "COP", name: "Colombian Peso" },
 ];
 
 const CURRENCY_LOCALES = [
@@ -455,6 +456,11 @@ function BudgetSection() {
   const { t } = useTranslation();
   const { settings } = useSettings();
   const updateSettings = useUpdateUserSettings();
+  const { data: apiCurrencies } = useCurrencies();
+  const currencies = (apiCurrencies ?? FALLBACK_CURRENCIES).map((c) => ({
+    code: c.code,
+    label: `${c.name} (${c.code})`,
+  }));
   const [budgetName, setBudgetName] = useState(settings.budgetName);
 
   function handleSaveBudgetName() {
@@ -498,7 +504,7 @@ function BudgetSection() {
     });
   }
 
-  const availableCurrencies = CURRENCIES.filter(
+  const availableCurrencies = currencies.filter(
     (c) => !settings.supportedCurrencies.includes(c.code)
   );
 
@@ -522,7 +528,7 @@ function BudgetSection() {
             onChange={(e) => handlePrimaryCurrencyChange(e.target.value)}
             className={cn(inputClass, "appearance-none cursor-pointer")}
           >
-            {CURRENCIES.map((c) => (<option key={c.code} value={c.code}>{c.label}</option>))}
+            {currencies.map((c) => (<option key={c.code} value={c.code}>{c.label}</option>))}
           </select>
           <span className="material-symbols-outlined absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-on-surface-variant">expand_more</span>
         </div>
@@ -531,7 +537,7 @@ function BudgetSection() {
         <label className="block text-[10px] font-bold text-on-surface-variant uppercase tracking-widest">{t("settings.budget.supportedCurrencies")}</label>
         <div className="w-full bg-surface-container-low border border-outline-variant/20 rounded-lg p-4 flex flex-wrap gap-2 min-h-[56px] items-center">
           {settings.supportedCurrencies.map((code) => {
-            const currency = CURRENCIES.find((c) => c.code === code);
+            const currency = currencies.find((c) => c.code === code);
             return (
               <div key={code} className="bg-primary text-on-primary px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-2">
                 {currency?.label ?? code}

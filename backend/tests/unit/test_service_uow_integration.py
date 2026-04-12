@@ -53,6 +53,10 @@ class TestServiceUnitOfWorkIntegration:
         mock_user.role = mock_role
         mock_uow.auth_users.create = AsyncMock(return_value=mock_user)
 
+        # Mock user_settings for settings creation at registration
+        mock_uow.user_settings = AsyncMock()
+        mock_uow.user_settings.create = AsyncMock(return_value=MagicMock())
+
         # Test function
         user_data = UserCreateIn(
             fullname="John Doe", email="john@example.com", password="Password123!"

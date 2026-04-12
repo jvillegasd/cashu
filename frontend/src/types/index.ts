@@ -14,6 +14,8 @@ export interface Transaction {
   isTrackable: boolean;
   recurrentId: number | null;
   recurrent: { id: number; merchant: string; cadence: string; expectedAmount: number } | null;
+  exchangeRateId: number | null;
+  exchangeRateValue: number | null;
 }
 
 export type AttachmentScanStatus =
@@ -44,8 +46,14 @@ export interface Account {
   currency: string;
   status: "active" | "closed";
   isDefault: boolean;
+  convertedBalance: number | null;
   closedAt: string | null;
   lastUpdated: string;
+}
+
+export interface Currency {
+  code: string;
+  name: string;
 }
 
 export interface AccountGroup {

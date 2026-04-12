@@ -58,6 +58,8 @@ export function useTransactionsForDisplay(filters: TransactionFilters = {}) {
           cadence: t.recurrent.cadence,
           expectedAmount: t.recurrent.expected_amount,
         } : null,
+        exchangeRateId: t.exchange_rate_id,
+        exchangeRateValue: t.exchange_rate_value,
       };
     });
   }, [rawPage]);

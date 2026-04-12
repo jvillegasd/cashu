@@ -41,7 +41,7 @@ from src.transaction.schemas import (
     TransactionOut,
     TransactionUpdateIn,
 )
-from src.transaction.service import import_transactions_from_csv
+from src.transaction.service import attach_exchange_rate, import_transactions_from_csv
 
 router = APIRouter(prefix="/transactions", tags=["Transactions"])
 
@@ -181,6 +181,11 @@ async def create_transaction(
         raise AccountClosed()
 
     transaction = await uow.transactions.create(**data.model_dump())
+
+    # Store the source EUR-based exchange rate on every transaction so
+    # future primary-currency changes convert correctly.
+    await attach_exchange_rate(transaction, uow)
+
     if transaction.recurrent_id:
         recurrent = await uow.recurrent_transactions.get_by_id(transaction.recurrent_id)
         await create_payment(
@@ -241,6 +246,8 @@ async def update_transaction(
     old = await uow.transactions.get_by_id(transaction_id)
     old_recurrent_id = old.recurrent_id
     old_account_id = old.account_id
+    old_currency = old.currency
+    old_date = old.date
 
     # Validate new account is not closed (if account_id is changing)
     update_data = data.model_dump(exclude_unset=True)
@@ -253,6 +260,14 @@ async def update_transaction(
     transaction = await uow.transactions.update_by_id(
         transaction_id, **data.model_dump(exclude_unset=True)
     )
+
+    # Re-lookup exchange rate if currency or date changed. attach_exchange_rate
+    # always overwrites (including clearing stale values when the new
+    # currency/date has no rate available).
+    currency_changed = transaction.currency != old_currency
+    date_changed = transaction.date != old_date
+    if currency_changed or date_changed:
+        await attach_exchange_rate(transaction, uow)
     new_recurrent_id = transaction.recurrent_id
 
     if old_recurrent_id != new_recurrent_id:

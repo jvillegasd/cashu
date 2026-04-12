@@ -12,6 +12,7 @@ from src.tenant.models import TenantableBase
 if TYPE_CHECKING:
     from src.account.models import Account
     from src.category.models import Category
+    from src.exchange_rate.models import ExchangeRate
     from src.recurrent.models import RecurrentTransaction
 
 
@@ -41,9 +42,18 @@ class Transaction(TenantableBase):
     recurrent_id: Mapped[Optional[int]] = mapped_column(
         Integer, ForeignKey("recurrent_transaction.id"), nullable=True
     )
+    exchange_rate_id: Mapped[Optional[int]] = mapped_column(
+        Integer, ForeignKey("exchange_rate.id"), nullable=True
+    )
+    exchange_rate_value: Mapped[Optional[float]] = mapped_column(
+        Numeric(19, 10), nullable=True
+    )
 
     account: Mapped["Account"] = relationship("Account", lazy="selectin")  # noqa: F821
     category: Mapped[Optional["Category"]] = relationship("Category", lazy="selectin")  # noqa: F821
     recurrent: Mapped[Optional["RecurrentTransaction"]] = relationship(  # noqa: F821
         "RecurrentTransaction", lazy="selectin"
+    )
+    exchange_rate: Mapped[Optional["ExchangeRate"]] = relationship(  # noqa: F821
+        "ExchangeRate", lazy="selectin"
     )

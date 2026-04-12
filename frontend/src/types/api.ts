@@ -18,6 +18,7 @@ export interface ApiAccount {
   currency: string;
   status: string;
   is_default: boolean;
+  converted_balance: number | null;
   closed_at: string | null;
   created_at: string;
   updated_at: string | null;
@@ -71,6 +72,8 @@ export interface ApiTransaction {
   account_id: number;
   category_id: number | null;
   recurrent_id: number | null;
+  exchange_rate_id: number | null;
+  exchange_rate_value: number | null;
   account: { id: number; name: string };
   category: { id: number; name: string; treat_as_income: boolean; hidden: boolean; category_group: { id: number; name: string; treat_as_income: boolean; hidden: boolean } | null } | null;
   recurrent: { id: number; merchant: string; cadence: string; expected_amount: number } | null;

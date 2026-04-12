@@ -21,6 +21,7 @@ function toAccount(a: ApiAccount): Account {
     currency: a.currency,
     status: a.status as Account["status"],
     isDefault: a.is_default,
+    convertedBalance: a.converted_balance,
     closedAt: a.closed_at,
     lastUpdated: a.updated_at ?? a.created_at,
   };

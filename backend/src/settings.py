@@ -1,5 +1,5 @@
 import os
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import PostgresDsn
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -47,6 +47,12 @@ class Settings(BaseSettings):
     # ``X-Forwarded-For`` themselves cannot spoof the audit log. Flip this on
     # in production deployments that actually run behind a trusted proxy.
     TRUSTED_PROXY_HEADERS: bool = False
+
+    # Frankfurter API version. Default ``v2`` unlocks 169 currencies
+    # (including COP, ARS, VND, and every Latin American peso) sourced from
+    # 35 central banks. Flip to ``v1`` to fall back to ECB-only reference
+    # rates (30 currencies) if the v2 beta regresses — restart required.
+    FRANKFURTER_API_VERSION: Literal["v1", "v2"] = "v2"
 
 
 settings = Settings()  # type: ignore[call-arg]

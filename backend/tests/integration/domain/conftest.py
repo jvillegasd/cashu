@@ -5,7 +5,7 @@ from datetime import date
 import pytest
 import pytest_asyncio
 from src.account.models import Account
-from src.auth.models import AuthUser
+from src.auth.models import AuthUser, UserSetting
 from src.auth.security import hash_password
 from src.budget_allocation.models import Budget
 from src.category.models import Category, CategoryGroup
@@ -93,6 +93,11 @@ async def domain_test_data(_test_session):
         tenant_id=tenant.id,
     )
     _test_session.add(user)
+    await _test_session.flush()
+
+    # User settings (primary_currency is required for all endpoints)
+    user_setting = UserSetting(user_id=user.id)
+    _test_session.add(user_setting)
     await _test_session.flush()
 
     # Account (needed as FK for transactions)

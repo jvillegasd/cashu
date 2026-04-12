@@ -22,12 +22,14 @@ def _month_range(month: date) -> tuple[date, date]:
     return first_day, last_day
 
 
-async def get_period_summary(month: date, uow: IUnitOfWork) -> PeriodSummaryOut:
+async def get_period_summary(
+    month: date, uow: IUnitOfWork, primary_currency: str = "USD"
+) -> PeriodSummaryOut:
     first_day, last_day = _month_range(month)
 
     # Use SQL aggregation instead of loading all transactions
     totals, expense_groups = await uow.transactions.aggregate_period_summary(
-        first_day, last_day
+        first_day, last_day, primary_currency=primary_currency
     )
 
     # Get projected income via SQL aggregation
@@ -66,12 +68,14 @@ async def get_period_summary(month: date, uow: IUnitOfWork) -> PeriodSummaryOut:
     )
 
 
-async def get_spending_breakdown(month: date, uow: IUnitOfWork) -> BreakdownOut:
+async def get_spending_breakdown(
+    month: date, uow: IUnitOfWork, primary_currency: str = "USD"
+) -> BreakdownOut:
     first_day, last_day = _month_range(month)
 
     # Use SQL aggregation for per-group breakdown
     group_rows = await uow.transactions.aggregate_spending_breakdown(
-        first_day, last_day
+        first_day, last_day, primary_currency=primary_currency
     )
 
     # Get all budgets for the month as a flat map (no pagination needed)
