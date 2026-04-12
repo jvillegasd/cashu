@@ -168,7 +168,6 @@ async def list_budget_periods(
 ):
     """Return all budget period boundaries for a given year."""
     from fastapi import HTTPException
-
     from src.budget_allocation.periods import list_periods_for_year
 
     period_type, anchor, interval = await get_user_period_config(uow, user.id)
