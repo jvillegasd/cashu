@@ -226,8 +226,12 @@ async def get_budget_summary(
 
 
 async def _compute_category_available(
-    uow: IUnitOfWork, month: date, category_id: int, rollover_type: str,
-    rollover_start_month: date | None, is_income: bool
+    uow: IUnitOfWork,
+    month: date,
+    category_id: int,
+    rollover_type: str,
+    rollover_start_month: date | None,
+    is_income: bool,
 ) -> float:
     """Compute a single category's available balance for the given month.
 
@@ -337,9 +341,7 @@ async def move_budget(
         )
 
     # 4. Upsert source: decrease budgeted.
-    from_budget = await uow.budgets.find_by_month_and_category(
-        month, from_category_id
-    )
+    from_budget = await uow.budgets.find_by_month_and_category(month, from_category_id)
     from_old = float(from_budget.budgeted) if from_budget else 0
     from_new = from_old - amount
 
@@ -351,9 +353,7 @@ async def move_budget(
         )
 
     # 5. Upsert target: increase budgeted.
-    to_budget = await uow.budgets.find_by_month_and_category(
-        month, to_category_id
-    )
+    to_budget = await uow.budgets.find_by_month_and_category(month, to_category_id)
     to_old = float(to_budget.budgeted) if to_budget else 0
     to_new = to_old + amount
 
