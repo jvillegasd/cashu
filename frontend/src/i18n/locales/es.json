@@ -617,7 +617,17 @@
     "clearedMessage": "Todos los valores de {{month}} han sido restablecidos",
     "mustBeGte": "Debe ser ≥",
     "sumOfCategories": "(suma de categorias)",
-    "groupBudgetTooltip": "El presupuesto del grupo debe ser ≥ suma de categorias"
+    "groupBudgetTooltip": "El presupuesto del grupo debe ser ≥ suma de categorias",
+    "moveMoney": "Mover dinero",
+    "moveMoneyTitle": "Mover Dinero",
+    "moveMoneyDescription": "Redistribuye fondos disponibles entre categorias sin cambiar tu presupuesto total.",
+    "moveFrom": "Desde Categoria",
+    "moveTo": "Hacia Categoria",
+    "amount": "Monto",
+    "selectCategory": "Selecciona una categoria",
+    "moveMoneyAction": "Mover Dinero",
+    "moneyMoved": "Dinero Movido",
+    "movedAmount": "{{amount}} redistribuido exitosamente"
   },
   "theme": {
     "light": "Claro",
