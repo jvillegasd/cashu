@@ -5,14 +5,18 @@ import { useTranslation } from "react-i18next";
 import Link from "next/link";
 import { useAccountGroups } from "@/hooks/use-accounts";
 import { usePeriodSummary } from "@/hooks/use-dashboard";
+import { useSettings } from "@/providers/user-settings-provider";
 import { TrendBadge } from "@/components/shared/trend-badge";
 import { formatCurrency } from "@/lib/currency";
 
 export function AccountsOverview({ month }: { month?: string }) {
   const { t } = useTranslation();
+  const { settings } = useSettings();
   const { data: accountGroups, isLoading } = useAccountGroups();
   const { data: summary } = usePeriodSummary(month);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const pc = settings.primaryCurrency;
+  const locale = settings.currencyLocale;
 
   const toggle = (label: string) => {
     setExpanded((prev) => {
@@ -76,8 +80,20 @@ export function AccountsOverview({ month }: { month?: string }) {
     );
   }
 
+  // A foreign-currency account with no stored rate returns convertedBalance = null.
+  // Summing a.balance as a fallback would mix currencies into the net worth total,
+  // so instead we skip unconvertible accounts and flag the display when any exist.
+  const hasUnconvertible = accountGroups.some((group) =>
+    group.accounts.some(
+      (a) => a.currency !== pc && a.convertedBalance == null
+    )
+  );
+  const accountInPrimary = (a: { currency: string; balance: number; convertedBalance: number | null }) =>
+    a.currency === pc ? a.balance : a.convertedBalance;
   const netWorth = accountGroups.reduce(
-    (sum, group) => sum + group.accounts.reduce((s, a) => s + a.balance, 0),
+    (sum, group) =>
+      sum +
+      group.accounts.reduce((s, a) => s + (accountInPrimary(a) ?? 0), 0),
     0
   );
   // Approximate previous net worth: current net worth minus this month's net change
@@ -96,7 +112,10 @@ export function AccountsOverview({ month }: { month?: string }) {
         </div>
         <div className="space-y-1">
           {accountGroups.map((group, i) => {
-            const groupTotal = group.accounts.reduce((s, a) => s + a.balance, 0);
+            const groupTotal = group.accounts.reduce(
+              (s, a) => s + (accountInPrimary(a) ?? 0),
+              0
+            );
             const isExpanded = expanded.has(group.label);
 
             return (
@@ -123,7 +142,7 @@ export function AccountsOverview({ month }: { month?: string }) {
                       groupTotal < 0 ? "text-error" : ""
                     }`}
                   >
-                    {formatCurrency(groupTotal)}
+                    {formatCurrency(groupTotal, pc, locale)}
                   </span>
                 </div>
 
@@ -147,7 +166,7 @@ export function AccountsOverview({ month }: { month?: string }) {
                             account.balance < 0 ? "text-error" : ""
                           }`}
                         >
-                          {formatCurrency(account.balance)}
+                          {formatCurrency(account.balance, account.currency, locale)}
                         </span>
                       </div>
                     ))}
@@ -165,10 +184,18 @@ export function AccountsOverview({ month }: { month?: string }) {
         </p>
         <div className="flex items-center justify-between">
           <span className="text-2xl font-black tracking-tight">
-            {formatCurrency(netWorth)}
+            {formatCurrency(netWorth, pc, locale)}
           </span>
           <TrendBadge current={netWorth} previous={prevNetWorth} variant="light" />
         </div>
+        {hasUnconvertible && (
+          <p className="text-[10px] text-on-primary-container/60 mt-2">
+            {t("dashboard.accountsOverview.unconvertibleWarning", {
+              defaultValue:
+                "Some accounts could not be converted and are excluded from this total.",
+            })}
+          </p>
+        )}
       </div>
     </section>
   );

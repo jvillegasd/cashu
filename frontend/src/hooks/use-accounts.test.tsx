@@ -20,10 +20,10 @@ import { useAllAccounts, useAccountGroups } from "./use-accounts";
 import type { PaginatedResponse, ApiAccount } from "@/types/api";
 
 const mockAccounts: ApiAccount[] = [
-  { id: 1, name: "Main Checking", type: "cash", balance: 5000, currency: "USD", status: "active", is_default: false, closed_at: null, created_at: "2024-01-01T00:00:00Z", updated_at: null },
-  { id: 2, name: "Savings", type: "cash", balance: 15000, currency: "USD", status: "active", is_default: false, closed_at: null, created_at: "2024-01-01T00:00:00Z", updated_at: "2024-06-01T00:00:00Z" },
-  { id: 3, name: "Visa ****4242", type: "credit", balance: -1500, currency: "USD", status: "active", is_default: false, closed_at: null, created_at: "2024-01-01T00:00:00Z", updated_at: null },
-  { id: 4, name: "Brokerage", type: "investment", balance: 25000, currency: "USD", status: "active", is_default: false, closed_at: null, created_at: "2024-01-01T00:00:00Z", updated_at: null },
+  { id: 1, name: "Main Checking", type: "cash", balance: 5000, currency: "USD", status: "active", is_default: false, converted_balance: null, closed_at: null, created_at: "2024-01-01T00:00:00Z", updated_at: null },
+  { id: 2, name: "Savings", type: "cash", balance: 15000, currency: "USD", status: "active", is_default: false, converted_balance: null, closed_at: null, created_at: "2024-01-01T00:00:00Z", updated_at: "2024-06-01T00:00:00Z" },
+  { id: 3, name: "Visa ****4242", type: "credit", balance: -1500, currency: "USD", status: "active", is_default: false, converted_balance: null, closed_at: null, created_at: "2024-01-01T00:00:00Z", updated_at: null },
+  { id: 4, name: "Brokerage", type: "investment", balance: 25000, currency: "USD", status: "active", is_default: false, converted_balance: null, closed_at: null, created_at: "2024-01-01T00:00:00Z", updated_at: null },
 ];
 
 const mockResponse: PaginatedResponse<ApiAccount> = {
@@ -59,6 +59,7 @@ describe("useAllAccounts", () => {
       currency: "USD",
       status: "active",
       isDefault: false,
+      convertedBalance: null,
       closedAt: null,
       lastUpdated: "2024-01-01T00:00:00Z", // falls back to created_at
     });

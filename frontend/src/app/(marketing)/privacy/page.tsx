@@ -89,10 +89,11 @@ export default function PrivacyPolicyPage() {
             <h3 className="text-sm font-semibold text-on-surface mt-4">Financial Data</h3>
             <List items={[
               "Financial accounts (name, type, balance, currency, status)",
-              "Transactions (date, payee, amount, currency, category, notes, attachments)",
+              "Transactions (date, payee, amount, currency, category, notes, attachments, exchange rate at time of entry)",
               "Budget allocations (monthly amounts per category)",
               "Recurring payments (merchant, amount, frequency, dates)",
               "Categories and category groups",
+              "Exchange rates fetched from the European Central Bank (ECB) via the Frankfurter API \u2014 these are public market rates, not personal data",
             ]} />
 
             <h3 className="text-sm font-semibold text-on-surface mt-4">Preferences</h3>
@@ -217,6 +218,7 @@ export default function PrivacyPolicyPage() {
               "Resend (resend.com) \u2014 Email delivery service. We share your email address and name only for sending transactional emails (verification, password reset, invitations). Resend does not use your data for marketing.",
               "Google Fonts \u2014 When your browser loads the Material Symbols icon font from Google\u2019s CDN, Google may receive technical request data such as your IP address and user agent. IP addresses can constitute personal data under some laws. We do not share any account or financial data with Google.",
               "Cloudflare R2 \u2014 Object storage for transaction attachments. Files are stored with encryption at rest. We do not share any account or financial data with Cloudflare beyond the attachment file contents themselves.",
+              "Frankfurter API (frankfurter.dev) \u2014 Currency exchange rate provider. We fetch daily exchange rates published by the European Central Bank (ECB). No personal data is sent to this service \u2014 we only request publicly available currency rates. These rates are used to convert multi-currency transactions and balances into your chosen primary currency.",
             ]} />
             <P>
               <strong className="text-on-surface">Attachment malware scanner (self-hosted).</strong>{" "}

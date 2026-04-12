@@ -9,6 +9,7 @@ from sqlalchemy import case, func, literal, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from src.category.models import Category, CategoryGroup
 from src.exceptions import NotFound
+from src.exchange_rate.models import ExchangeRate
 from src.tenant.repositories import TenantableRepository
 from src.transaction.models import Transaction
 
@@ -41,6 +42,37 @@ class BreakdownGroupRow:
     income: float
     expense: float
     category_ids: list[int]
+
+
+def _converted_amount_expr(primary_currency: str):
+    """Build a SQL expression for currency-converted transaction amount.
+
+    Branches on ``Transaction.currency == primary_currency`` rather than
+    on whether ``exchange_rate_value`` is null, so that a later change to
+    the user's primary currency correctly converts all past transactions
+    using their stored source rate.
+
+    * Same-currency transactions → raw amount (no conversion).
+    * Foreign-currency transactions → convert via
+      ``amount * (er_primary.rate / transaction.exchange_rate_value)``.
+
+    If ``exchange_rate_value`` is null (transaction created on a day
+    the rate table was incomplete) or ``ExchangeRate.rate`` is null
+    (primary currency has no row for the transaction's date), the
+    division short-circuits to NULL, which ``SUM()`` silently skips.
+    This mirrors the frontend ``accounts-overview.tsx`` behavior of
+    excluding unconvertible rows from totals instead of mixing native
+    amounts, and serves as defense-in-depth against provider outages.
+    """
+    return case(
+        (
+            Transaction.currency == primary_currency,
+            Transaction.amount,
+        ),
+        else_=(
+            Transaction.amount * (ExchangeRate.rate / Transaction.exchange_rate_value)
+        ),
+    )
 
 
 class TransactionRepository(TenantableRepository[Transaction]):
@@ -84,47 +116,56 @@ class TransactionRepository(TenantableRepository[Transaction]):
             raise NotFound()
 
     async def sum_by_categories_in_month(
-        self, month: date, category_ids: list[int]
+        self, month: date, category_ids: list[int], primary_currency: str = "USD"
     ) -> dict[int, float]:
         """Sum transaction amounts per category for a given month.
 
-        Returns a dict mapping category_id to the total amount.
+        When primary_currency is set, amounts are converted using stored
+        exchange rates. Returns a dict mapping category_id to the total.
         Categories with no transactions are omitted from the result.
         """
         if not category_ids:
             return {}
 
         month_start, month_end = self._month_range(month)
+        amount_expr = _converted_amount_expr(primary_currency)
 
-        stmt = (
-            select(
-                Transaction.category_id,
-                func.coalesce(func.sum(Transaction.amount), 0).label("total"),
-            )
-            .where(
-                Transaction.category_id.in_(category_ids),
-                Transaction.date >= month_start,
-                Transaction.date <= month_end,
-                Transaction.tenant_id == self._tenant_id,
-                Transaction.deleted_at.is_(None),
-            )
-            .group_by(Transaction.category_id)
+        stmt = select(
+            Transaction.category_id,
+            func.coalesce(func.sum(amount_expr), 0).label("total"),
+        ).select_from(Transaction)
+
+        stmt = stmt.outerjoin(
+            ExchangeRate,
+            (ExchangeRate.currency == primary_currency)
+            & (ExchangeRate.date == Transaction.date)
+            & (ExchangeRate.deleted_at.is_(None)),
         )
+
+        stmt = stmt.where(
+            Transaction.category_id.in_(category_ids),
+            Transaction.date >= month_start,
+            Transaction.date <= month_end,
+            Transaction.tenant_id == self._tenant_id,
+            Transaction.deleted_at.is_(None),
+        ).group_by(Transaction.category_id)
 
         result = await self._session.execute(stmt)
         return {row.category_id: float(row.total) for row in result.all()}
 
     async def sum_by_categories_in_month_split(
-        self, month: date, category_ids: list[int]
+        self, month: date, category_ids: list[int], primary_currency: str = "USD"
     ) -> tuple[dict[int, float], dict[int, float]]:
         """Sum transaction amounts per category for a month, split by recurring vs other.
 
+        When primary_currency is set, amounts are converted using stored exchange rates.
         Returns (recurring_activity, other_activity) dicts mapping category_id to total.
         """
         if not category_ids:
             return {}, {}
 
         month_start, month_end = self._month_range(month)
+        amount_expr = _converted_amount_expr(primary_currency)
 
         base_where = [
             Transaction.category_id.in_(category_ids),
@@ -134,25 +175,23 @@ class TransactionRepository(TenantableRepository[Transaction]):
             Transaction.deleted_at.is_(None),
         ]
 
-        # Recurring activity
-        recurring_stmt = (
-            select(
+        def _build_stmt(extra_filter):
+            stmt = select(
                 Transaction.category_id,
-                func.coalesce(func.sum(Transaction.amount), 0).label("total"),
+                func.coalesce(func.sum(amount_expr), 0).label("total"),
+            ).select_from(Transaction)
+            stmt = stmt.outerjoin(
+                ExchangeRate,
+                (ExchangeRate.currency == primary_currency)
+                & (ExchangeRate.date == Transaction.date)
+                & (ExchangeRate.deleted_at.is_(None)),
             )
-            .where(*base_where, Transaction.recurrent_id.isnot(None))
-            .group_by(Transaction.category_id)
-        )
+            return stmt.where(*base_where, extra_filter).group_by(
+                Transaction.category_id
+            )
 
-        # Other (non-recurring) activity
-        other_stmt = (
-            select(
-                Transaction.category_id,
-                func.coalesce(func.sum(Transaction.amount), 0).label("total"),
-            )
-            .where(*base_where, Transaction.recurrent_id.is_(None))
-            .group_by(Transaction.category_id)
-        )
+        recurring_stmt = _build_stmt(Transaction.recurrent_id.isnot(None))
+        other_stmt = _build_stmt(Transaction.recurrent_id.is_(None))
 
         recurring_result = await self._session.execute(recurring_stmt)
         other_result = await self._session.execute(other_stmt)
@@ -254,13 +293,16 @@ class TransactionRepository(TenantableRepository[Transaction]):
         return result.rowcount  # type: ignore[attr-defined, no-any-return]
 
     async def aggregate_period_summary(
-        self, start_date: date, end_date: date
+        self, start_date: date, end_date: date, primary_currency: str = "USD"
     ) -> tuple[PeriodAggregation, list[GroupAggregation]]:
         """Aggregate income/expense/recurring totals for a date range using SQL.
 
+        When primary_currency is set, amounts are converted using stored exchange rates.
         Returns (totals, expense_groups) where expense_groups is a list of
         per-category-group expense totals for building the expenses_by_group breakdown.
         """
+        amount_expr = _converted_amount_expr(primary_currency)
+
         # Build income detection: treat_as_income on category OR its group
         is_income = case(
             (
@@ -279,9 +321,7 @@ class TransactionRepository(TenantableRepository[Transaction]):
         stmt = (
             select(
                 func.coalesce(
-                    func.sum(
-                        case((is_income & ~is_hidden, Transaction.amount), else_=0)
-                    ),
+                    func.sum(case((is_income & ~is_hidden, amount_expr), else_=0)),
                     0,
                 ).label("income"),
                 func.coalesce(
@@ -291,7 +331,7 @@ class TransactionRepository(TenantableRepository[Transaction]):
                                 ~is_income
                                 & ~is_hidden
                                 & Transaction.recurrent_id.isnot(None),
-                                Transaction.amount,
+                                amount_expr,
                             ),
                             else_=0,
                         )
@@ -305,7 +345,7 @@ class TransactionRepository(TenantableRepository[Transaction]):
                                 ~is_income
                                 & ~is_hidden
                                 & Transaction.recurrent_id.is_(None),
-                                Transaction.amount,
+                                amount_expr,
                             ),
                             else_=0,
                         )
@@ -316,12 +356,20 @@ class TransactionRepository(TenantableRepository[Transaction]):
             .select_from(Transaction)
             .outerjoin(Category, Transaction.category_id == Category.id)
             .outerjoin(CategoryGroup, Category.category_group_id == CategoryGroup.id)
-            .where(
-                Transaction.date >= start_date,
-                Transaction.date <= end_date,
-                Transaction.tenant_id == self._tenant_id,
-                Transaction.deleted_at.is_(None),
-            )
+        )
+
+        stmt = stmt.outerjoin(
+            ExchangeRate,
+            (ExchangeRate.currency == primary_currency)
+            & (ExchangeRate.date == Transaction.date)
+            & (ExchangeRate.deleted_at.is_(None)),
+        )
+
+        stmt = stmt.where(
+            Transaction.date >= start_date,
+            Transaction.date <= end_date,
+            Transaction.tenant_id == self._tenant_id,
+            Transaction.deleted_at.is_(None),
         )
 
         result = await self._session.execute(stmt)
@@ -337,21 +385,28 @@ class TransactionRepository(TenantableRepository[Transaction]):
         group_stmt = (
             select(
                 group_name_expr.label("group_name"),
-                func.sum(func.abs(Transaction.amount)).label("total"),
+                func.sum(func.abs(amount_expr)).label("total"),
             )
             .select_from(Transaction)
             .outerjoin(Category, Transaction.category_id == Category.id)
             .outerjoin(CategoryGroup, Category.category_group_id == CategoryGroup.id)
-            .where(
-                Transaction.date >= start_date,
-                Transaction.date <= end_date,
-                Transaction.tenant_id == self._tenant_id,
-                Transaction.deleted_at.is_(None),
-                ~is_income,
-                ~is_hidden,
-            )
-            .group_by(group_name_expr)
         )
+
+        group_stmt = group_stmt.outerjoin(
+            ExchangeRate,
+            (ExchangeRate.currency == primary_currency)
+            & (ExchangeRate.date == Transaction.date)
+            & (ExchangeRate.deleted_at.is_(None)),
+        )
+
+        group_stmt = group_stmt.where(
+            Transaction.date >= start_date,
+            Transaction.date <= end_date,
+            Transaction.tenant_id == self._tenant_id,
+            Transaction.deleted_at.is_(None),
+            ~is_income,
+            ~is_hidden,
+        ).group_by(group_name_expr)
 
         group_result = await self._session.execute(group_stmt)
         groups = [
@@ -362,13 +417,16 @@ class TransactionRepository(TenantableRepository[Transaction]):
         return totals, groups
 
     async def aggregate_spending_breakdown(
-        self, start_date: date, end_date: date
+        self, start_date: date, end_date: date, primary_currency: str = "USD"
     ) -> list[BreakdownGroupRow]:
         """Aggregate per-group income and expense totals for breakdown view.
 
+        When primary_currency is set, amounts are converted using stored exchange rates.
         Returns a list of BreakdownGroupRow with income/expense split per group.
         Also collects category_ids per group for budget lookup.
         """
+        amount_expr = _converted_amount_expr(primary_currency)
+
         is_income = case(
             (
                 (Category.treat_as_income.is_(True))
@@ -392,21 +450,28 @@ class TransactionRepository(TenantableRepository[Transaction]):
             select(
                 group_name_expr.label("group_name"),
                 is_income.label("is_income_flag"),
-                func.sum(Transaction.amount).label("total"),
+                func.sum(amount_expr).label("total"),
                 func.array_agg(func.distinct(Category.id)).label("category_ids"),
             )
             .select_from(Transaction)
             .outerjoin(Category, Transaction.category_id == Category.id)
             .outerjoin(CategoryGroup, Category.category_group_id == CategoryGroup.id)
-            .where(
-                Transaction.date >= start_date,
-                Transaction.date <= end_date,
-                Transaction.tenant_id == self._tenant_id,
-                Transaction.deleted_at.is_(None),
-                ~is_hidden,
-            )
-            .group_by(group_name_expr, is_income.label("is_income_flag"))
         )
+
+        stmt = stmt.outerjoin(
+            ExchangeRate,
+            (ExchangeRate.currency == primary_currency)
+            & (ExchangeRate.date == Transaction.date)
+            & (ExchangeRate.deleted_at.is_(None)),
+        )
+
+        stmt = stmt.where(
+            Transaction.date >= start_date,
+            Transaction.date <= end_date,
+            Transaction.tenant_id == self._tenant_id,
+            Transaction.deleted_at.is_(None),
+            ~is_hidden,
+        ).group_by(group_name_expr, is_income.label("is_income_flag"))
 
         result = await self._session.execute(stmt)
         rows = result.all()

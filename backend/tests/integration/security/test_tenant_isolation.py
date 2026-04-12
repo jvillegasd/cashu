@@ -9,7 +9,7 @@ import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
 from src.account.models import Account
 from src.auth.jwt_utils import parse_jwt_user_data
-from src.auth.models import AuthUser
+from src.auth.models import AuthUser, UserSetting
 from src.auth.schemas import JWTData
 from src.auth.security import hash_password
 from src.dependencies import get_tenantable_unit_of_work, get_unit_of_work
@@ -68,6 +68,10 @@ async def two_tenant_data(_test_session):
         tenant_id=tenant_b.id,
     )
     _test_session.add_all([user_a, user_b])
+    await _test_session.flush()
+
+    for u in [user_a, user_b]:
+        _test_session.add(UserSetting(user_id=u.id))
     await _test_session.flush()
 
     account_a = Account(

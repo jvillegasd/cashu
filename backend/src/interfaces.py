@@ -19,6 +19,7 @@ from src.auth.repositories import (
 )
 from src.budget_allocation.repositories import BudgetRepository
 from src.category.repositories import CategoryGroupRepository, CategoryRepository
+from src.exchange_rate.repositories import ExchangeRateRepository
 from src.notification.repositories import NotificationRepository
 from src.recurrent.repositories import (
     RecurrentPaymentRepository,
@@ -91,6 +92,7 @@ class IUnitOfWork(ABC):
     # Repository attributes - these are initialized directly as instance attributes
     # when begin() is called, providing direct access to repository instances
     audit_logs: AuditLogRepository
+    exchange_rates: ExchangeRateRepository
     auth_users: AuthUserRepository
     auth_refresh_tokens: AuthRefreshTokenRepository
     user_settings: UserSettingRepository

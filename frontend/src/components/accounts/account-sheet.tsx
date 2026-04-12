@@ -6,6 +6,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { useCreateAccount, useUpdateAccount, useReopenAccount } from "@/hooks/use-accounts";
+import { useCurrencies } from "@/hooks/use-currencies";
 import { CloseAccountDialog } from "@/components/accounts/close-account-dialog";
 import type { Account } from "@/types";
 
@@ -56,10 +57,15 @@ function showErrorToast(t: (key: string) => string, message: string) {
   ), { position: "bottom-left", duration: 4000 });
 }
 
-const CURRENCIES = ["USD ($)", "EUR (\u20AC)", "GBP (\u00A3)", "COP ($)"];
-
 export function AccountSheet({ open, onOpenChange, account, readOnly = false }: AccountSheetProps) {
   const { t, i18n } = useTranslation();
+  const { data: apiCurrencies } = useCurrencies();
+  const currencyOptions = (apiCurrencies ?? [
+    { code: "USD", name: "US Dollar" },
+    { code: "EUR", name: "Euro" },
+    { code: "GBP", name: "British Pound" },
+    { code: "COP", name: "Colombian Peso" },
+  ]);
   const isEditing = !!account;
   const isClosed = account?.status === "closed";
   // Read-only only applies when editing — create mode is already gated by
@@ -82,7 +88,7 @@ export function AccountSheet({ open, onOpenChange, account, readOnly = false }: 
   const [name, setName] = useState(account ? account.name : "");
   const [type, setType] = useState(account ? account.type.charAt(0).toUpperCase() + account.type.slice(1) : ACCOUNT_TYPES[0].value);
   const [balance, setBalance] = useState(account ? String(Math.abs(account.balance)) : "");
-  const [currency, setCurrency] = useState("USD ($)");
+  const [currency, setCurrency] = useState(account?.currency ?? "USD");
   const [isDefault, setIsDefault] = useState(account?.isDefault ?? false);
   const [errors, setErrors] = useState<FormErrors>({});
   const [closeDialogOpen, setCloseDialogOpen] = useState(false);
@@ -110,7 +116,7 @@ export function AccountSheet({ open, onOpenChange, account, readOnly = false }: 
       name: name.trim(),
       type: type.toLowerCase().replace(/ /g, "_"),
       balance: parseFloat(balance),
-      currency: currency.slice(0, 3),
+      currency,
     };
     if (isEditing) {
       payload.is_default = isDefault;
@@ -219,7 +225,7 @@ export function AccountSheet({ open, onOpenChange, account, readOnly = false }: 
                       className={cn(inputClass, "appearance-none cursor-pointer", isReadOnly && "opacity-70 cursor-not-allowed")}
                       disabled={isReadOnly}
                     >
-                      {CURRENCIES.map((c) => <option key={c}>{c}</option>)}
+                      {currencyOptions.map((c) => <option key={c.code} value={c.code}>{c.name} ({c.code})</option>)}
                     </select>
                     <span className="material-symbols-outlined absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-on-surface-variant text-sm">expand_more</span>
                   </div>

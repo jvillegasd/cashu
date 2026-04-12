@@ -19,12 +19,17 @@ async def compute_activity(
     uow: IUnitOfWork,
     month: date,
     category_ids: list[int],
+    primary_currency: str = "USD",
 ) -> dict[int, float]:
     """Sum transaction amounts per category for a given month."""
-    return await uow.transactions.sum_by_categories_in_month(month, category_ids)
+    return await uow.transactions.sum_by_categories_in_month(
+        month, category_ids, primary_currency=primary_currency
+    )
 
 
-async def get_budget_summary(month: date, uow: IUnitOfWork) -> BudgetSummaryOut:
+async def get_budget_summary(
+    month: date, uow: IUnitOfWork, primary_currency: str = "USD"
+) -> BudgetSummaryOut:
     """Build a complete budget summary for a month."""
     # 1. Get visible categories with group info
     groups = await uow.category_groups.find_visible()
@@ -82,7 +87,7 @@ async def get_budget_summary(month: date, uow: IUnitOfWork) -> BudgetSummaryOut:
 
     # 3. Get activity split by recurring vs other
     recurring_map, other_map = await uow.transactions.sum_by_categories_in_month_split(
-        month, category_ids
+        month, category_ids, primary_currency=primary_currency
     )
 
     # 4. Build per-category summaries

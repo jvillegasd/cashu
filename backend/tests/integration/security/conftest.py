@@ -10,7 +10,7 @@ import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
 from src.account.models import Account
 from src.auth.jwt_utils import parse_jwt_user_data
-from src.auth.models import AuthUser
+from src.auth.models import AuthUser, UserSetting
 from src.auth.schemas import JWTData
 from src.auth.security import hash_password
 from src.category.models import Category, CategoryGroup
@@ -145,6 +145,11 @@ async def rbac_test_data(_test_session):
         tenant_id=tenant.id,
     )
     _test_session.add_all([admin_user, owner_user, regular_user])
+    await _test_session.flush()
+
+    # User settings (primary_currency is required for all endpoints)
+    for u in [admin_user, owner_user, regular_user]:
+        _test_session.add(UserSetting(user_id=u.id))
     await _test_session.flush()
 
     # FK seed data so endpoints have valid references for create/update calls

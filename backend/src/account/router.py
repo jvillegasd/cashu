@@ -31,6 +31,8 @@ from src.account.service import (
 from src.audit.constants import AuditAction, AuditResource
 from src.audit.context import AuditContextDependency
 from src.audit.service import log_audit_event
+from src.auth.dependencies import verified_user
+from src.auth.schemas import UserOut
 from src.dependencies import (
     PaginationDependency,
     TenantableUnitOfWorkDependency,
@@ -56,6 +58,7 @@ async def list_accounts(
     uow: TenantableUnitOfWorkDependency,
     pagination: PaginationDependency,
     filters: AccountFiltersDep,
+    user: UserOut = Depends(verified_user),
 ):
     result = await uow.accounts.find_all(
         filters=filters,
@@ -63,10 +66,36 @@ async def list_accounts(
         sort_by=pagination.sort_by,
         sort_order=pagination.sort_order,
     )
-    return PaginationResponse.from_pagination_result(
-        result,
-        [AccountOut.model_validate(i, from_attributes=True) for i in result.items],
-    )
+
+    settings = await uow.user_settings.get_or_create_by_user_id(user.id)
+    primary_currency = settings.primary_currency
+
+    # Fetch the latest rate map once and compute conversions in memory.
+    # The prior per-account helper issued 3+ queries per foreign account
+    # (latest_date, rates_for_date, get_rate_for_currency_date), so the
+    # dashboard's page=-1 listing could explode into dozens of roundtrips.
+    needs_conversion = any(a.currency != primary_currency for a in result.items)
+    latest_rates: dict[str, float] = {}
+    primary_rate: float | None = None
+    if needs_conversion:
+        latest_date = await uow.exchange_rates.get_latest_date()
+        if latest_date is not None:
+            rate_map = await uow.exchange_rates.get_rates_for_date(latest_date)
+            latest_rates = {c: float(r) for c, r in rate_map.items()}
+            primary_rate = latest_rates.get(primary_currency)
+
+    account_outs = []
+    for account in result.items:
+        out = AccountOut.model_validate(account, from_attributes=True)
+        if account.currency != primary_currency and primary_rate is not None:
+            source_rate = latest_rates.get(account.currency)
+            if source_rate:
+                out.converted_balance = round(
+                    float(account.balance) * (primary_rate / source_rate), 4
+                )
+        account_outs.append(out)
+
+    return PaginationResponse.from_pagination_result(result, account_outs)
 
 
 @router.post(

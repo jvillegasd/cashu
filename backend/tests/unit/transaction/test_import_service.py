@@ -72,6 +72,9 @@ def _make_uow(account_status: str = "active", categories: list | None = None):
 
     uow.transactions.create.return_value = MagicMock()
 
+    # No exchange rate row → attach_exchange_rate becomes a no-op during import.
+    uow.exchange_rates.get_rate_for_currency_date.return_value = None
+
     return uow
 
 

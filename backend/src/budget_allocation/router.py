@@ -7,6 +7,8 @@ from fastapi import APIRouter, Depends, Query, status
 from src.audit.constants import AuditAction, AuditResource
 from src.audit.context import AuditContextDependency
 from src.audit.service import log_audit_event
+from src.auth.dependencies import verified_user
+from src.auth.schemas import UserOut
 from src.budget_allocation.schemas import (
     BudgetCopyIn,
     BudgetCreateIn,
@@ -47,6 +49,7 @@ async def list_budgets(
     uow: TenantableUnitOfWorkDependency,
     pagination: PaginationDependency,
     filters: BudgetFiltersDep,
+    user: UserOut = Depends(verified_user),
 ):
     result = await uow.budgets.find_all(
         filters=filters,
@@ -55,11 +58,15 @@ async def list_budgets(
         sort_order=pagination.sort_order,
     )
 
-    # Compute activity from transactions
+    settings = await uow.user_settings.get_or_create_by_user_id(user.id)
+
+    # Compute activity from transactions in the user's primary currency
     if result.items:
         month = result.items[0].month
         category_ids = [b.category_id for b in result.items]
-        activity_map = await compute_activity(uow, month, category_ids)
+        activity_map = await compute_activity(
+            uow, month, category_ids, primary_currency=settings.primary_currency
+        )
     else:
         activity_map = {}
 
@@ -80,9 +87,13 @@ async def list_budgets(
 async def budget_summary(
     uow: TenantableUnitOfWorkDependency,
     month: date = Query(..., description="Month to summarize (yyyy-MM-dd)"),
+    user: UserOut = Depends(verified_user),
 ):
     """Complete budget summary with totals, activity split, and per-category data."""
-    return await get_budget_summary(month, uow)
+    settings = await uow.user_settings.get_or_create_by_user_id(user.id)
+    return await get_budget_summary(
+        month, uow, primary_currency=settings.primary_currency
+    )
 
 
 @router.get(
@@ -93,11 +104,15 @@ async def budget_summary(
 async def get_month_activity(
     uow: TenantableUnitOfWorkDependency,
     month: date = Query(..., description="Month to compute activity for (yyyy-MM-dd)"),
+    user: UserOut = Depends(verified_user),
 ):
     """Return transaction sums per category for all categories in a month."""
     cats = await uow.categories.find_all()
     category_ids = [c.id for c in cats.items]
-    return await compute_activity(uow, month, category_ids)
+    settings = await uow.user_settings.get_or_create_by_user_id(user.id)
+    return await compute_activity(
+        uow, month, category_ids, primary_currency=settings.primary_currency
+    )
 
 
 @router.post(
@@ -110,6 +125,7 @@ async def create_budget(
     data: BudgetCreateIn,
     uow: TenantableUnitOfWorkDependency,
     audit: AuditContextDependency,
+    user: UserOut = Depends(verified_user),
 ):
     # Upsert: update if exists, create if not
     existing = await uow.budgets.find_by_month_and_category(
@@ -136,7 +152,13 @@ async def create_budget(
         ),
     )
 
-    activity_map = await compute_activity(uow, budget.month, [budget.category_id])
+    settings = await uow.user_settings.get_or_create_by_user_id(user.id)
+    activity_map = await compute_activity(
+        uow,
+        budget.month,
+        [budget.category_id],
+        primary_currency=settings.primary_currency,
+    )
     out = BudgetOut.model_validate(budget, from_attributes=True)
     out.activity = activity_map.get(budget.category_id, 0)
     return out
@@ -152,6 +174,7 @@ async def update_budget(
     data: BudgetUpdateIn,
     uow: TenantableUnitOfWorkDependency,
     audit: AuditContextDependency,
+    user: UserOut = Depends(verified_user),
 ):
     budget = await uow.budgets.update_by_id(
         budget_id, **data.model_dump(exclude_unset=True)
@@ -167,7 +190,13 @@ async def update_budget(
         ),
     )
 
-    activity_map = await compute_activity(uow, budget.month, [budget.category_id])
+    settings = await uow.user_settings.get_or_create_by_user_id(user.id)
+    activity_map = await compute_activity(
+        uow,
+        budget.month,
+        [budget.category_id],
+        primary_currency=settings.primary_currency,
+    )
     out = BudgetOut.model_validate(budget, from_attributes=True)
     out.activity = activity_map.get(budget.category_id, 0)
     return out

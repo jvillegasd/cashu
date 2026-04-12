@@ -44,6 +44,7 @@ def mock_uow():
     uow.security_roles = AsyncMock()
     uow.security_role_permissions = AsyncMock()
     uow.tenants = AsyncMock()
+    uow.user_settings = AsyncMock()
 
     return uow
 
