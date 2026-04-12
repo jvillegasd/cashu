@@ -4,6 +4,7 @@ from datetime import date
 from typing import Any, List
 
 from src.budget_allocation.models import Budget
+from src.budget_allocation.periods import get_adjacent_period, get_period_boundaries
 from src.budget_allocation.schemas import (
     BudgetCopyIn,
     BudgetSuggestionsOut,
@@ -17,35 +18,57 @@ from src.category.constants import RolloverType
 from src.interfaces import IUnitOfWork
 
 
+async def get_user_period_config(
+    uow: IUnitOfWork, user_id: int
+) -> tuple[str, date | None, int]:
+    """Return ``(period_type, anchor, interval)`` for the given user."""
+    setting = await uow.user_settings.get_or_create_by_user_id(user_id)
+    period_type = setting.budget_period_type or "monthly"
+    anchor: date | None = None
+    if setting.budget_period_anchor:
+        raw = setting.budget_period_anchor
+        anchor = raw.date() if hasattr(raw, "date") else raw
+    interval = setting.budget_period_interval or 1
+    return period_type, anchor, interval
+
+
 async def compute_activity(
     uow: IUnitOfWork,
     month: date,
     category_ids: list[int],
     primary_currency: str = "USD",
+    *,
+    period_start: date | None = None,
+    period_end: date | None = None,
 ) -> dict[int, float]:
-    """Sum transaction amounts per category for a given month."""
+    """Sum transaction amounts per category for a given period.
+
+    When ``period_start`` and ``period_end`` are provided, uses the
+    explicit date range.  Otherwise falls back to calendar-month.
+    """
+    if period_start is not None and period_end is not None:
+        return await uow.transactions.sum_by_categories_in_range(
+            period_start, period_end, category_ids, primary_currency=primary_currency
+        )
     return await uow.transactions.sum_by_categories_in_month(
         month, category_ids, primary_currency=primary_currency
     )
-
-
-def _next_month(d: date) -> date:
-    """Return the first day of the month after ``d``."""
-    if d.month == 12:
-        return date(d.year + 1, 1, 1)
-    return date(d.year, d.month + 1, 1)
 
 
 async def _compute_carryover_for_categories(
     uow: IUnitOfWork,
     month: date,
     categories: list[dict[str, Any]],
+    *,
+    period_type: str = "monthly",
+    anchor: date | None = None,
+    interval: int = 1,
 ) -> dict[int, float]:
     """Compute carryover amounts for categories with rollover enabled.
 
-    Walks forward from each category's ``rollover_start_month`` to the month
-    before ``month``, accumulating ``available = budgeted + activity +
-    prev_carryover`` per month. The final accumulated available becomes
+    Walks forward from each category's ``rollover_start_month`` to the
+    period before ``month``, accumulating ``available = budgeted + activity
+    + prev_carryover`` per period.  The final accumulated available becomes
     the carryover into ``month``.
 
     Returns ``{category_id: carryover_amount}``.
@@ -62,43 +85,58 @@ async def _compute_carryover_for_categories(
     if not rollover_cats:
         return {}
 
-    # Find the earliest start month across all rollover categories
-    earliest_start = min(c["rollover_start_month"] for c in rollover_cats)
+    # Snap each category's rollover_start_month to the containing period's
+    # start so the walker begins on correct boundaries.
+    snapped_starts: dict[int, date] = {}
+    for c in rollover_cats:
+        raw_start = c["rollover_start_month"]
+        p_start, _ = get_period_boundaries(raw_start, period_type, anchor, interval)
+        snapped_starts[c["category_id"]] = p_start
 
-    # Build list of months from earliest_start to the month before `month`
-    months: list[date] = []
-    cursor = earliest_start
-    while cursor < month:
-        months.append(cursor)
-        cursor = _next_month(cursor)
+    earliest_start = min(snapped_starts.values())
 
-    if not months:
+    # Build list of periods from earliest_start to the period before `month`
+    periods: list[tuple[date, date]] = []
+    cursor_start, cursor_end = get_period_boundaries(
+        earliest_start, period_type, anchor, interval
+    )
+    while cursor_start < month:
+        periods.append((cursor_start, cursor_end))
+        cursor_start, cursor_end = get_adjacent_period(
+            cursor_start, 1, period_type, anchor, interval
+        )
+
+    if not periods:
         return {}
 
     rollover_cat_ids = [c["category_id"] for c in rollover_cats]
 
-    # Batch-fetch budgeted amounts and activity for all relevant months
-    budgeted_by_month: dict[date, dict[int, float]] = {}
-    activity_by_month: dict[date, dict[int, float]] = {}
+    # Batch-fetch budgeted amounts and activity for all relevant periods
+    budgeted_by_period: dict[date, dict[int, float]] = {}
+    activity_by_period: dict[date, dict[int, float]] = {}
 
-    for m in months:
-        budgeted_by_month[m] = await uow.budgets.get_budgeted_by_category(m)
-        activity_by_month[m] = await uow.transactions.sum_by_categories_in_month(
-            m, rollover_cat_ids
+    for p_start, p_end in periods:
+        budgeted_by_period[p_start] = await uow.budgets.get_budgeted_by_category(
+            p_start
+        )
+        activity_by_period[p_start] = (
+            await uow.transactions.sum_by_categories_in_range(
+                p_start, p_end, rollover_cat_ids
+            )
         )
 
     # Compute carryover iteratively for each category
     carryover: dict[int, float] = {}
     for cat in rollover_cats:
         cid = cat["category_id"]
-        start = cat["rollover_start_month"]
+        cat_start = snapped_starts[cid]
         accumulated = 0.0
 
-        for m in months:
-            if m < start:
+        for p_start, _ in periods:
+            if p_start < cat_start:
                 continue
-            budgeted = budgeted_by_month.get(m, {}).get(cid, 0)
-            activity = activity_by_month.get(m, {}).get(cid, 0)
+            budgeted = budgeted_by_period.get(p_start, {}).get(cid, 0)
+            activity = activity_by_period.get(p_start, {}).get(cid, 0)
             available = budgeted + activity + accumulated
             accumulated = available
 
@@ -108,9 +146,26 @@ async def _compute_carryover_for_categories(
 
 
 async def get_budget_summary(
-    month: date, uow: IUnitOfWork, primary_currency: str = "USD"
+    month: date,
+    uow: IUnitOfWork,
+    primary_currency: str = "USD",
+    *,
+    period_start: date | None = None,
+    period_end: date | None = None,
+    period_type: str = "monthly",
+    anchor: date | None = None,
+    interval: int = 1,
 ) -> BudgetSummaryOut:
-    """Build a complete budget summary for a month."""
+    """Build a complete budget summary for a period.
+
+    When ``period_start`` and ``period_end`` are provided, transaction
+    activity is queried within those boundaries.  Otherwise ``month`` is
+    treated as a calendar-month first-of-month date for backward compat.
+    """
+    # Resolve effective period boundaries
+    p_start = period_start if period_start is not None else month
+    p_end = period_end
+
     # 1. Get visible categories with group info
     groups = await uow.category_groups.find_visible()
 
@@ -148,18 +203,34 @@ async def get_budget_summary(
 
     category_ids = [c["category_id"] for c in all_categories]
 
-    # 2. Get budgets for this month
-    budget_by_cat = await uow.budgets.get_budgeted_by_category(month)
+    # 2. Get budgets for this period (month column stores period_start)
+    budget_by_cat = await uow.budgets.get_budgeted_by_category(p_start)
 
-    budget_id_by_cat = await uow.budgets.get_budget_ids_by_category(month)
+    budget_id_by_cat = await uow.budgets.get_budget_ids_by_category(p_start)
 
     # 3. Get activity split by recurring vs other
-    recurring_map, other_map = await uow.transactions.sum_by_categories_in_month_split(
-        month, category_ids, primary_currency=primary_currency
-    )
+    if p_end is not None:
+        recurring_map, other_map = (
+            await uow.transactions.sum_by_categories_in_range_split(
+                p_start, p_end, category_ids, primary_currency=primary_currency
+            )
+        )
+    else:
+        recurring_map, other_map = (
+            await uow.transactions.sum_by_categories_in_month_split(
+                month, category_ids, primary_currency=primary_currency
+            )
+        )
 
     # 4. Compute carryover for categories with rollover enabled
-    carryover_map = await _compute_carryover_for_categories(uow, month, all_categories)
+    carryover_map = await _compute_carryover_for_categories(
+        uow,
+        p_start,
+        all_categories,
+        period_type=period_type,
+        anchor=anchor,
+        interval=interval,
+    )
 
     # 5. Build per-category summaries
     categories: list[BudgetSummaryCategory] = []
@@ -220,6 +291,8 @@ async def get_budget_summary(
 
     return BudgetSummaryOut(
         month=month,
+        period_start=p_start,
+        period_end=p_end,
         totals={"inflow": inflow_totals, "outflow": outflow_totals},
         categories=categories,
         general_pool_carryover=general_pool_carryover,
@@ -234,19 +307,32 @@ async def _compute_category_available(
     rollover_start_month: date | None,
     is_income: bool,
     primary_currency: str = "USD",
+    *,
+    period_start: date | None = None,
+    period_end: date | None = None,
+    period_type: str = "monthly",
+    anchor: date | None = None,
+    interval: int = 1,
 ) -> float:
-    """Compute a single category's available balance for the given month.
+    """Compute a single category's available balance for the given period.
 
     Mirrors the same arithmetic ``get_budget_summary`` uses so the move
     validation matches what the user sees in the UI: ``budgeted + activity
     + same_category_carryover``. General-pool carryover is intentionally
     excluded — it lives in the shared pool, not on the category itself.
     """
-    budget = await uow.budgets.find_by_month_and_category(month, category_id)
+    p_start = period_start if period_start is not None else month
+
+    budget = await uow.budgets.find_by_month_and_category(p_start, category_id)
     budgeted = float(budget.budgeted) if budget else 0.0
 
-    activity_map = await uow.transactions.sum_by_categories_in_month(
-        month, [category_id], primary_currency=primary_currency
+    activity_map = await compute_activity(
+        uow,
+        month,
+        [category_id],
+        primary_currency=primary_currency,
+        period_start=period_start,
+        period_end=period_end,
     )
     activity = activity_map.get(category_id, 0.0)
 
@@ -254,7 +340,7 @@ async def _compute_category_available(
     if rollover_type == RolloverType.SAME_CATEGORY:
         carryover_map = await _compute_carryover_for_categories(
             uow,
-            month,
+            p_start,
             [
                 {
                     "category_id": category_id,
@@ -263,6 +349,9 @@ async def _compute_category_available(
                     "is_income": is_income,
                 }
             ],
+            period_type=period_type,
+            anchor=anchor,
+            interval=interval,
         )
         carryover = carryover_map.get(category_id, 0.0)
 
@@ -276,8 +365,14 @@ async def move_budget(
     amount: float,
     uow: IUnitOfWork,
     primary_currency: str = "USD",
+    *,
+    period_start: date | None = None,
+    period_end: date | None = None,
+    period_type: str = "monthly",
+    anchor: date | None = None,
+    interval: int = 1,
 ) -> tuple[float, float]:
-    """Move budget between two outflow categories for a given month.
+    """Move budget between two outflow categories for a given period.
 
     Validates both categories exist within the tenant, are not income,
     and that the source has enough available balance to cover the move.
@@ -289,6 +384,8 @@ async def move_budget(
     from fastapi import HTTPException, status
 
     from src.exceptions import NotFound
+
+    p_start = period_start if period_start is not None else month
 
     # 1. Load both categories within tenant scope. ``get_by_id`` raises
     # NotFound for missing or soft-deleted rows and the tenantable repo
@@ -334,6 +431,11 @@ async def move_budget(
         from_category.rollover_start_month,
         _is_income(from_category),
         primary_currency=primary_currency,
+        period_start=period_start,
+        period_end=period_end,
+        period_type=period_type,
+        anchor=anchor,
+        interval=interval,
     )
     if amount > from_available:
         raise HTTPException(
@@ -346,7 +448,7 @@ async def move_budget(
 
     # 4. Upsert source: decrease budgeted (FOR UPDATE prevents concurrent moves).
     from_budget = await uow.budgets.find_by_month_and_category(
-        month, from_category_id, for_update=True
+        p_start, from_category_id, for_update=True
     )
     from_old = float(from_budget.budgeted) if from_budget else 0
     from_new = from_old - amount
@@ -355,12 +457,12 @@ async def move_budget(
         await uow.budgets.update_by_id(from_budget.id, budgeted=from_new)
     else:
         await uow.budgets.create(
-            month=month, budgeted=from_new, category_id=from_category_id
+            month=p_start, budgeted=from_new, category_id=from_category_id
         )
 
     # 5. Upsert target: increase budgeted.
     to_budget = await uow.budgets.find_by_month_and_category(
-        month, to_category_id, for_update=True
+        p_start, to_category_id, for_update=True
     )
     to_old = float(to_budget.budgeted) if to_budget else 0
     to_new = to_old + amount
@@ -369,7 +471,7 @@ async def move_budget(
         await uow.budgets.update_by_id(to_budget.id, budgeted=to_new)
     else:
         await uow.budgets.create(
-            month=month, budgeted=to_new, category_id=to_category_id
+            month=p_start, budgeted=to_new, category_id=to_category_id
         )
 
     return from_new, to_new
@@ -380,38 +482,49 @@ async def get_budget_suggestions(
     category_id: int,
     uow: IUnitOfWork,
     primary_currency: str = "USD",
+    *,
+    period_start: date | None = None,
+    period_end: date | None = None,
+    period_type: str = "monthly",
+    anchor: date | None = None,
+    interval: int = 1,
 ) -> BudgetSuggestionsOut:
     """Compute contextual suggestions for setting a budget amount."""
-    # Previous month data
-    prev_month = (
-        date(month.year, month.month - 1, 1)
-        if month.month > 1
-        else date(month.year - 1, 12, 1)
+    p_start = period_start if period_start is not None else month
+
+    # Previous period data
+    prev_start, prev_end = get_adjacent_period(
+        p_start, -1, period_type, anchor, interval
     )
 
-    prev_budget = await uow.budgets.find_by_month_and_category(prev_month, category_id)
+    prev_budget = await uow.budgets.find_by_month_and_category(
+        prev_start, category_id
+    )
     prev_budgeted = float(prev_budget.budgeted) if prev_budget else None
 
-    prev_activity_map = await uow.transactions.sum_by_categories_in_month(
-        prev_month, [category_id], primary_currency=primary_currency
+    prev_activity_map = await uow.transactions.sum_by_categories_in_range(
+        prev_start, prev_end, [category_id], primary_currency=primary_currency
     )
     prev_activity_raw = prev_activity_map.get(category_id)
     prev_activity = abs(prev_activity_raw) if prev_activity_raw is not None else None
 
-    # 3-month average activity
+    # 3-period average activity
     activity_values: list[float] = []
-    cursor = prev_month
+    cursor_start = prev_start
     for _ in range(3):
-        act_map = await uow.transactions.sum_by_categories_in_month(
-            cursor, [category_id], primary_currency=primary_currency
+        cursor_start_b, cursor_end_b = get_period_boundaries(
+            cursor_start, period_type, anchor, interval
+        )
+        act_map = await uow.transactions.sum_by_categories_in_range(
+            cursor_start_b, cursor_end_b, [category_id],
+            primary_currency=primary_currency,
         )
         val = act_map.get(category_id)
         if val is not None:
             activity_values.append(abs(val))
-        if cursor.month == 1:
-            cursor = date(cursor.year - 1, 12, 1)
-        else:
-            cursor = date(cursor.year, cursor.month - 1, 1)
+        cursor_start, _ = get_adjacent_period(
+            cursor_start_b, -1, period_type, anchor, interval
+        )
 
     average_activity_3m = (
         round(sum(activity_values) / len(activity_values), 2)
@@ -419,10 +532,15 @@ async def get_budget_suggestions(
         else None
     )
 
-    # Recurring total for this category
-    recurring_map, _ = await uow.transactions.sum_by_categories_in_month_split(
-        month, [category_id], primary_currency=primary_currency
-    )
+    # Recurring total for this category in the current period
+    if period_end is not None:
+        recurring_map, _ = await uow.transactions.sum_by_categories_in_range_split(
+            p_start, period_end, [category_id], primary_currency=primary_currency
+        )
+    else:
+        recurring_map, _ = await uow.transactions.sum_by_categories_in_month_split(
+            month, [category_id], primary_currency=primary_currency
+        )
     recurring_raw = recurring_map.get(category_id)
     recurring_total = abs(recurring_raw) if recurring_raw else None
 
@@ -431,7 +549,16 @@ async def get_budget_suggestions(
     # in the DB (the amount earmarked), so this is a subtraction — not an
     # addition. General-pool carryover is included on the inflow side since
     # it represents unassigned money from previous periods.
-    summary = await get_budget_summary(month, uow, primary_currency=primary_currency)
+    summary = await get_budget_summary(
+        month,
+        uow,
+        primary_currency=primary_currency,
+        period_start=period_start,
+        period_end=period_end,
+        period_type=period_type,
+        anchor=anchor,
+        interval=interval,
+    )
     inflow_available = summary.totals.get("inflow", BudgetSummaryTotals()).available
     outflow_budgeted = summary.totals.get("outflow", BudgetSummaryTotals()).budgeted
     left_to_budget = (

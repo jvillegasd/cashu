@@ -1,5 +1,6 @@
 from datetime import date, timedelta
 
+from src.budget_allocation.periods import get_period_boundaries
 from src.dashboard.schemas import (
     BreakdownItemOut,
     BreakdownOut,
@@ -10,22 +11,18 @@ from src.dashboard.schemas import (
 from src.interfaces import IUnitOfWork
 
 
-def _month_range(month: date) -> tuple[date, date]:
-    """Return first and last day of the given month."""
-    first_day = month.replace(day=1)
-    if month.month == 12:
-        last_day = month.replace(year=month.year + 1, month=1, day=1) - timedelta(
-            days=1
-        )
-    else:
-        last_day = month.replace(month=month.month + 1, day=1) - timedelta(days=1)
-    return first_day, last_day
-
-
 async def get_period_summary(
-    month: date, uow: IUnitOfWork, primary_currency: str = "USD"
+    month: date,
+    uow: IUnitOfWork,
+    primary_currency: str = "USD",
+    *,
+    period_start: date | None = None,
+    period_end: date | None = None,
 ) -> PeriodSummaryOut:
-    first_day, last_day = _month_range(month)
+    if period_start is not None and period_end is not None:
+        first_day, last_day = period_start, period_end
+    else:
+        first_day, last_day = get_period_boundaries(month, "monthly")
 
     # Use SQL aggregation instead of loading all transactions
     totals, expense_groups = await uow.transactions.aggregate_period_summary(
@@ -69,9 +66,17 @@ async def get_period_summary(
 
 
 async def get_spending_breakdown(
-    month: date, uow: IUnitOfWork, primary_currency: str = "USD"
+    month: date,
+    uow: IUnitOfWork,
+    primary_currency: str = "USD",
+    *,
+    period_start: date | None = None,
+    period_end: date | None = None,
 ) -> BreakdownOut:
-    first_day, last_day = _month_range(month)
+    if period_start is not None and period_end is not None:
+        first_day, last_day = period_start, period_end
+    else:
+        first_day, last_day = get_period_boundaries(month, "monthly")
 
     # Use SQL aggregation for per-group breakdown
     group_rows = await uow.transactions.aggregate_spending_breakdown(

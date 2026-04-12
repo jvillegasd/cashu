@@ -31,9 +31,21 @@ async def get_summary(
     month: Optional[str] = Query(None, pattern=r"^\d{4}-\d{2}$"),
     user: UserOut = Depends(verified_user),
 ) -> PeriodSummaryOut:
+    from src.budget_allocation.periods import get_period_boundaries
+    from src.budget_allocation.service import get_user_period_config
+
     primary_currency = await _get_primary_currency(user.id, uow)
+    parsed = _parse_month(month)
+    period_type, anchor, interval = await get_user_period_config(uow, user.id)
+    period_start, period_end = get_period_boundaries(
+        parsed, period_type, anchor, interval
+    )
     return await service.get_period_summary(
-        _parse_month(month), uow, primary_currency=primary_currency
+        parsed,
+        uow,
+        primary_currency=primary_currency,
+        period_start=period_start,
+        period_end=period_end,
     )
 
 
@@ -43,9 +55,21 @@ async def get_breakdown(
     month: Optional[str] = Query(None, pattern=r"^\d{4}-\d{2}$"),
     user: UserOut = Depends(verified_user),
 ) -> BreakdownOut:
+    from src.budget_allocation.periods import get_period_boundaries
+    from src.budget_allocation.service import get_user_period_config
+
     primary_currency = await _get_primary_currency(user.id, uow)
+    parsed = _parse_month(month)
+    period_type, anchor, interval = await get_user_period_config(uow, user.id)
+    period_start, period_end = get_period_boundaries(
+        parsed, period_type, anchor, interval
+    )
     return await service.get_spending_breakdown(
-        _parse_month(month), uow, primary_currency=primary_currency
+        parsed,
+        uow,
+        primary_currency=primary_currency,
+        period_start=period_start,
+        period_end=period_end,
     )
 
 

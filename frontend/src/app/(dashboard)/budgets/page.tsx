@@ -2,7 +2,7 @@
 
 import { Fragment, useState, useCallback, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { addMonths, subMonths, startOfMonth, format } from "date-fns";
+import { startOfMonth, format, parseISO } from "date-fns";
 import type { BudgetGroup } from "@/types";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { useBudgetsForDisplay, useBudgetSuggestions, useCopyBudget, useCreateBudget, useUpdateBudget, useClearBudgets, useMoveBudget } from "@/hooks/use-budgets";
@@ -16,6 +16,8 @@ import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { MonthNavigator } from "@/components/shared/month-navigator";
 import { MonthPicker } from "@/components/shared/month-picker";
+import { useBudgetPeriods } from "@/hooks/use-budget-periods";
+import { findCurrentPeriod, getAdjacentPeriod, formatPeriodLabel } from "@/lib/period-utils";
 
 function showSuccessToast(title: string, subtitle: string) {
   toast.custom(() => (
@@ -545,18 +547,65 @@ export default function BudgetsPage() {
   const { t } = useTranslation();
   const { canCreateBudget, canUpdateBudget, canDeleteBudget } = usePermissions();
   const canEditBudget = canCreateBudget || canUpdateBudget;
-  const [month, setMonth] = useState(() => startOfMonth(new Date()));
+  const { settings } = useSettings();
+  const isMonthly = settings.budgetPeriodType === "monthly";
+
+  // Period-aware state: periodStart is user-selected; null means "use current"
+  const [activeYear, setActiveYear] = useState(() => new Date().getFullYear());
+  const { data: periods } = useBudgetPeriods(activeYear);
+  const [selectedPeriodStart, setSelectedPeriodStart] = useState<string | null>(null);
+
+  // Derive active period: user selection > current period > first period
+  const activePeriod = (selectedPeriodStart ? periods?.find((p) => p.periodStart === selectedPeriodStart) : undefined)
+    ?? (periods ? findCurrentPeriod(periods) : undefined)
+    ?? (periods && periods.length > 0 ? periods[0] : undefined);
+
+  // For MonthNavigator and fallback: derive a Date object
+  const month = activePeriod ? parseISO(activePeriod.periodStart) : startOfMonth(new Date());
+  const monthStr = activePeriod?.periodStart ?? format(startOfMonth(new Date()), "yyyy-MM-dd");
+
   const [copyOpen, setCopyOpen] = useState(false);
   const [clearOpen, setClearOpen] = useState(false);
   const [moveOpen, setMoveOpen] = useState(false);
 
-  const monthStr = format(month, "yyyy-MM-dd");
-  const { settings } = useSettings();
   const { budgetInflow, budgetOutflow, generalPoolCarryover, isLoading, isError, refetch } = useBudgetsForDisplay(monthStr, settings.baseIncome);
   const hasCategories = budgetInflow.length > 0 || budgetOutflow.length > 0;
 
-  const prevMonth = useCallback(() => setMonth((m) => subMonths(m, 1)), []);
-  const nextMonth = useCallback(() => setMonth((m) => addMonths(m, 1)), []);
+  const prevPeriod = useCallback(() => {
+    if (!periods || !activePeriod) return;
+    const prev = getAdjacentPeriod(periods, activePeriod.periodStart, -1);
+    if (prev) {
+      setSelectedPeriodStart(prev.periodStart);
+      const prevYear = parseInt(prev.periodStart.slice(0, 4), 10);
+      if (prevYear !== activeYear) setActiveYear(prevYear);
+    }
+  }, [periods, activePeriod, activeYear]);
+
+  const nextPeriod = useCallback(() => {
+    if (!periods || !activePeriod) return;
+    const next = getAdjacentPeriod(periods, activePeriod.periodStart, 1);
+    if (next) {
+      setSelectedPeriodStart(next.periodStart);
+      const nextYear = parseInt(next.periodStart.slice(0, 4), 10);
+      if (nextYear !== activeYear) setActiveYear(nextYear);
+    }
+  }, [periods, activePeriod, activeYear]);
+
+  const handlePeriodSelect = useCallback((m: Date) => {
+    // When user selects from the month grid, find the matching period
+    const selected = format(m, "yyyy-MM-dd");
+    if (periods) {
+      const match = periods.find((p) => p.periodStart <= selected && p.periodEnd >= selected);
+      if (match) {
+        setSelectedPeriodStart(match.periodStart);
+        return;
+      }
+    }
+    // Fallback for monthly: use first of month
+    setSelectedPeriodStart(format(startOfMonth(m), "yyyy-MM-dd"));
+    const yr = m.getFullYear();
+    if (yr !== activeYear) setActiveYear(yr);
+  }, [periods, activeYear]);
 
   const totalInflowActivity = budgetInflow.reduce(
     (s, g) => s + g.rows.reduce((r, row) => r + row.activity, 0), 0
@@ -635,7 +684,15 @@ export default function BudgetsPage() {
         {/* Sidebar */}
         <aside className="col-span-12 lg:col-span-4 flex flex-col gap-6">
           {/* Period Selector */}
-          <MonthNavigator month={month} onPrev={prevMonth} onNext={nextMonth} onSelect={setMonth} />
+          <MonthNavigator
+            month={month}
+            onPrev={prevPeriod}
+            onNext={nextPeriod}
+            onSelect={handlePeriodSelect}
+            label={!isMonthly && activePeriod ? formatPeriodLabel(activePeriod, settings.budgetPeriodType) : undefined}
+            periods={!isMonthly ? periods : undefined}
+            periodType={settings.budgetPeriodType}
+          />
 
           {/* Budget Overview Card */}
           <div className="bg-primary-container p-8 rounded-xl text-on-primary shadow-ambient relative overflow-hidden">
