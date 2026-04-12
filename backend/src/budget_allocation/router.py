@@ -286,6 +286,7 @@ async def move_budget_endpoint(
     data: BudgetMoveIn,
     uow: TenantableUnitOfWorkDependency,
     audit: AuditContextDependency,
+    user: UserOut = Depends(verified_user),
 ):
     """Move available budget from one category to another."""
     from src.budget_allocation import service
@@ -298,12 +299,14 @@ async def move_budget_endpoint(
             detail="Source and target categories must be different.",
         )
 
+    settings = await uow.user_settings.get_or_create_by_user_id(user.id)
     from_new, to_new = await service.move_budget(
         month=data.month,
         from_category_id=data.from_category_id,
         to_category_id=data.to_category_id,
         amount=data.amount,
         uow=uow,
+        primary_currency=settings.primary_currency,
     )
     await log_audit_event(
         uow,

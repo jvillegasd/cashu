@@ -680,7 +680,7 @@ export default function BudgetsPage() {
           {/* Action Buttons */}
           {(canCreateBudget || canUpdateBudget || canDeleteBudget) && (
             <div className="flex flex-col gap-3">
-              {canEditBudget && (
+              {canUpdateBudget && (
                 <button
                   onClick={() => setMoveOpen(true)}
                   className="flex items-center justify-center gap-2 px-4 py-3 rounded-lg bg-surface-container-lowest text-on-surface font-semibold text-sm hover:bg-surface-container-low transition-colors shadow-ambient"

@@ -233,6 +233,7 @@ async def _compute_category_available(
     rollover_type: str,
     rollover_start_month: date | None,
     is_income: bool,
+    primary_currency: str = "USD",
 ) -> float:
     """Compute a single category's available balance for the given month.
 
@@ -245,7 +246,7 @@ async def _compute_category_available(
     budgeted = float(budget.budgeted) if budget else 0.0
 
     activity_map = await uow.transactions.sum_by_categories_in_month(
-        month, [category_id]
+        month, [category_id], primary_currency=primary_currency
     )
     activity = activity_map.get(category_id, 0.0)
 
@@ -274,6 +275,7 @@ async def move_budget(
     to_category_id: int,
     amount: float,
     uow: IUnitOfWork,
+    primary_currency: str = "USD",
 ) -> tuple[float, float]:
     """Move budget between two outflow categories for a given month.
 
@@ -331,6 +333,7 @@ async def move_budget(
         from_category.rollover_type,
         from_category.rollover_start_month,
         _is_income(from_category),
+        primary_currency=primary_currency,
     )
     if amount > from_available:
         raise HTTPException(
@@ -341,8 +344,10 @@ async def move_budget(
             ),
         )
 
-    # 4. Upsert source: decrease budgeted.
-    from_budget = await uow.budgets.find_by_month_and_category(month, from_category_id)
+    # 4. Upsert source: decrease budgeted (FOR UPDATE prevents concurrent moves).
+    from_budget = await uow.budgets.find_by_month_and_category(
+        month, from_category_id, for_update=True
+    )
     from_old = float(from_budget.budgeted) if from_budget else 0
     from_new = from_old - amount
 
@@ -354,7 +359,9 @@ async def move_budget(
         )
 
     # 5. Upsert target: increase budgeted.
-    to_budget = await uow.budgets.find_by_month_and_category(month, to_category_id)
+    to_budget = await uow.budgets.find_by_month_and_category(
+        month, to_category_id, for_update=True
+    )
     to_old = float(to_budget.budgeted) if to_budget else 0
     to_new = to_old + amount
 
