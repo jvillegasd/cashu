@@ -1,8 +1,20 @@
-import type { ApiCategoryGroup, ApiAccount } from "@/types/api";
+import type { ApiAccount } from "@/types/api";
 
 export type LookupMap = Record<number, string>;
 
-export function buildCategoryLookup(groups: ApiCategoryGroup[]) {
+/**
+ * Structural subset of an ApiCategoryGroup that `buildCategoryLookup`
+ * actually needs. Keeping this local (instead of taking the full
+ * ApiCategoryGroup) lets callers pass trimmed-down shapes without
+ * having to fill in unrelated fields like rollover metadata.
+ */
+export interface CategoryLookupGroup {
+  id: number;
+  name: string;
+  categories: { id: number; name: string }[];
+}
+
+export function buildCategoryLookup(groups: CategoryLookupGroup[]) {
   const categoryName: LookupMap = {};
   const categoryGroupName: LookupMap = {};
   const categoryToGroup: Record<number, number> = {};

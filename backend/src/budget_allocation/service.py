@@ -158,9 +158,7 @@ async def get_budget_summary(
     )
 
     # 4. Compute carryover for categories with rollover enabled
-    carryover_map = await _compute_carryover_for_categories(
-        uow, month, all_categories
-    )
+    carryover_map = await _compute_carryover_for_categories(uow, month, all_categories)
 
     # 5. Build per-category summaries
     categories: list[BudgetSummaryCategory] = []

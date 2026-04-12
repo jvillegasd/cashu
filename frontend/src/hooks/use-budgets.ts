@@ -28,7 +28,11 @@ export function useBudgetsForDisplay(month: string, baseIncome: BaseIncome = "ex
 
   const result = useMemo(() => {
     if (!summary) {
-      return { budgetInflow: [] as BudgetGroup[], budgetOutflow: [] as BudgetGroup[] };
+      return {
+        budgetInflow: [] as BudgetGroup[],
+        budgetOutflow: [] as BudgetGroup[],
+        generalPoolCarryover: 0,
+      };
     }
 
     const inflowMap: Record<string, BudgetGroup["rows"]> = {};

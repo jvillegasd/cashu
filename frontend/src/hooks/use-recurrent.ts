@@ -37,21 +37,7 @@ export function useRecurrentForDisplay(filters: RecurrentFilters = {}) {
       groups.map((g) => ({
         id: g.id,
         name: g.name,
-        description: g.description,
-        treat_as_income: g.treatAsIncome,
-        hidden: g.hidden,
-        categories: g.categories.map((c) => ({
-          id: c.id,
-          name: c.name,
-          description: c.description,
-          treat_as_income: c.treatAsIncome,
-          hidden: c.hidden,
-          category_group_id: null,
-          created_at: "",
-          updated_at: null,
-        })),
-        created_at: "",
-        updated_at: null,
+        categories: g.categories.map((c) => ({ id: c.id, name: c.name })),
       })),
     );
   }, [groups]);
