@@ -83,14 +83,15 @@ export function CategorySheet({ open, onOpenChange, category, readOnly = false }
       showErrorToast(t("categories.sheet.nameRequired"), t("common.validationError"));
       return;
     }
+    const effectiveRolloverType = treatAsIncome ? "none" : rolloverType;
     const payload = {
       name: name.trim(),
       description: description.trim(),
       treat_as_income: selectedGroup ? selectedGroup.treatAsIncome : ownTreatAsIncome,
       hidden: selectedGroup ? selectedGroup.hidden : ownHidden,
       category_group_id: groupId ? Number(groupId) : null,
-      rollover_type: rolloverType,
-      rollover_start_month: rolloverType !== "none" && rolloverStartMonth ? rolloverStartMonth : null,
+      rollover_type: effectiveRolloverType,
+      rollover_start_month: effectiveRolloverType !== "none" && rolloverStartMonth ? rolloverStartMonth : null,
     };
     const callbacks = {
       onSuccess: () => {

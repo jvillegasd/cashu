@@ -54,6 +54,16 @@ class BudgetRepository(TenantableRepository[Budget]):
         result = await self._session.execute(stmt)
         return {row.category_id: float(row.budgeted) for row in result.all()}
 
+    async def get_budget_ids_by_category(self, month: date) -> dict[int, int]:
+        """Return {category_id: budget_id} for all budgets in a month."""
+        stmt = select(Budget.category_id, Budget.id).where(
+            Budget.month == month,
+            Budget.tenant_id == self._tenant_id,
+            Budget.deleted_at.is_(None),
+        )
+        result = await self._session.execute(stmt)
+        return {row.category_id: row.id for row in result.all()}
+
     async def bulk_copy_from_month(
         self, source_month: date, target_month: date, overwrite: bool
     ) -> int:

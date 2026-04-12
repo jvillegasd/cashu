@@ -3,9 +3,15 @@
 from datetime import date
 from typing import Optional
 
-from pydantic import Field
+from pydantic import Field, field_validator
 from src.category.constants import RolloverType
 from src.schemas import Schema, UTCDatetime
+
+
+def _normalize_to_first_of_month(v: date | None) -> date | None:
+    if v is None:
+        return None
+    return v.replace(day=1)
 
 
 class CategoryGroupCreateIn(Schema):
@@ -55,6 +61,11 @@ class CategoryCreateIn(Schema):
     rollover_type: RolloverType = RolloverType.NONE
     rollover_start_month: Optional[date] = None
 
+    @field_validator("rollover_start_month")
+    @classmethod
+    def normalize_start_month(cls, v: date | None) -> date | None:
+        return _normalize_to_first_of_month(v)
+
 
 class CategoryUpdateIn(Schema):
     name: Optional[str] = Field(None, min_length=1, max_length=255)
@@ -64,3 +75,8 @@ class CategoryUpdateIn(Schema):
     category_group_id: Optional[int] = None
     rollover_type: Optional[RolloverType] = None
     rollover_start_month: Optional[date] = None
+
+    @field_validator("rollover_start_month")
+    @classmethod
+    def normalize_start_month(cls, v: date | None) -> date | None:
+        return _normalize_to_first_of_month(v)
