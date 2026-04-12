@@ -170,8 +170,7 @@ async def list_budget_periods(
 
     periods = list_periods_for_year(year, period_type, anchor, interval)
     return [
-        {"period_start": s.isoformat(), "period_end": e.isoformat()}
-        for s, e in periods
+        {"period_start": s.isoformat(), "period_end": e.isoformat()} for s, e in periods
     ]
 
 

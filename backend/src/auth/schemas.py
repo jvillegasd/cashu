@@ -268,7 +268,8 @@ class UserSettingOut(Schema):
         description="Budget utilization critical threshold (%)",
     )
     budget_period_type: str = Field(
-        default="monthly", description="Budget period type (monthly, weekly, biweekly, custom_days)"
+        default="monthly",
+        description="Budget period type (monthly, weekly, biweekly, custom_days)",
     )
     budget_period_anchor: UTCDatetime | None = Field(
         default=None, description="Anchor date for period calculation (ISO 8601)"
@@ -346,8 +347,15 @@ class UserSettingUpdateIn(Schema):
         state, but this plugs the UI-side regression path.
         """
         fields_set = self.model_fields_set
-        if "budget_period_type" in fields_set and self.budget_period_type and self.budget_period_type != "monthly":
-            anchor_set = "budget_period_anchor" in fields_set and self.budget_period_anchor is not None
+        if (
+            "budget_period_type" in fields_set
+            and self.budget_period_type
+            and self.budget_period_type != "monthly"
+        ):
+            anchor_set = (
+                "budget_period_anchor" in fields_set
+                and self.budget_period_anchor is not None
+            )
             if not anchor_set:
                 raise ValueError(
                     "budget_period_anchor is required when setting a non-monthly period type"

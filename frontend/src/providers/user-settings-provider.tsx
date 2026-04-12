@@ -26,6 +26,9 @@ const DEFAULTS: UserSettings = {
   notifyAccountEvents: true,
   budgetAlertThresholdWarning: 80,
   budgetAlertThresholdCritical: 100,
+  budgetPeriodType: "monthly",
+  budgetPeriodAnchor: null,
+  budgetPeriodInterval: 1,
 };
 
 const UserSettingsContext = createContext<UserSettingsContextType>({

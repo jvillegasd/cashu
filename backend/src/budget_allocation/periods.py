@@ -86,9 +86,7 @@ def get_adjacent_period(
                 ref = date(current_start.year, current_start.month - 1, 1)
         return get_period_boundaries(ref, period_type, anchor, interval)
 
-    _, current_end = get_period_boundaries(
-        current_start, period_type, anchor, interval
-    )
+    _, current_end = get_period_boundaries(current_start, period_type, anchor, interval)
     if direction > 0:
         ref = current_end + timedelta(days=1)
     else:
@@ -111,8 +109,6 @@ def list_periods_for_year(
 
     while start <= year_end:
         periods.append((start, end))
-        start, end = get_adjacent_period(
-            start, 1, period_type, anchor, interval
-        )
+        start, end = get_adjacent_period(start, 1, period_type, anchor, interval)
 
     return periods
