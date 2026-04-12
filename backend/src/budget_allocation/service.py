@@ -373,8 +373,10 @@ async def get_budget_suggestions(
 ) -> BudgetSuggestionsOut:
     """Compute contextual suggestions for setting a budget amount."""
     # Previous month data
-    prev_month = date(month.year, month.month - 1, 1) if month.month > 1 else date(
-        month.year - 1, 12, 1
+    prev_month = (
+        date(month.year, month.month - 1, 1)
+        if month.month > 1
+        else date(month.year - 1, 12, 1)
     )
 
     prev_budget = await uow.budgets.find_by_month_and_category(prev_month, category_id)
