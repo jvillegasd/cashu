@@ -64,9 +64,11 @@ class BudgetSummaryCategory(Schema):
 
 
 class BudgetSummaryOut(Schema):
-    """Complete budget summary for a month."""
+    """Complete budget summary for a period (or calendar month)."""
 
     month: date
+    period_start: date | None = None
+    period_end: date | None = None
     totals: dict[str, BudgetSummaryTotals]
     categories: list[BudgetSummaryCategory]
     general_pool_carryover: float = 0

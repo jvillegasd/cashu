@@ -202,6 +202,98 @@ class TransactionRepository(TenantableRepository[Transaction]):
         other = {row.category_id: float(row.total) for row in other_result.all()}
         return recurring, other
 
+    async def sum_by_categories_in_range(
+        self,
+        start_date: date,
+        end_date: date,
+        category_ids: list[int],
+        primary_currency: str = "USD",
+    ) -> dict[int, float]:
+        """Sum transaction amounts per category for an explicit date range.
+
+        Like ``sum_by_categories_in_month`` but accepts arbitrary
+        ``(start_date, end_date)`` boundaries instead of a calendar month.
+        """
+        if not category_ids:
+            return {}
+
+        amount_expr = _converted_amount_expr(primary_currency)
+
+        stmt = select(
+            Transaction.category_id,
+            func.coalesce(func.sum(amount_expr), 0).label("total"),
+        ).select_from(Transaction)
+
+        stmt = stmt.outerjoin(
+            ExchangeRate,
+            (ExchangeRate.currency == primary_currency)
+            & (ExchangeRate.date == Transaction.date)
+            & (ExchangeRate.deleted_at.is_(None)),
+        )
+
+        stmt = stmt.where(
+            Transaction.category_id.in_(category_ids),
+            Transaction.date >= start_date,
+            Transaction.date <= end_date,
+            Transaction.tenant_id == self._tenant_id,
+            Transaction.deleted_at.is_(None),
+        ).group_by(Transaction.category_id)
+
+        result = await self._session.execute(stmt)
+        return {row.category_id: float(row.total) for row in result.all()}
+
+    async def sum_by_categories_in_range_split(
+        self,
+        start_date: date,
+        end_date: date,
+        category_ids: list[int],
+        primary_currency: str = "USD",
+    ) -> tuple[dict[int, float], dict[int, float]]:
+        """Sum transaction amounts per category for a date range, split by recurring vs other.
+
+        Like ``sum_by_categories_in_month_split`` but accepts arbitrary
+        ``(start_date, end_date)`` boundaries instead of a calendar month.
+        """
+        if not category_ids:
+            return {}, {}
+
+        amount_expr = _converted_amount_expr(primary_currency)
+
+        base_where = [
+            Transaction.category_id.in_(category_ids),
+            Transaction.date >= start_date,
+            Transaction.date <= end_date,
+            Transaction.tenant_id == self._tenant_id,
+            Transaction.deleted_at.is_(None),
+        ]
+
+        def _build_stmt(extra_filter):
+            stmt = select(
+                Transaction.category_id,
+                func.coalesce(func.sum(amount_expr), 0).label("total"),
+            ).select_from(Transaction)
+            stmt = stmt.outerjoin(
+                ExchangeRate,
+                (ExchangeRate.currency == primary_currency)
+                & (ExchangeRate.date == Transaction.date)
+                & (ExchangeRate.deleted_at.is_(None)),
+            )
+            return stmt.where(*base_where, extra_filter).group_by(
+                Transaction.category_id
+            )
+
+        recurring_stmt = _build_stmt(Transaction.recurrent_id.isnot(None))
+        other_stmt = _build_stmt(Transaction.recurrent_id.is_(None))
+
+        recurring_result = await self._session.execute(recurring_stmt)
+        other_result = await self._session.execute(other_stmt)
+
+        recurring = {
+            row.category_id: float(row.total) for row in recurring_result.all()
+        }
+        other = {row.category_id: float(row.total) for row in other_result.all()}
+        return recurring, other
+
     async def sum_by_account(self, account_id: int) -> float:
         """Sum all non-deleted transaction amounts for an account."""
         stmt = select(func.coalesce(func.sum(Transaction.amount), 0)).where(

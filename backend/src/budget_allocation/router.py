@@ -19,7 +19,11 @@ from src.budget_allocation.schemas import (
     BudgetSummaryOut,
     BudgetUpdateIn,
 )
-from src.budget_allocation.service import compute_activity, get_budget_summary
+from src.budget_allocation.service import (
+    compute_activity,
+    get_budget_summary,
+    get_user_period_config,
+)
 from src.dependencies import (
     PaginationDependency,
     TenantableUnitOfWorkDependency,
@@ -61,14 +65,25 @@ async def list_budgets(
         sort_order=pagination.sort_order,
     )
 
+    from src.budget_allocation.periods import get_period_boundaries
+
     settings = await uow.user_settings.get_or_create_by_user_id(user.id)
+    period_type, anchor, interval = await get_user_period_config(uow, user.id)
 
     # Compute activity from transactions in the user's primary currency
     if result.items:
         month = result.items[0].month
         category_ids = [b.category_id for b in result.items]
+        period_start, period_end = get_period_boundaries(
+            month, period_type, anchor, interval
+        )
         activity_map = await compute_activity(
-            uow, month, category_ids, primary_currency=settings.primary_currency
+            uow,
+            month,
+            category_ids,
+            primary_currency=settings.primary_currency,
+            period_start=period_start,
+            period_end=period_end,
         )
     else:
         activity_map = {}
@@ -93,9 +108,22 @@ async def budget_summary(
     user: UserOut = Depends(verified_user),
 ):
     """Complete budget summary with totals, activity split, and per-category data."""
+    from src.budget_allocation.periods import get_period_boundaries
+
     settings = await uow.user_settings.get_or_create_by_user_id(user.id)
+    period_type, anchor, interval = await get_user_period_config(uow, user.id)
+    period_start, period_end = get_period_boundaries(
+        month, period_type, anchor, interval
+    )
     return await get_budget_summary(
-        month, uow, primary_currency=settings.primary_currency
+        month,
+        uow,
+        primary_currency=settings.primary_currency,
+        period_start=period_start,
+        period_end=period_end,
+        period_type=period_type,
+        anchor=anchor,
+        interval=interval,
     )
 
 
@@ -109,12 +137,23 @@ async def get_month_activity(
     month: date = Query(..., description="Month to compute activity for (yyyy-MM-dd)"),
     user: UserOut = Depends(verified_user),
 ):
-    """Return transaction sums per category for all categories in a month."""
+    """Return transaction sums per category for all categories in a period."""
+    from src.budget_allocation.periods import get_period_boundaries
+
     cats = await uow.categories.find_all()
     category_ids = [c.id for c in cats.items]
     settings = await uow.user_settings.get_or_create_by_user_id(user.id)
+    period_type, anchor, interval = await get_user_period_config(uow, user.id)
+    period_start, period_end = get_period_boundaries(
+        month, period_type, anchor, interval
+    )
     return await compute_activity(
-        uow, month, category_ids, primary_currency=settings.primary_currency
+        uow,
+        month,
+        category_ids,
+        primary_currency=settings.primary_currency,
+        period_start=period_start,
+        period_end=period_end,
     )
 
 
@@ -125,34 +164,13 @@ async def get_month_activity(
 async def list_budget_periods(
     uow: TenantableUnitOfWorkDependency,
     year: int = Query(..., description="Year to list periods for"),
+    user: UserOut = Depends(verified_user),
 ):
     """Return all budget period boundaries for a given year."""
-    from datetime import date as date_type
-
     from fastapi import HTTPException
-
     from src.budget_allocation.periods import list_periods_for_year
 
-    # Get user's period settings
-    user_setting = None
-    try:
-        user_id = None
-        if hasattr(uow, "_user_id"):
-            user_id = uow._user_id  # noqa: SLF001
-        if user_id:
-            user_setting = await uow.user_settings.get_by_user_id(user_id)
-    except Exception:
-        pass
-
-    period_type = "monthly"
-    anchor: date_type | None = None
-    interval = 1
-    if user_setting:
-        period_type = user_setting.budget_period_type or "monthly"
-        if user_setting.budget_period_anchor:
-            raw = user_setting.budget_period_anchor
-            anchor = raw.date() if hasattr(raw, "date") else raw
-        interval = user_setting.budget_period_interval or 1
+    period_type, anchor, interval = await get_user_period_config(uow, user.id)
 
     # Guard against legacy inconsistent state where a user has a
     # non-monthly period type saved without an anchor (which was
@@ -186,11 +204,24 @@ async def budget_suggestions(
     user: UserOut = Depends(verified_user),
 ):
     """Contextual suggestions for setting a budget amount."""
+    from src.budget_allocation.periods import get_period_boundaries
     from src.budget_allocation.service import get_budget_suggestions
 
     settings = await uow.user_settings.get_or_create_by_user_id(user.id)
+    period_type, anchor, interval = await get_user_period_config(uow, user.id)
+    period_start, period_end = get_period_boundaries(
+        month, period_type, anchor, interval
+    )
     return await get_budget_suggestions(
-        month, category_id, uow, primary_currency=settings.primary_currency
+        month,
+        category_id,
+        uow,
+        primary_currency=settings.primary_currency,
+        period_start=period_start,
+        period_end=period_end,
+        period_type=period_type,
+        anchor=anchor,
+        interval=interval,
     )
 
 
@@ -231,12 +262,20 @@ async def create_budget(
         ),
     )
 
+    from src.budget_allocation.periods import get_period_boundaries
+
     settings = await uow.user_settings.get_or_create_by_user_id(user.id)
+    period_type, anchor, interval = await get_user_period_config(uow, user.id)
+    period_start, period_end = get_period_boundaries(
+        budget.month, period_type, anchor, interval
+    )
     activity_map = await compute_activity(
         uow,
         budget.month,
         [budget.category_id],
         primary_currency=settings.primary_currency,
+        period_start=period_start,
+        period_end=period_end,
     )
     out = BudgetOut.model_validate(budget, from_attributes=True)
     out.activity = activity_map.get(budget.category_id, 0)
@@ -255,6 +294,8 @@ async def update_budget(
     audit: AuditContextDependency,
     user: UserOut = Depends(verified_user),
 ):
+    from src.budget_allocation.periods import get_period_boundaries
+
     budget = await uow.budgets.update_by_id(
         budget_id, **data.model_dump(exclude_unset=True)
     )
@@ -270,11 +311,17 @@ async def update_budget(
     )
 
     settings = await uow.user_settings.get_or_create_by_user_id(user.id)
+    period_type, anchor, interval = await get_user_period_config(uow, user.id)
+    period_start, period_end = get_period_boundaries(
+        budget.month, period_type, anchor, interval
+    )
     activity_map = await compute_activity(
         uow,
         budget.month,
         [budget.category_id],
         primary_currency=settings.primary_currency,
+        period_start=period_start,
+        period_end=period_end,
     )
     out = BudgetOut.model_validate(budget, from_attributes=True)
     out.activity = activity_map.get(budget.category_id, 0)
@@ -303,7 +350,13 @@ async def move_budget_endpoint(
             detail="Source and target categories must be different.",
         )
 
+    from src.budget_allocation.periods import get_period_boundaries
+
     settings = await uow.user_settings.get_or_create_by_user_id(user.id)
+    period_type, anchor, interval = await get_user_period_config(uow, user.id)
+    period_start, period_end = get_period_boundaries(
+        data.month, period_type, anchor, interval
+    )
     from_new, to_new = await service.move_budget(
         month=data.month,
         from_category_id=data.from_category_id,
@@ -311,6 +364,11 @@ async def move_budget_endpoint(
         amount=data.amount,
         uow=uow,
         primary_currency=settings.primary_currency,
+        period_start=period_start,
+        period_end=period_end,
+        period_type=period_type,
+        anchor=anchor,
+        interval=interval,
     )
     await log_audit_event(
         uow,

@@ -191,6 +191,8 @@ export interface ApiBudgetSummaryCategory {
 
 export interface ApiBudgetSummary {
   month: string;
+  period_start: string | null;
+  period_end: string | null;
   totals: {
     inflow: ApiBudgetSummaryTotals;
     outflow: ApiBudgetSummaryTotals;

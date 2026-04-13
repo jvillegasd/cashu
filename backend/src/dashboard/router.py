@@ -17,10 +17,12 @@ router = APIRouter(
 
 
 def _parse_month(month: Optional[str]) -> date:
-    """Parse YYYY-MM string to first day of month, default to current month."""
+    """Parse ``YYYY-MM`` or ``YYYY-MM-DD`` to a date, default to today's first-of-month."""
     if month:
-        year, m = month.split("-")
-        return date(int(year), int(m), 1)
+        parts = month.split("-")
+        if len(parts) == 3:
+            return date(int(parts[0]), int(parts[1]), int(parts[2]))
+        return date(int(parts[0]), int(parts[1]), 1)
     today = date.today()
     return today.replace(day=1)
 
@@ -28,24 +30,48 @@ def _parse_month(month: Optional[str]) -> date:
 @router.get("/summary", response_model=PeriodSummaryOut)
 async def get_summary(
     uow: TenantableUnitOfWorkDependency,
-    month: Optional[str] = Query(None, pattern=r"^\d{4}-\d{2}$"),
+    month: Optional[str] = Query(None, pattern=r"^\d{4}-\d{2}(-\d{2})?$"),
     user: UserOut = Depends(verified_user),
 ) -> PeriodSummaryOut:
+    from src.budget_allocation.periods import get_period_boundaries
+    from src.budget_allocation.service import get_user_period_config
+
     primary_currency = await _get_primary_currency(user.id, uow)
+    parsed = _parse_month(month)
+    period_type, anchor, interval = await get_user_period_config(uow, user.id)
+    period_start, period_end = get_period_boundaries(
+        parsed, period_type, anchor, interval
+    )
     return await service.get_period_summary(
-        _parse_month(month), uow, primary_currency=primary_currency
+        parsed,
+        uow,
+        primary_currency=primary_currency,
+        period_start=period_start,
+        period_end=period_end,
     )
 
 
 @router.get("/breakdown", response_model=BreakdownOut)
 async def get_breakdown(
     uow: TenantableUnitOfWorkDependency,
-    month: Optional[str] = Query(None, pattern=r"^\d{4}-\d{2}$"),
+    month: Optional[str] = Query(None, pattern=r"^\d{4}-\d{2}(-\d{2})?$"),
     user: UserOut = Depends(verified_user),
 ) -> BreakdownOut:
+    from src.budget_allocation.periods import get_period_boundaries
+    from src.budget_allocation.service import get_user_period_config
+
     primary_currency = await _get_primary_currency(user.id, uow)
+    parsed = _parse_month(month)
+    period_type, anchor, interval = await get_user_period_config(uow, user.id)
+    period_start, period_end = get_period_boundaries(
+        parsed, period_type, anchor, interval
+    )
     return await service.get_spending_breakdown(
-        _parse_month(month), uow, primary_currency=primary_currency
+        parsed,
+        uow,
+        primary_currency=primary_currency,
+        period_start=period_start,
+        period_end=period_end,
     )
 
 

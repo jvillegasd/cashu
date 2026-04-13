@@ -1,8 +1,8 @@
 "use client";
 
-import { Fragment, useState, useCallback, useRef } from "react";
+import { Fragment, useState, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { addMonths, subMonths, startOfMonth, format } from "date-fns";
+import { startOfMonth, format, parseISO } from "date-fns";
 import type { BudgetGroup } from "@/types";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { useBudgetsForDisplay, useBudgetSuggestions, useCopyBudget, useCreateBudget, useUpdateBudget, useClearBudgets, useMoveBudget } from "@/hooks/use-budgets";
@@ -16,6 +16,8 @@ import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { MonthNavigator } from "@/components/shared/month-navigator";
 import { MonthPicker } from "@/components/shared/month-picker";
+import { useBudgetPeriodsWindow } from "@/hooks/use-budget-periods";
+import { findCurrentPeriod, getAdjacentPeriod, formatPeriodLabel } from "@/lib/period-utils";
 
 function showSuccessToast(title: string, subtitle: string) {
   toast.custom(() => (
@@ -31,31 +33,107 @@ function showSuccessToast(title: string, subtitle: string) {
   ), { position: "bottom-left", duration: 4000 });
 }
 
+/* ─── Period Picker (for non-monthly copy dialog) ─── */
+function PeriodPicker({ periods, value, onChange, periodType, placeholder }: {
+  periods: import("@/lib/period-utils").BudgetPeriod[];
+  value: string | null;
+  onChange: (v: string) => void;
+  periodType: string;
+  placeholder: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const selectedLabel = value
+    ? formatPeriodLabel(
+        periods.find((p) => p.periodStart === value) ?? { periodStart: value, periodEnd: value },
+        periodType as import("@/types").BudgetPeriodType,
+      )
+    : null;
+
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen(!open)}
+        className={cn(
+          "w-full flex items-center justify-between px-4 py-3 rounded-lg text-sm font-medium transition-all",
+          "bg-surface-container-low hover:bg-surface-container-high",
+          value ? "text-on-surface" : "text-on-surface-variant/60",
+        )}
+      >
+        <span>{selectedLabel ?? placeholder}</span>
+        <span className="material-symbols-outlined text-[16px] text-on-surface-variant">expand_more</span>
+      </button>
+      {open && (
+        <>
+          <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
+          <div className="absolute top-full left-0 right-0 mt-1 z-50 bg-surface-container-lowest rounded-xl shadow-[0px_12px_32px_rgba(11,28,48,0.15)] border border-outline-variant/10 max-h-64 overflow-y-auto p-2">
+            {periods.map((p) => (
+              <button
+                key={p.periodStart}
+                onClick={() => { onChange(p.periodStart); setOpen(false); }}
+                className={cn(
+                  "w-full text-left px-3 py-2 rounded-lg text-sm font-medium transition-all duration-150",
+                  p.periodStart === value
+                    ? "bg-primary-container text-on-primary shadow-sm"
+                    : "text-on-surface hover:bg-surface-container-high",
+                )}
+              >
+                {formatPeriodLabel(p, periodType as import("@/types").BudgetPeriodType)}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
 /* ─── Copy Budget Dialog ─── */
-function CopyBudgetDialog({ open, onOpenChange, currentMonth }: { open: boolean; onOpenChange: (v: boolean) => void; currentMonth: Date }) {
+function CopyBudgetDialog({ open, onOpenChange, currentMonth, periods, isMonthly, periodType }: {
+  open: boolean;
+  onOpenChange: (v: boolean) => void;
+  currentMonth: Date;
+  periods: import("@/lib/period-utils").BudgetPeriod[];
+  isMonthly: boolean;
+  periodType: string;
+}) {
   const { t } = useTranslation();
   const copyBudget = useCopyBudget();
   const [sourceMonth, setSourceMonth] = useState<Date | null>(null);
+  const [sourcePeriodStart, setSourcePeriodStart] = useState<string | null>(null);
   const [overwriteAll, setOverwriteAll] = useState(false);
 
+  const sourceLabel = !isMonthly && sourcePeriodStart
+    ? formatPeriodLabel(
+        periods.find((p) => p.periodStart === sourcePeriodStart) ?? { periodStart: sourcePeriodStart, periodEnd: sourcePeriodStart },
+        periodType as import("@/types").BudgetPeriodType,
+      )
+    : sourceMonth
+      ? format(sourceMonth, "MMMM yyyy")
+      : null;
+
   function handleCopy() {
-    if (!sourceMonth) return;
+    const sourceDate = !isMonthly ? sourcePeriodStart : sourceMonth ? format(sourceMonth, "yyyy-MM-dd") : null;
+    if (!sourceDate) return;
     copyBudget.mutate(
       {
-        source_month: format(sourceMonth, "yyyy-MM-dd"),
+        source_month: sourceDate,
         target_month: format(currentMonth, "yyyy-MM-dd"),
         overwrite: overwriteAll,
       },
       {
         onSuccess: () => {
           onOpenChange(false);
-          showSuccessToast(t("budgets.copied"), t("budgets.copiedFrom", { month: format(sourceMonth, "MMMM yyyy") }));
+          showSuccessToast(t("budgets.copied"), t("budgets.copiedFrom", { month: sourceLabel ?? "" }));
           setSourceMonth(null);
+          setSourcePeriodStart(null);
           setOverwriteAll(false);
         },
       },
     );
   }
+
+  const hasSource = isMonthly ? sourceMonth !== null : sourcePeriodStart !== null;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -65,12 +143,22 @@ function CopyBudgetDialog({ open, onOpenChange, currentMonth }: { open: boolean;
             {t("budgets.copyFrom")}
           </label>
 
-          {/* Month Picker */}
-          <MonthPicker
-            value={sourceMonth}
-            onChange={setSourceMonth}
-            placeholder={t("budgets.selectPeriod")}
-          />
+          {/* Period or Month Picker */}
+          {isMonthly ? (
+            <MonthPicker
+              value={sourceMonth}
+              onChange={setSourceMonth}
+              placeholder={t("budgets.selectPeriod")}
+            />
+          ) : (
+            <PeriodPicker
+              periods={periods}
+              value={sourcePeriodStart}
+              onChange={setSourcePeriodStart}
+              periodType={periodType}
+              placeholder={t("budgets.selectPeriod")}
+            />
+          )}
 
           {/* Overwrite Toggle */}
           <div className="flex items-center justify-between py-1">
@@ -94,10 +182,10 @@ function CopyBudgetDialog({ open, onOpenChange, currentMonth }: { open: boolean;
 
           <button
             onClick={handleCopy}
-            disabled={!sourceMonth}
+            disabled={!hasSource}
             className={cn(
               "w-full py-3 text-sm font-bold rounded-lg transition-all active:scale-[0.98]",
-              sourceMonth
+              hasSource
                 ? "bg-primary-container text-on-primary hover:opacity-90 shadow-sm"
                 : "bg-surface-dim text-on-surface-variant/40 cursor-not-allowed"
             )}
@@ -545,18 +633,54 @@ export default function BudgetsPage() {
   const { t } = useTranslation();
   const { canCreateBudget, canUpdateBudget, canDeleteBudget } = usePermissions();
   const canEditBudget = canCreateBudget || canUpdateBudget;
-  const [month, setMonth] = useState(() => startOfMonth(new Date()));
+  const { settings } = useSettings();
+  const isMonthly = settings.budgetPeriodType === "monthly";
+
+  // Period-aware state: periodStart is user-selected; null means "use current"
+  const [activeYear, setActiveYear] = useState(() => new Date().getFullYear());
+  const periods = useBudgetPeriodsWindow(activeYear);
+  const [selectedPeriodStart, setSelectedPeriodStart] = useState<string | null>(null);
+
+  // Derive active period: user selection > current period > first period
+  const activePeriod = (selectedPeriodStart ? periods.find((p) => p.periodStart === selectedPeriodStart) : undefined)
+    ?? findCurrentPeriod(periods)
+    ?? (periods.length > 0 ? periods[0] : undefined);
+
+  // For MonthNavigator and fallback: derive a Date object
+  const month = activePeriod ? parseISO(activePeriod.periodStart) : startOfMonth(new Date());
+  const monthStr = activePeriod?.periodStart ?? format(startOfMonth(new Date()), "yyyy-MM-dd");
+
   const [copyOpen, setCopyOpen] = useState(false);
   const [clearOpen, setClearOpen] = useState(false);
   const [moveOpen, setMoveOpen] = useState(false);
 
-  const monthStr = format(month, "yyyy-MM-dd");
-  const { settings } = useSettings();
   const { budgetInflow, budgetOutflow, generalPoolCarryover, isLoading, isError, refetch } = useBudgetsForDisplay(monthStr, settings.baseIncome);
   const hasCategories = budgetInflow.length > 0 || budgetOutflow.length > 0;
 
-  const prevMonth = useCallback(() => setMonth((m) => subMonths(m, 1)), []);
-  const nextMonth = useCallback(() => setMonth((m) => addMonths(m, 1)), []);
+  function navigatePeriod(periodStart: string) {
+    setSelectedPeriodStart(periodStart);
+    const yr = parseInt(periodStart.slice(0, 4), 10);
+    if (yr !== activeYear) setActiveYear(yr);
+  }
+
+  function prevPeriod() {
+    if (periods.length === 0 || !activePeriod) return;
+    const prev = getAdjacentPeriod(periods, activePeriod.periodStart, -1);
+    if (prev) navigatePeriod(prev.periodStart);
+  }
+
+  function nextPeriod() {
+    if (periods.length === 0 || !activePeriod) return;
+    const next = getAdjacentPeriod(periods, activePeriod.periodStart, 1);
+    if (next) navigatePeriod(next.periodStart);
+  }
+
+  function handlePeriodSelect(m: Date) {
+    const selected = format(m, "yyyy-MM-dd");
+    const match = periods.find((p) => p.periodStart <= selected && p.periodEnd >= selected);
+    if (match) { navigatePeriod(match.periodStart); return; }
+    navigatePeriod(format(startOfMonth(m), "yyyy-MM-dd"));
+  }
 
   const totalInflowActivity = budgetInflow.reduce(
     (s, g) => s + g.rows.reduce((r, row) => r + row.activity, 0), 0
@@ -635,7 +759,15 @@ export default function BudgetsPage() {
         {/* Sidebar */}
         <aside className="col-span-12 lg:col-span-4 flex flex-col gap-6">
           {/* Period Selector */}
-          <MonthNavigator month={month} onPrev={prevMonth} onNext={nextMonth} onSelect={setMonth} />
+          <MonthNavigator
+            month={month}
+            onPrev={prevPeriod}
+            onNext={nextPeriod}
+            onSelect={handlePeriodSelect}
+            label={!isMonthly && activePeriod ? formatPeriodLabel(activePeriod, settings.budgetPeriodType) : undefined}
+            periods={!isMonthly && periods.length > 0 ? periods : undefined}
+            periodType={settings.budgetPeriodType}
+          />
 
           {/* Budget Overview Card */}
           <div className="bg-primary-container p-8 rounded-xl text-on-primary shadow-ambient relative overflow-hidden">
@@ -713,7 +845,7 @@ export default function BudgetsPage() {
       </div>
 
       {/* Modals */}
-      <CopyBudgetDialog open={copyOpen} onOpenChange={setCopyOpen} currentMonth={month} />
+      <CopyBudgetDialog open={copyOpen} onOpenChange={setCopyOpen} currentMonth={month} periods={periods} isMonthly={isMonthly} periodType={settings.budgetPeriodType} />
       <ClearPeriodDialog open={clearOpen} onOpenChange={setClearOpen} currentMonth={month} />
       <MoveMoneyDialog open={moveOpen} onOpenChange={setMoveOpen} currentMonth={month} outflowGroups={budgetOutflow} />
     </div>
