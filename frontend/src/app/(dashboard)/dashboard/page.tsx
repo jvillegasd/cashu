@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useState, useCallback } from "react";
+import { Suspense, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import { format, startOfMonth, parse, parseISO } from "date-fns";
@@ -11,14 +11,15 @@ import { AccountsOverview } from "@/components/dashboard/accounts-overview";
 import { SpendingBreakdown } from "@/components/dashboard/spending-breakdown";
 import { UpcomingPayments } from "@/components/dashboard/upcoming-payments";
 import { useSettings } from "@/providers/user-settings-provider";
-import { useBudgetPeriods } from "@/hooks/use-budget-periods";
+import { useBudgetPeriodsWindow } from "@/hooks/use-budget-periods";
 import { findCurrentPeriod, getAdjacentPeriod, formatPeriodLabel } from "@/lib/period-utils";
 
 function parseMonthParam(value: string | null): Date {
-  if (value) {
-    const parsed = parse(value, "yyyy-MM", new Date());
-    if (!isNaN(parsed.getTime())) return startOfMonth(parsed);
-  }
+  if (!value) return startOfMonth(new Date());
+  // Accept both YYYY-MM-DD and YYYY-MM
+  if (value.length === 10) return parseISO(value);
+  const parsed = parse(value, "yyyy-MM", new Date());
+  if (!isNaN(parsed.getTime())) return startOfMonth(parsed);
   return startOfMonth(new Date());
 }
 
@@ -29,64 +30,56 @@ function DashboardContent() {
   const { settings } = useSettings();
   const isMonthly = settings.budgetPeriodType === "monthly";
 
-  // Period-aware state: selectedPeriodStart is user-driven; null means "use current"
+  // Period-aware state with 3-year window for smooth year-boundary navigation
   const [activeYear, setActiveYear] = useState(() => new Date().getFullYear());
-  const { data: periods } = useBudgetPeriods(activeYear);
+  const periods = useBudgetPeriodsWindow(activeYear);
   const [selectedPeriodStart, setSelectedPeriodStart] = useState<string | null>(null);
 
   // Derive active period: user selection > URL param > current > first
   const urlPeriod = (() => {
-    const urlMonth = searchParams.get("month");
-    if (!urlMonth || !periods) return undefined;
-    const parsed = parse(urlMonth, "yyyy-MM", new Date());
-    if (isNaN(parsed.getTime())) return undefined;
+    const urlParam = searchParams.get("period") ?? searchParams.get("month");
+    if (!urlParam || periods.length === 0) return undefined;
+    const parsed = parseMonthParam(urlParam);
     const refStr = format(parsed, "yyyy-MM-dd");
     return periods.find((p) => p.periodStart <= refStr && p.periodEnd >= refStr);
   })();
 
-  const activePeriod = (selectedPeriodStart ? periods?.find((p) => p.periodStart === selectedPeriodStart) : undefined)
+  const activePeriod = (selectedPeriodStart ? periods.find((p) => p.periodStart === selectedPeriodStart) : undefined)
     ?? urlPeriod
-    ?? (periods ? findCurrentPeriod(periods) : undefined)
-    ?? (periods && periods.length > 0 ? periods[0] : undefined);
+    ?? findCurrentPeriod(periods)
+    ?? (periods.length > 0 ? periods[0] : undefined);
 
-  const month = activePeriod ? parseISO(activePeriod.periodStart) : parseMonthParam(searchParams.get("month"));
-  const monthParam = format(month, "yyyy-MM");
+  const month = activePeriod ? parseISO(activePeriod.periodStart) : parseMonthParam(searchParams.get("period") ?? searchParams.get("month"));
+  // Send full YYYY-MM-DD so the backend resolves the correct period
+  const monthParam = activePeriod ? activePeriod.periodStart : format(month, "yyyy-MM-dd");
 
-  function setMonth(next: Date) {
-    const value = format(next, "yyyy-MM");
-    router.replace(`/dashboard?month=${value}`, { scroll: false });
-    // Also update period state
-    if (periods) {
-      const sel = format(next, "yyyy-MM-dd");
-      const match = periods.find((p) => p.periodStart <= sel && p.periodEnd >= sel);
-      if (match) { setSelectedPeriodStart(match.periodStart); return; }
-    }
-    setSelectedPeriodStart(format(startOfMonth(next), "yyyy-MM-dd"));
-    const yr = next.getFullYear();
+  function navigate(periodStart: string) {
+    setSelectedPeriodStart(periodStart);
+    const yr = parseInt(periodStart.slice(0, 4), 10);
     if (yr !== activeYear) setActiveYear(yr);
+    router.replace(`/dashboard?period=${periodStart}`, { scroll: false });
   }
 
-  const prevPeriod = useCallback(() => {
-    if (!periods || !activePeriod) return;
-    const prev = getAdjacentPeriod(periods, activePeriod.periodStart, -1);
-    if (prev) {
-      setSelectedPeriodStart(prev.periodStart);
-      const yr = parseInt(prev.periodStart.slice(0, 4), 10);
-      if (yr !== activeYear) setActiveYear(yr);
-      router.replace(`/dashboard?month=${format(parseISO(prev.periodStart), "yyyy-MM")}`, { scroll: false });
+  function setMonth(next: Date) {
+    const sel = format(next, "yyyy-MM-dd");
+    if (periods.length > 0) {
+      const match = periods.find((p) => p.periodStart <= sel && p.periodEnd >= sel);
+      if (match) { navigate(match.periodStart); return; }
     }
-  }, [periods, activePeriod, activeYear, router]);
+    navigate(format(startOfMonth(next), "yyyy-MM-dd"));
+  }
 
-  const nextPeriod = useCallback(() => {
-    if (!periods || !activePeriod) return;
+  function prevPeriod() {
+    if (periods.length === 0 || !activePeriod) return;
+    const prev = getAdjacentPeriod(periods, activePeriod.periodStart, -1);
+    if (prev) navigate(prev.periodStart);
+  }
+
+  function nextPeriod() {
+    if (periods.length === 0 || !activePeriod) return;
     const next = getAdjacentPeriod(periods, activePeriod.periodStart, 1);
-    if (next) {
-      setSelectedPeriodStart(next.periodStart);
-      const yr = parseInt(next.periodStart.slice(0, 4), 10);
-      if (yr !== activeYear) setActiveYear(yr);
-      router.replace(`/dashboard?month=${format(parseISO(next.periodStart), "yyyy-MM")}`, { scroll: false });
-    }
-  }, [periods, activePeriod, activeYear, router]);
+    if (next) navigate(next.periodStart);
+  }
 
   return (
     <div className="max-w-[1600px] mx-auto">
