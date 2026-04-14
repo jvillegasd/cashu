@@ -462,6 +462,7 @@ function BudgetSection() {
     label: `${c.name} (${c.code})`,
   }));
   const [budgetName, setBudgetName] = useState(settings.budgetName);
+  const [intervalDraft, setIntervalDraft] = useState(String(settings.budgetPeriodInterval ?? 1));
 
   function handleSaveBudgetName() {
     if (budgetName !== settings.budgetName) {
@@ -505,20 +506,23 @@ function BudgetSection() {
     }
     updateSettings.mutate(payload, {
       onSuccess: () => showSaveToast(t("settings.saved.budget")),
+      onError: () => toast.error(t("common.error")),
     });
   }
 
   function handlePeriodAnchorChange(value: string) {
     updateSettings.mutate({ budgetPeriodAnchor: value || null }, {
       onSuccess: () => showSaveToast(t("settings.saved.budget")),
+      onError: () => toast.error(t("common.error")),
     });
   }
 
-  function handlePeriodIntervalChange(value: string) {
-    const num = parseInt(value, 10);
-    if (num > 0) {
+  function handleSavePeriodInterval() {
+    const num = parseInt(intervalDraft, 10);
+    if (num > 0 && num !== (settings.budgetPeriodInterval ?? 1)) {
       updateSettings.mutate({ budgetPeriodInterval: num }, {
         onSuccess: () => showSaveToast(t("settings.saved.budget")),
+        onError: () => toast.error(t("common.error")),
       });
     }
   }
@@ -658,8 +662,9 @@ function BudgetSection() {
                 type="number"
                 min={1}
                 max={365}
-                value={settings.budgetPeriodInterval}
-                onChange={(e) => handlePeriodIntervalChange(e.target.value)}
+                value={intervalDraft}
+                onChange={(e) => setIntervalDraft(e.target.value)}
+                onBlur={handleSavePeriodInterval}
                 className={inputClass}
               />
               <p className="text-[10px] text-on-surface-variant">{t("settings.budget.periodIntervalHelp")}</p>

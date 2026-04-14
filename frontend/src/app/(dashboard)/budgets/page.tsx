@@ -199,10 +199,19 @@ function CopyBudgetDialog({ open, onOpenChange, currentMonth, periods, isMonthly
 }
 
 /* ─── Clear Period Dialog ─── */
-function ClearPeriodDialog({ open, onOpenChange, currentMonth }: { open: boolean; onOpenChange: (v: boolean) => void; currentMonth: Date }) {
+function ClearPeriodDialog({ open, onOpenChange, currentMonth, activePeriod, periodType }: {
+  open: boolean;
+  onOpenChange: (v: boolean) => void;
+  currentMonth: Date;
+  activePeriod?: import("@/lib/period-utils").BudgetPeriod;
+  periodType?: string;
+}) {
   const { t } = useTranslation();
   const clearBudgets = useClearBudgets();
-  const monthLabel = format(currentMonth, "MMMM yyyy");
+  const isMonthly = !periodType || periodType === "monthly";
+  const monthLabel = !isMonthly && activePeriod
+    ? formatPeriodLabel(activePeriod, periodType as import("@/types").BudgetPeriodType)
+    : format(currentMonth, "MMMM yyyy");
   const monthStr = format(currentMonth, "yyyy-MM-dd");
 
   function handleClear() {
@@ -269,6 +278,17 @@ function MoveMoneyDialog({
   const parsedAmount = parseFloat(amount) || 0;
   const canSubmit = fromCatId && toCatId && fromCatId !== toCatId && parsedAmount > 0;
 
+  function resetForm() {
+    setFromCatId("");
+    setToCatId("");
+    setAmount("");
+  }
+
+  function handleOpenChange(v: boolean) {
+    if (!v) resetForm();
+    onOpenChange(v);
+  }
+
   function handleMove() {
     if (!canSubmit) return;
     moveBudget.mutate(
@@ -280,21 +300,22 @@ function MoveMoneyDialog({
       },
       {
         onSuccess: () => {
-          onOpenChange(false);
+          handleOpenChange(false);
           showSuccessToast(
             t("budgets.moneyMoved"),
             t("budgets.movedAmount", { amount: formatCurrency(parsedAmount) }),
           );
-          setFromCatId("");
-          setToCatId("");
-          setAmount("");
+        },
+        onError: (err: unknown) => {
+          const message = (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail ?? t("common.error");
+          toast.error(message);
         },
       },
     );
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="bg-surface-container-lowest rounded-xl max-w-md p-0 border-none shadow-ambient">
         <div className="p-8 space-y-6">
           <div>
@@ -345,7 +366,11 @@ function MoveMoneyDialog({
             <input
               type="text"
               value={amount}
-              onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))}
+              onChange={(e) => {
+                const val = e.target.value.replace(/[^0-9.]/g, "");
+                const parts = val.split(".");
+                setAmount(parts.length > 2 ? parts[0] + "." + parts.slice(1).join("") : val);
+              }}
               placeholder="0.00"
               className="w-full bg-surface-container-low border-none rounded-lg p-4 text-sm text-on-surface focus:ring-2 focus:ring-primary-container/10 outline-none"
             />
@@ -846,7 +871,7 @@ export default function BudgetsPage() {
 
       {/* Modals */}
       <CopyBudgetDialog open={copyOpen} onOpenChange={setCopyOpen} currentMonth={month} periods={periods} isMonthly={isMonthly} periodType={settings.budgetPeriodType} />
-      <ClearPeriodDialog open={clearOpen} onOpenChange={setClearOpen} currentMonth={month} />
+      <ClearPeriodDialog open={clearOpen} onOpenChange={setClearOpen} currentMonth={month} activePeriod={activePeriod} periodType={settings.budgetPeriodType} />
       <MoveMoneyDialog open={moveOpen} onOpenChange={setMoveOpen} currentMonth={month} outflowGroups={budgetOutflow} />
     </div>
   );

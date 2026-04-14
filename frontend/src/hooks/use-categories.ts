@@ -105,6 +105,7 @@ export function useUpdateCategory() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["categories"] });
       qc.invalidateQueries({ queryKey: ["category-groups"] });
+      qc.invalidateQueries({ queryKey: ["budgets"] });
     },
   });
 }

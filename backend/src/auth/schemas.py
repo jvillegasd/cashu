@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+from datetime import datetime
 from uuid import UUID
 
 from pydantic import ConfigDict, EmailStr, Field, field_validator, model_validator
@@ -328,7 +329,7 @@ class UserSettingUpdateIn(Schema):
     budget_period_type: BudgetPeriodType | None = Field(
         default=None, description="Budget period type"
     )
-    budget_period_anchor: UTCDatetime | None = Field(
+    budget_period_anchor: datetime | None = Field(
         default=None, description="Anchor date for period calculation"
     )
     budget_period_interval: int | None = Field(

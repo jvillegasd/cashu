@@ -41,6 +41,9 @@ def get_period_boundaries(
     else:
         raise ValueError(f"Unknown period type: {period_type}")
 
+    if period_days <= 0:
+        raise ValueError("period_days must be positive (check interval value)")
+
     days_since = (reference_date - anchor).days
     if days_since >= 0:
         period_num = days_since // period_days

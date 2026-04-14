@@ -222,6 +222,7 @@ async def budget_suggestions(
         period_type=period_type,
         anchor=anchor,
         interval=interval,
+        base_income=settings.base_income or "expected",
     )
 
 
