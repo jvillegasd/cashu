@@ -45,10 +45,7 @@ def get_period_boundaries(
         raise ValueError("period_days must be positive (check interval value)")
 
     days_since = (reference_date - anchor).days
-    if days_since >= 0:
-        period_num = days_since // period_days
-    else:
-        period_num = -(-days_since // period_days) - 1
+    period_num = days_since // period_days
 
     start = anchor + timedelta(days=period_num * period_days)
     end = start + timedelta(days=period_days - 1)

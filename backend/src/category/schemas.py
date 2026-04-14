@@ -68,8 +68,13 @@ class CategoryCreateIn(Schema):
 
     @model_validator(mode="after")
     def validate_rollover_fields(self) -> "CategoryCreateIn":
-        if self.rollover_type != RolloverType.NONE and self.rollover_start_month is None:
-            raise ValueError("rollover_start_month is required when rollover is enabled")
+        if (
+            self.rollover_type != RolloverType.NONE
+            and self.rollover_start_month is None
+        ):
+            raise ValueError(
+                "rollover_start_month is required when rollover is enabled"
+            )
         if self.rollover_type == RolloverType.NONE:
             self.rollover_start_month = None
         return self
@@ -92,8 +97,13 @@ class CategoryUpdateIn(Schema):
     @model_validator(mode="after")
     def validate_rollover_fields(self) -> "CategoryUpdateIn":
         if self.rollover_type is not None:
-            if self.rollover_type != RolloverType.NONE and self.rollover_start_month is None:
-                raise ValueError("rollover_start_month is required when rollover is enabled")
+            if (
+                self.rollover_type != RolloverType.NONE
+                and self.rollover_start_month is None
+            ):
+                raise ValueError(
+                    "rollover_start_month is required when rollover is enabled"
+                )
             if self.rollover_type == RolloverType.NONE:
                 self.rollover_start_month = None
         return self
