@@ -113,15 +113,20 @@
       "baseIncomeCurrent": "Actividad de ingreso actual",
       "baseIncomeLarger": "Mayor entre esperado o actual",
       "periodType": "Periodo de Presupuesto",
-      "periodMonthly": "Mensual",
-      "periodWeekly": "Semanal",
-      "periodBiweekly": "Quincenal",
-      "periodCustom": "Personalizado (dias)",
-      "periodHelp": "Con que frecuencia se reinicia tu presupuesto. Elige un periodo que coincida con tu ciclo de pago.",
+      "presetMonthly": "Mensual",
+      "presetWeekly": "Semanal",
+      "presetBiweekly": "Quincenal",
+      "presetQuarterly": "Trimestral",
+      "presetCustom": "Personalizado...",
       "periodAnchor": "Fecha de Inicio",
       "periodAnchorHelp": "La fecha desde la cual se cuentan tus ciclos de presupuesto (ej. tu primer dia de pago).",
       "periodInterval": "Intervalo (dias)",
-      "periodIntervalHelp": "Numero de dias por ciclo de presupuesto."
+      "periodIntervalHelp": "Numero de dias por ciclo de presupuesto.",
+      "summaryMonthly": "Tu presupuesto se reinicia cada mes.",
+      "summaryMultiMonth": "Tu presupuesto se reinicia cada {{count}} meses.",
+      "summaryWeekly": "Tu presupuesto se reinicia cada semana, desde {{date}}.",
+      "summaryBiweekly": "Tu presupuesto se reinicia cada 2 semanas, desde {{date}}.",
+      "summaryCustom": "Tu presupuesto se reinicia cada {{count}} dias, desde {{date}}."
     }
   },
   "emailVerification": {

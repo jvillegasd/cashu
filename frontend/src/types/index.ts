@@ -157,7 +157,7 @@ export type BaseIncome = "expected" | "current" | "larger";
 
 export type Theme = "light" | "dark" | "system";
 
-export type BudgetPeriodType = "monthly" | "weekly" | "biweekly" | "custom_days";
+export type BudgetPeriodType = "monthly" | "days";
 
 export interface UserSettings {
   language: string;

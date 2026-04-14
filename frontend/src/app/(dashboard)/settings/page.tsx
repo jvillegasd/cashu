@@ -490,20 +490,38 @@ function BudgetSection() {
     });
   }
 
-  function handlePeriodTypeChange(value: string) {
-    const periodType = value as "monthly" | "weekly" | "biweekly" | "custom_days";
-    // When switching to a non-monthly type, the backend requires an anchor.
-    // If one is not already set, default to today so the update doesn't
-    // fail server-side validation and leave the UI out of sync.
-    const payload: Partial<{
-      budgetPeriodType: typeof periodType;
-      budgetPeriodAnchor: string;
-    }> = { budgetPeriodType: periodType };
-    if (periodType !== "monthly" && !settings.budgetPeriodAnchor) {
+  // ── Period preset logic ──
+  // Presets map to base type + interval. "custom" reveals raw interval input.
+  type PeriodPreset = "weekly" | "biweekly" | "monthly" | "quarterly" | "custom";
+
+  function derivePreset(): PeriodPreset {
+    const { budgetPeriodType: pt, budgetPeriodInterval: iv } = settings;
+    if (pt === "monthly" && (iv ?? 1) === 1) return "monthly";
+    if (pt === "monthly" && iv === 3) return "quarterly";
+    if (pt === "days" && iv === 7) return "weekly";
+    if (pt === "days" && iv === 14) return "biweekly";
+    return "custom";
+  }
+
+  const currentPreset = derivePreset();
+
+  function handlePresetChange(preset: string) {
+    const todayStr = (() => {
       const now = new Date();
-      const localDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-      payload.budgetPeriodAnchor = localDate;
-    }
+      return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+    })();
+
+    const presetMap: Record<string, { budgetPeriodType: "monthly" | "days"; budgetPeriodInterval: number; budgetPeriodAnchor?: string | null }> = {
+      weekly:    { budgetPeriodType: "days", budgetPeriodInterval: 7, budgetPeriodAnchor: settings.budgetPeriodAnchor || todayStr },
+      biweekly:  { budgetPeriodType: "days", budgetPeriodInterval: 14, budgetPeriodAnchor: settings.budgetPeriodAnchor || todayStr },
+      monthly:   { budgetPeriodType: "monthly", budgetPeriodInterval: 1 },
+      quarterly: { budgetPeriodType: "monthly", budgetPeriodInterval: 3 },
+      custom:    { budgetPeriodType: "days", budgetPeriodInterval: settings.budgetPeriodInterval ?? 7, budgetPeriodAnchor: settings.budgetPeriodAnchor || todayStr },
+    };
+
+    const payload = presetMap[preset];
+    if (!payload) return;
+    setIntervalDraft(String(payload.budgetPeriodInterval));
     updateSettings.mutate(payload, {
       onSuccess: () => showSaveToast(t("settings.saved.budget")),
       onError: () => toast.error(t("common.error")),
@@ -525,6 +543,22 @@ function BudgetSection() {
         onError: () => toast.error(t("common.error")),
       });
     }
+  }
+
+  function buildPeriodSummary(): string {
+    const iv = settings.budgetPeriodInterval ?? 1;
+    const anchorStr = settings.budgetPeriodAnchor?.slice(0, 10);
+    if (settings.budgetPeriodType === "monthly") {
+      if (iv === 1) return t("settings.budget.summaryMonthly");
+      return t("settings.budget.summaryMultiMonth", { count: iv });
+    }
+    // days type
+    const anchorLabel = anchorStr
+      ? new Date(anchorStr + "T00:00:00").toLocaleDateString(undefined, { weekday: "long", year: "numeric", month: "long", day: "numeric" })
+      : "—";
+    if (iv === 7) return t("settings.budget.summaryWeekly", { date: anchorLabel });
+    if (iv === 14) return t("settings.budget.summaryBiweekly", { date: anchorLabel });
+    return t("settings.budget.summaryCustom", { count: iv, date: anchorLabel });
   }
 
   function handleAddCurrency(code: string) {
@@ -625,52 +659,53 @@ function BudgetSection() {
           <span className="material-symbols-outlined absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-on-surface-variant">expand_more</span>
         </div>
       </div>
-      {/* Budget Period */}
+      {/* Budget Period — preset dropdown */}
       <div className="space-y-3">
         <label className="block text-[10px] font-bold text-on-surface-variant uppercase tracking-widest">{t("settings.budget.periodType")}</label>
         <div className="relative">
           <select
-            value={settings.budgetPeriodType}
-            onChange={(e) => handlePeriodTypeChange(e.target.value)}
+            value={currentPreset}
+            onChange={(e) => handlePresetChange(e.target.value)}
             className={cn(inputClass, "appearance-none cursor-pointer")}
           >
-            <option value="monthly">{t("settings.budget.periodMonthly")}</option>
-            <option value="weekly">{t("settings.budget.periodWeekly")}</option>
-            <option value="biweekly">{t("settings.budget.periodBiweekly")}</option>
-            <option value="custom_days">{t("settings.budget.periodCustom")}</option>
+            <option value="monthly">{t("settings.budget.presetMonthly")}</option>
+            <option value="weekly">{t("settings.budget.presetWeekly")}</option>
+            <option value="biweekly">{t("settings.budget.presetBiweekly")}</option>
+            <option value="quarterly">{t("settings.budget.presetQuarterly")}</option>
+            <option value="custom">{t("settings.budget.presetCustom")}</option>
           </select>
           <span className="material-symbols-outlined absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-on-surface-variant">expand_more</span>
         </div>
-        <p className="text-[10px] text-on-surface-variant">{t("settings.budget.periodHelp")}</p>
+        <p className="text-[11px] text-on-surface-variant/80 italic">{buildPeriodSummary()}</p>
       </div>
-      {settings.budgetPeriodType !== "monthly" && (
-        <>
-          <div className="space-y-3">
-            <label className="block text-[10px] font-bold text-on-surface-variant uppercase tracking-widest">{t("settings.budget.periodAnchor")}</label>
-            <input
-              type="date"
-              value={settings.budgetPeriodAnchor?.slice(0, 10) ?? ""}
-              onChange={(e) => handlePeriodAnchorChange(e.target.value)}
-              className={inputClass}
-            />
-            <p className="text-[10px] text-on-surface-variant">{t("settings.budget.periodAnchorHelp")}</p>
-          </div>
-          {settings.budgetPeriodType === "custom_days" && (
-            <div className="space-y-3">
-              <label className="block text-[10px] font-bold text-on-surface-variant uppercase tracking-widest">{t("settings.budget.periodInterval")}</label>
-              <input
-                type="number"
-                min={1}
-                max={365}
-                value={intervalDraft}
-                onChange={(e) => setIntervalDraft(e.target.value)}
-                onBlur={handleSavePeriodInterval}
-                className={inputClass}
-              />
-              <p className="text-[10px] text-on-surface-variant">{t("settings.budget.periodIntervalHelp")}</p>
-            </div>
-          )}
-        </>
+      {/* Anchor date — shown for days-based presets */}
+      {settings.budgetPeriodType === "days" && (
+        <div className="space-y-3">
+          <label className="block text-[10px] font-bold text-on-surface-variant uppercase tracking-widest">{t("settings.budget.periodAnchor")}</label>
+          <input
+            type="date"
+            value={settings.budgetPeriodAnchor?.slice(0, 10) ?? ""}
+            onChange={(e) => handlePeriodAnchorChange(e.target.value)}
+            className={inputClass}
+          />
+          <p className="text-[10px] text-on-surface-variant">{t("settings.budget.periodAnchorHelp")}</p>
+        </div>
+      )}
+      {/* Custom interval — shown only for "custom" preset */}
+      {currentPreset === "custom" && (
+        <div className="space-y-3">
+          <label className="block text-[10px] font-bold text-on-surface-variant uppercase tracking-widest">{t("settings.budget.periodInterval")}</label>
+          <input
+            type="number"
+            min={1}
+            max={365}
+            value={intervalDraft}
+            onChange={(e) => setIntervalDraft(e.target.value)}
+            onBlur={handleSavePeriodInterval}
+            className={inputClass}
+          />
+          <p className="text-[10px] text-on-surface-variant">{t("settings.budget.periodIntervalHelp")}</p>
+        </div>
       )}
     </div>
   );

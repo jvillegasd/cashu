@@ -28,7 +28,7 @@ function DashboardContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { settings } = useSettings();
-  const isMonthly = settings.budgetPeriodType === "monthly";
+  const isMonthly = settings.budgetPeriodType === "monthly" && (settings.budgetPeriodInterval ?? 1) === 1;
 
   // Period-aware state with 3-year window for smooth year-boundary navigation
   const [activeYear, setActiveYear] = useState(() => new Date().getFullYear());
@@ -91,7 +91,7 @@ function DashboardContent() {
             onPrev={prevPeriod}
             onNext={nextPeriod}
             onSelect={setMonth}
-            label={!isMonthly && activePeriod ? formatPeriodLabel(activePeriod, settings.budgetPeriodType) : undefined}
+            label={!isMonthly && activePeriod ? formatPeriodLabel(activePeriod, settings.budgetPeriodType, settings.budgetPeriodInterval) : undefined}
             periods={!isMonthly ? periods : undefined}
             periodType={settings.budgetPeriodType}
           />

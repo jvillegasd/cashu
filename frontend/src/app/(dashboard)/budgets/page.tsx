@@ -199,18 +199,19 @@ function CopyBudgetDialog({ open, onOpenChange, currentMonth, periods, isMonthly
 }
 
 /* ─── Clear Period Dialog ─── */
-function ClearPeriodDialog({ open, onOpenChange, currentMonth, activePeriod, periodType }: {
+function ClearPeriodDialog({ open, onOpenChange, currentMonth, activePeriod, periodType, periodInterval }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
   currentMonth: Date;
   activePeriod?: import("@/lib/period-utils").BudgetPeriod;
   periodType?: string;
+  periodInterval?: number;
 }) {
   const { t } = useTranslation();
   const clearBudgets = useClearBudgets();
-  const isMonthly = !periodType || periodType === "monthly";
-  const monthLabel = !isMonthly && activePeriod
-    ? formatPeriodLabel(activePeriod, periodType as import("@/types").BudgetPeriodType)
+  const usesSingleMonth = !periodType || (periodType === "monthly" && (periodInterval ?? 1) === 1);
+  const monthLabel = !usesSingleMonth && activePeriod
+    ? formatPeriodLabel(activePeriod, periodType as import("@/types").BudgetPeriodType, periodInterval)
     : format(currentMonth, "MMMM yyyy");
   const monthStr = format(currentMonth, "yyyy-MM-dd");
 
@@ -659,7 +660,7 @@ export default function BudgetsPage() {
   const { canCreateBudget, canUpdateBudget, canDeleteBudget } = usePermissions();
   const canEditBudget = canCreateBudget || canUpdateBudget;
   const { settings } = useSettings();
-  const isMonthly = settings.budgetPeriodType === "monthly";
+  const isMonthly = settings.budgetPeriodType === "monthly" && (settings.budgetPeriodInterval ?? 1) === 1;
 
   // Period-aware state: periodStart is user-selected; null means "use current"
   const [activeYear, setActiveYear] = useState(() => new Date().getFullYear());
@@ -789,7 +790,7 @@ export default function BudgetsPage() {
             onPrev={prevPeriod}
             onNext={nextPeriod}
             onSelect={handlePeriodSelect}
-            label={!isMonthly && activePeriod ? formatPeriodLabel(activePeriod, settings.budgetPeriodType) : undefined}
+            label={!isMonthly && activePeriod ? formatPeriodLabel(activePeriod, settings.budgetPeriodType, settings.budgetPeriodInterval) : undefined}
             periods={!isMonthly && periods.length > 0 ? periods : undefined}
             periodType={settings.budgetPeriodType}
           />
@@ -871,7 +872,7 @@ export default function BudgetsPage() {
 
       {/* Modals */}
       <CopyBudgetDialog open={copyOpen} onOpenChange={setCopyOpen} currentMonth={month} periods={periods} isMonthly={isMonthly} periodType={settings.budgetPeriodType} />
-      <ClearPeriodDialog open={clearOpen} onOpenChange={setClearOpen} currentMonth={month} activePeriod={activePeriod} periodType={settings.budgetPeriodType} />
+      <ClearPeriodDialog open={clearOpen} onOpenChange={setClearOpen} currentMonth={month} activePeriod={activePeriod} periodType={settings.budgetPeriodType} periodInterval={settings.budgetPeriodInterval} />
       <MoveMoneyDialog open={moveOpen} onOpenChange={setMoveOpen} currentMonth={month} outflowGroups={budgetOutflow} />
     </div>
   );
