@@ -464,6 +464,16 @@ function BudgetSection() {
   const [budgetName, setBudgetName] = useState(settings.budgetName);
   const [intervalDraft, setIntervalDraft] = useState(String(settings.budgetPeriodInterval ?? 1));
 
+  // Resync intervalDraft when the stored interval changes (e.g. settings
+  // load async after provider defaults, or a preset change persisted a
+  // new interval). Without this the blur handler can overwrite the stored
+  // value with a stale initial draft.
+  const [lastKnownInterval, setLastKnownInterval] = useState(settings.budgetPeriodInterval);
+  if (lastKnownInterval !== settings.budgetPeriodInterval) {
+    setLastKnownInterval(settings.budgetPeriodInterval);
+    setIntervalDraft(String(settings.budgetPeriodInterval ?? 1));
+  }
+
   function handleSaveBudgetName() {
     if (budgetName !== settings.budgetName) {
       updateSettings.mutate({ budgetName }, {
@@ -511,12 +521,20 @@ function BudgetSection() {
       return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
     })();
 
+    // Preserve days-based interval only when switching within day-based cycles;
+    // coming from monthly/quarterly (interval=1/3) to "custom" would otherwise
+    // persist a nonsensical 1- or 3-day cycle before the user can enter a value.
+    const customInterval =
+      settings.budgetPeriodType === "days"
+        ? (settings.budgetPeriodInterval ?? 7)
+        : 7;
+
     const presetMap: Record<string, { budgetPeriodType: "monthly" | "days"; budgetPeriodInterval: number; budgetPeriodAnchor?: string | null }> = {
       weekly:    { budgetPeriodType: "days", budgetPeriodInterval: 7, budgetPeriodAnchor: settings.budgetPeriodAnchor || todayStr },
       biweekly:  { budgetPeriodType: "days", budgetPeriodInterval: 14, budgetPeriodAnchor: settings.budgetPeriodAnchor || todayStr },
-      monthly:   { budgetPeriodType: "monthly", budgetPeriodInterval: 1 },
-      quarterly: { budgetPeriodType: "monthly", budgetPeriodInterval: 3 },
-      custom:    { budgetPeriodType: "days", budgetPeriodInterval: settings.budgetPeriodInterval ?? 7, budgetPeriodAnchor: settings.budgetPeriodAnchor || todayStr },
+      monthly:   { budgetPeriodType: "monthly", budgetPeriodInterval: 1, budgetPeriodAnchor: null },
+      quarterly: { budgetPeriodType: "monthly", budgetPeriodInterval: 3, budgetPeriodAnchor: null },
+      custom:    { budgetPeriodType: "days", budgetPeriodInterval: customInterval, budgetPeriodAnchor: settings.budgetPeriodAnchor || todayStr },
     };
 
     const payload = presetMap[preset];

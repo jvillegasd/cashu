@@ -46,7 +46,11 @@ def get_period_boundaries(
 
         # Multi-month: determine which N-month block the reference falls in.
         # Anchor month decides alignment (default January).
-        anchor_month = date(anchor.year, anchor.month, 1) if anchor else date(reference_date.year, 1, 1)
+        anchor_month = (
+            date(anchor.year, anchor.month, 1)
+            if anchor
+            else date(reference_date.year, 1, 1)
+        )
         ref_first = date(reference_date.year, reference_date.month, 1)
         months_since = _month_diff(ref_first, anchor_month)
         period_num = months_since // interval

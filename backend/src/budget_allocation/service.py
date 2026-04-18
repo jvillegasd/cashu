@@ -3,6 +3,8 @@
 from datetime import date
 from typing import Any, List
 
+from sqlalchemy import text
+
 from src.budget_allocation.models import Budget
 from src.budget_allocation.periods import get_adjacent_period, get_period_boundaries
 from src.budget_allocation.schemas import (
@@ -422,8 +424,18 @@ async def move_budget(
             detail="Move is only supported between outflow categories.",
         )
 
-    # 3. Lock source budget row FIRST to prevent concurrent moves from
-    # reading stale available balances (TOCTOU fix).
+    # 3. Acquire transaction-scoped advisory lock on (source_category, period)
+    # BEFORE any availability read. A row-level FOR UPDATE lock cannot protect
+    # the case where the source has available balance from activity/carryover
+    # but no budget row yet — two concurrent moves would both read stale data.
+    # The advisory lock exists regardless of row presence and is released at
+    # commit/rollback.
+    lock_key = f"move_budget:{from_category_id}:{p_start.isoformat()}"
+    await uow.session.execute(
+        text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))"),
+        {"k": lock_key},
+    )
+
     from_budget = await uow.budgets.find_by_month_and_category(
         p_start, from_category_id, for_update=True
     )

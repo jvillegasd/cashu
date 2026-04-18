@@ -2,10 +2,11 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from src.audit.constants import AuditAction, AuditResource
 from src.audit.context import AuditContextDependency
 from src.audit.service import log_audit_event
+from src.category.constants import RolloverType
 from src.category.dependencies import (
     CategoryFilterSet,
     CategoryGroupFilterSet,
@@ -222,9 +223,26 @@ async def update_category(
     uow: TenantableUnitOfWorkDependency,
     audit: AuditContextDependency,
 ):
-    category = await uow.categories.update_by_id(
-        category_id, **data.model_dump(exclude_unset=True)
-    )
+    # Validate rollover coherence against the MERGED persisted + patch state.
+    # Doing this here (rather than in the schema) lets partial updates that
+    # only send ``rollover_type`` succeed when the stored row already carries
+    # a valid ``rollover_start_month``.
+    payload = data.model_dump(exclude_unset=True)
+    if "rollover_type" in payload or "rollover_start_month" in payload:
+        current = await uow.categories.get_by_id(category_id)
+        merged_type = payload.get("rollover_type", current.rollover_type)
+        merged_start = payload.get(
+            "rollover_start_month", current.rollover_start_month
+        )
+        if merged_type != RolloverType.NONE and merged_start is None:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="rollover_start_month is required when rollover is enabled",
+            )
+        if merged_type == RolloverType.NONE:
+            payload["rollover_start_month"] = None
+
+    category = await uow.categories.update_by_id(category_id, **payload)
     await log_audit_event(
         uow,
         audit.event(
