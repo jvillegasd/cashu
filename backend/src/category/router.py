@@ -231,9 +231,7 @@ async def update_category(
     if "rollover_type" in payload or "rollover_start_month" in payload:
         current = await uow.categories.get_by_id(category_id)
         merged_type = payload.get("rollover_type", current.rollover_type)
-        merged_start = payload.get(
-            "rollover_start_month", current.rollover_start_month
-        )
+        merged_start = payload.get("rollover_start_month", current.rollover_start_month)
         if merged_type != RolloverType.NONE and merged_start is None:
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,

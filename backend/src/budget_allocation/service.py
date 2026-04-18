@@ -4,7 +4,6 @@ from datetime import date
 from typing import Any, List
 
 from sqlalchemy import text
-
 from src.budget_allocation.models import Budget
 from src.budget_allocation.periods import get_adjacent_period, get_period_boundaries
 from src.budget_allocation.schemas import (
