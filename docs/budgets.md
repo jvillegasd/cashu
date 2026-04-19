@@ -10,6 +10,99 @@ The budget system lets users allocate funds across expense categories per period
 
 ---
 
+## Architecture at a Glance
+
+The backend is organised as a thin router on top of a stateless service module. Persistence goes through a per-request `UnitOfWork` (`uow`) which owns the database session, lazy-loads tenant-scoped repositories, and exposes `uow.toctou_lock(key)` for advisory locking.
+
+```
+┌─────────────┐   HTTP   ┌──────────┐   ┌─────────────┐   ┌──────────────┐
+│  frontend   │ ───────► │  router  │ ► │   service   │ ► │ repositories │
+└─────────────┘          │  (thin)  │   │  (business  │   │ (SQLAlchemy, │
+                         └──────────┘   │   logic)    │   │  tenant-aware│
+                                        └─────────────┘   └──────────────┘
+                                              │                   │
+                                              ▼                   ▼
+                                        ┌─────────────────────────────┐
+                                        │        UnitOfWork           │
+                                        │  - AsyncSession             │
+                                        │  - lazy repos               │
+                                        │  - toctou_lock(key)         │
+                                        └─────────────────────────────┘
+```
+
+Every budget request follows the same shape:
+
+1. Router resolves the user's period config (`period_type`, `anchor`, `interval`) from `user_setting`.
+2. Router snaps the request's `month` param to the containing period via `get_period_boundaries()`.
+3. Service receives the fully-resolved `(period_start, period_end, period_type, anchor, interval)` and does the work.
+4. Repositories execute tenant-scoped, soft-delete-aware queries.
+
+### Entity relationships
+
+```mermaid
+erDiagram
+    USER_SETTING ||--|| AUTH_USER : "per user"
+    AUTH_USER ||--o{ TENANT : "member of"
+    TENANT ||--o{ BUDGET : owns
+    TENANT ||--o{ CATEGORY : owns
+    TENANT ||--o{ CATEGORY_GROUP : owns
+    TENANT ||--o{ TRANSACTION : owns
+
+    CATEGORY_GROUP ||--o{ CATEGORY : groups
+    CATEGORY ||--o{ BUDGET : "one per period"
+    CATEGORY ||--o{ TRANSACTION : "activity source"
+
+    BUDGET {
+        bigint id PK
+        date month "period_start"
+        numeric budgeted
+        int category_id FK
+        int tenant_id FK
+        timestamp deleted_at "soft delete"
+    }
+    CATEGORY {
+        bigint id PK
+        string name
+        bool treat_as_income
+        bool hidden
+        string rollover_type "none|same_category|general_pool"
+        date rollover_start_month "nullable"
+        int category_group_id FK "nullable"
+    }
+    CATEGORY_GROUP {
+        bigint id PK
+        string name
+        bool treat_as_income
+        bool hidden
+    }
+    USER_SETTING {
+        bigint id PK
+        int user_id FK
+        string budget_period_type "monthly|days"
+        timestamp budget_period_anchor
+        int budget_period_interval
+        string base_income "expected|current|larger"
+        string primary_currency
+    }
+    TRANSACTION {
+        bigint id PK
+        date date
+        numeric amount
+        int category_id FK
+        int recurrent_id FK "nullable"
+    }
+```
+
+Key constraints (enforced at the DB layer):
+
+- `budget` has a unique composite index on `(month, category_id, tenant_id)` — one allocation per category per period per tenant.
+- All tables inherit `tenant_id` + `deleted_at` from `TenantableBase`, so every repository query auto-filters.
+- `rollover_start_month` is `NULL` when `rollover_type = 'none'`; Pydantic enforces this coupling on create/update.
+
+Source: `backend/src/budget_allocation/models.py:16-33`, `backend/src/category/models.py`, `backend/src/auth/models.py` (UserSetting), `backend/src/transaction/models.py`.
+
+---
+
 ## Data Model
 
 ### Budget Table
@@ -85,21 +178,76 @@ A natural language summary is displayed below the preset selector:
 
 ### Period Boundary Math
 
-**Monthly** (interval = 1): Standard calendar months. Jan 1-31, Feb 1-28/29, etc.
+**Monthly** (interval = 1): Standard calendar months. Jan 1-31, Feb 1-28/29, etc. Anchor is ignored.
 
-**Monthly** (interval > 1): Multi-month blocks aligned to an anchor month. With anchor=January and interval=3: Q1 = Jan 1 - Mar 31, Q2 = Apr 1 - Jun 30, etc.
+**Monthly** (interval > 1): Multi-month blocks aligned to the anchor month (defaults to January when anchor is null, producing calendar-aligned quarters/semesters). Given anchor=Jan and interval=3: Q1 = Jan 1 – Mar 31, Q2 = Apr 1 – Jun 30, etc.
 
-**Days**: Fixed-length cycles from anchor. Given `anchor = Apr 14` and `interval = 7`: periods are Apr 14-20, Apr 21-27, Apr 28 - May 4, etc. Periods before the anchor are computed using floor division: `period_num = days_since_anchor // interval`.
+**Days**: Fixed-length cycles counted from `anchor`. Given anchor = Tue Apr 14 and interval = 7: periods are Apr 14–20, Apr 21–27, Apr 28 – May 4. Periods before the anchor use floor division: `period_num = days_since_anchor // interval` (Python's `//` gives correct floor behaviour for negative numerators).
+
+### Timeline illustration
+
+The same reference date falls into very different periods depending on `(type, interval, anchor)`. Each row below is the same calendar with a different preset applied.
+
+```mermaid
+gantt
+    title Monthly, interval=1 (anchor ignored)
+    dateFormat YYYY-MM-DD
+    axisFormat %b
+    section 2026
+    Jan : m1, 2026-01-01, 31d
+    Feb : m2, 2026-02-01, 28d
+    Mar : m3, 2026-03-01, 31d
+    Apr : m4, 2026-04-01, 30d
+    May : m5, 2026-05-01, 31d
+    Jun : m6, 2026-06-01, 30d
+```
+
+```mermaid
+gantt
+    title Monthly, interval=3 (quarterly, anchor = Jan 1)
+    dateFormat YYYY-MM-DD
+    axisFormat %b
+    section 2026
+    Q1 Jan-Mar : q1, 2026-01-01, 90d
+    Q2 Apr-Jun : q2, 2026-04-01, 91d
+    Q3 Jul-Sep : q3, 2026-07-01, 92d
+    Q4 Oct-Dec : q4, 2026-10-01, 92d
+```
+
+```mermaid
+gantt
+    title Days, interval=7 (weekly, anchor = Tue Apr 14 2026)
+    dateFormat YYYY-MM-DD
+    axisFormat %b %d
+    section Periods
+    Week 1 (Tue-Mon) : w1, 2026-04-14, 7d
+    Week 2 (Tue-Mon) : w2, 2026-04-21, 7d
+    Week 3 (Tue-Mon) : w3, 2026-04-28, 7d
+    Week 4 (Tue-Mon) : w4, 2026-05-05, 7d
+```
+
+```mermaid
+gantt
+    title Days, interval=14 (biweekly, anchor = Tue Apr 14 2026)
+    dateFormat YYYY-MM-DD
+    axisFormat %b %d
+    section Periods
+    Biweek 1 : b1, 2026-04-14, 14d
+    Biweek 2 : b2, 2026-04-28, 14d
+    Biweek 3 : b3, 2026-05-12, 14d
+```
+
+For all four presets the containing period of any date is computed by the same function: `get_period_boundaries(reference_date, period_type, anchor, interval) → (start, end)` — both ends inclusive.
 
 ### Key Functions
 
-```
-get_period_boundaries(reference_date, period_type, anchor, interval) → (start, end)
-get_adjacent_period(current_start, direction, period_type, anchor, interval) → (start, end)
-list_periods_for_year(year, period_type, anchor, interval) → [(start, end), ...]
-```
+| Function | Returns | Purpose |
+|----------|---------|---------|
+| `get_period_boundaries(ref, type, anchor, interval)` | `(start, end)` | Period containing `ref` |
+| `get_adjacent_period(current_start, direction, …)` | `(start, end)` | Previous (`-1`) or next (`+1`) period |
+| `list_periods_for_year(year, …)` | `[(start, end), …]` | All periods overlapping the given calendar year |
 
-**Location**: `backend/src/budget_allocation/periods.py`
+**Location**: `backend/src/budget_allocation/periods.py` (`get_period_boundaries` at line 27, `get_adjacent_period` at line 78, `list_periods_for_year` at line 98).
 
 ---
 
@@ -118,18 +266,49 @@ Categories can carry unused budget forward to the next period. Rollover is confi
 
 ### Carryover Computation
 
-The carryover for a category in period P is the accumulated available balance across all periods from `rollover_start_month` to P-1:
+The carryover into period `P` is the accumulated available balance across every historical period from `rollover_start_month` up to (but not including) `P`. The walker runs once per summary request and handles all rollover categories in the tenant together.
 
+```mermaid
+flowchart TD
+    A([get_budget_summary called for month P]) --> B[Collect all visible categories]
+    B --> C{Filter rollover candidates}
+    C -->|rollover_type != NONE<br/>AND rollover_start_month &lt; P<br/>AND not is_income| D[Snap each start_month<br/>to its period boundary]
+    C -->|otherwise| X[skip — contributes 0]
+    D --> E[earliest_start = min of snapped starts]
+    E --> F[Build period list<br/>walking forward from earliest_start<br/>while cursor_start &lt; P]
+    F --> G[Batch fetch budgeted_by_period<br/>and activity_by_period for every<br/>period in the list]
+    G --> H[For each rollover category:<br/>accumulated = 0]
+    H --> I[for period in periods:<br/>if period &lt; cat.rollover_start: skip<br/>available = budgeted + activity + accumulated<br/>accumulated = available]
+    I --> J[carryover_of_cat = accumulated]
+    J --> K{rollover_type?}
+    K -->|SAME_CATEGORY| L[displayed on category row<br/>available = budgeted + activity + carryover]
+    K -->|GENERAL_POOL| M[aggregated into<br/>general_pool_carryover<br/>carryover on category = 0]
+    L --> Z([assemble BudgetSummaryOut])
+    M --> Z
+    X --> Z
 ```
-For each period from rollover_start to current-1:
+
+**Accumulation formula** (the core of the walker):
+
+```python
+for p_start, _ in periods:
+    if p_start < cat_start:
+        continue
+    budgeted = budgeted_by_period.get(p_start, {}).get(cid, 0)
+    activity = activity_by_period.get(p_start, {}).get(cid, 0)
     available = budgeted + activity + accumulated
     accumulated = available
-carryover = accumulated
+carryover[cid] = accumulated
 ```
 
-- Only outflow categories participate (income is excluded)
-- `same_category` carryover is added to the category's `available` in the summary
-- `general_pool` carryover is aggregated into `general_pool_carryover` on the summary response, which feeds into the sidebar's "Remaining to Assign"
+Key properties:
+
+- **Outflow-only**: Income categories are filtered out; carryover never applies to them.
+- **Strictly historical**: The walker stops when `cursor_start >= P`, so the target period's own budget and activity never feed its own carryover.
+- **Batched I/O**: Budgeted amounts and activity totals are fetched once per period across all rollover categories, so the cost is O(periods) SQL round-trips, not O(periods × categories).
+- **Two routing branches**: `SAME_CATEGORY` surfaces on the row's `available`; `GENERAL_POOL` adds to `BudgetSummaryOut.general_pool_carryover` (service.py:255-261).
+
+Location: `backend/src/budget_allocation/service.py:58` (`_compute_carryover_for_categories`).
 
 ### Validation
 
@@ -167,19 +346,23 @@ Users can transfer budget between outflow categories within the same period.
 ### Rules
 
 - Both categories must exist and belong to the user's tenant
-- Both must be outflow (income categories rejected)
+- Both must be outflow (income categories rejected, including categories whose group has `treat_as_income`)
 - Amount must be > 0
-- Source must have sufficient available balance (budgeted + activity + same_category_carryover)
-- A `FOR UPDATE` row lock is acquired on the source budget before the balance check to prevent concurrent overspend (TOCTOU protection)
+- Source must have sufficient available balance (`budgeted + activity + same_category_carryover`)
+- A transaction-scoped **advisory lock** (`uow.toctou_lock("move_budget:{cat}:{period}")`) serialises concurrent moves on the same source envelope. This is required because a category can have positive `available` from activity or carryover **without a budget row existing yet**, so a `SELECT … FOR UPDATE` on the budget row cannot guard that case. See the sequence diagram in [Request flows](#request-flows).
 
 ### Operation
 
-1. Lock source budget row
-2. Compute source available
-3. Validate amount <= available
-4. Decrease source `budgeted` by amount
-5. Increase target `budgeted` by amount
-6. Create budget records via upsert if they don't exist
+1. Acquire `uow.toctou_lock` for `(source_category, period_start)` — blocks until granted, auto-released on commit/rollback.
+2. Fetch source budget row with `for_update=True` (belt-and-suspenders when the row does exist).
+3. Compute source `available` via `_compute_category_available`.
+4. Reject with `400` if `amount > available`.
+5. Decrease source `budgeted` by `amount` (upsert: update or create).
+6. Increase target `budgeted` by `amount` (upsert: update or create).
+
+Source budgets are allowed to go negative when `available` still covers the move (because activity or carryover is positive).
+
+Location: `backend/src/budget_allocation/service.py:364` (`move_budget`), `backend/src/unit_of_work.py:125` (`toctou_lock`).
 
 ---
 
@@ -230,6 +413,161 @@ All endpoints are tenant-scoped and require authentication.
 - **POST /budgets** is idempotent: if a budget exists for the month+category, it updates instead of creating a duplicate.
 - **GET /budgets/summary** is the primary endpoint for the budget page. It returns everything in one call: per-category breakdowns, inflow/outflow totals, activity splits, carryover, and general pool carryover.
 - All endpoints resolve the user's period configuration (type, anchor, interval) and pass period boundaries to service functions.
+
+---
+
+## Request Flows
+
+Sequence diagrams for the three endpoints that exercise the business logic. The remaining endpoints are thin CRUD wrappers; read the router to see them (`backend/src/budget_allocation/router.py`).
+
+### A. GET /budgets/summary — the orchestrator
+
+This is the primary endpoint that feeds the budget page. It assembles categories, budgets, activity (split recurring vs other), and carryover into a single response.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant C as Client
+    participant R as Router<br/>budget_summary
+    participant S as Service<br/>get_budget_summary
+    participant P as periods
+    participant U as UoW / repos
+
+    C->>R: GET /budgets/summary?month=YYYY-MM-DD
+    R->>U: user_settings.get_or_create_by_user_id(user.id)
+    U-->>R: period_type, anchor, interval
+    R->>P: get_period_boundaries(month, …)
+    P-->>R: (period_start, period_end)
+    R->>S: get_budget_summary(month, uow, …, period_start, period_end)
+
+    S->>U: category_groups.find_visible()
+    U-->>S: groups (with categories)
+    S->>U: categories.find_ungrouped_visible()
+    U-->>S: ungrouped categories
+
+    S->>U: budgets.get_budgeted_by_category(p_start)
+    U-->>S: {cat_id: budgeted}
+    S->>U: budgets.get_budget_ids_by_category(p_start)
+    U-->>S: {cat_id: budget_id}
+
+    S->>U: transactions.sum_by_categories_in_month_split(…)
+    U-->>S: (recurring_map, other_map)
+
+    S->>S: _compute_carryover_for_categories(…)
+    Note over S: walker: snap starts →<br/>build periods → batch fetch →<br/>accumulate per category
+
+    S->>S: assemble per-category totals<br/>and inflow/outflow aggregates
+    S-->>R: BudgetSummaryOut
+    R-->>C: 200 OK
+```
+
+Source: `backend/src/budget_allocation/router.py:105` (`budget_summary`), `backend/src/budget_allocation/service.py:147` (`get_budget_summary`).
+
+### B. POST /budgets/move — the concurrency-critical write
+
+Advisory lock is acquired **before** any availability read. This is the fix for the TOCTOU race where two concurrent moves could both pass the availability check on a category that had no budget row yet.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant C as Client
+    participant R as Router<br/>move_budget_endpoint
+    participant S as Service<br/>move_budget
+    participant U as UoW / repos
+    participant PG as Postgres
+
+    C->>R: POST /budgets/move<br/>{month, from, to, amount}
+    R->>S: move_budget(month, from, to, amount, …)
+
+    S->>U: categories.get_by_id(from)
+    U-->>S: from_category
+    S->>U: categories.get_by_id(to)
+    U-->>S: to_category
+
+    alt either is income
+        S-->>R: HTTPException 400
+        R-->>C: 400 "Move is only supported between outflow categories"
+    end
+
+    S->>U: toctou_lock("move_budget:{from}:{p_start}")
+    U->>PG: SELECT pg_advisory_xact_lock(hashtextextended(key, 0))
+    PG-->>U: granted (may have waited)
+    U-->>S: ok
+
+    S->>U: budgets.find_by_month_and_category(p_start, from, for_update=true)
+    U-->>S: from_budget (or None)
+    S->>S: _compute_category_available(from, …)
+
+    alt amount > from_available
+        S-->>R: HTTPException 400
+        R-->>C: 400 "Source has X available, cannot move Y"
+    end
+
+    S->>U: budgets.update_by_id OR create (source, budgeted -= amount)
+    U-->>S: ok
+    S->>U: budgets.find_by_month_and_category(p_start, to, for_update=true)
+    U-->>S: to_budget (or None)
+    S->>U: budgets.update_by_id OR create (target, budgeted += amount)
+    U-->>S: ok
+
+    S-->>R: (from_new, to_new)
+    Note over PG: advisory lock released<br/>on transaction commit
+    R-->>C: 200 OK BudgetMoveOut
+```
+
+Source: `backend/src/budget_allocation/router.py:337` (`move_budget_endpoint`), `backend/src/budget_allocation/service.py:364` (`move_budget`), `backend/src/unit_of_work.py:125` (`toctou_lock`).
+
+### C. GET /budgets/suggestions — the chip calculator
+
+Five optional chips that appear when the user focuses a budget input. Four are historical queries on the target category; the fifth (`left_to_budget`) reuses the full summary and applies the `base_income` mode.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant C as Client
+    participant R as Router<br/>budget_suggestions
+    participant S as Service<br/>get_budget_suggestions
+    participant P as periods
+    participant U as UoW / repos
+
+    C->>R: GET /budgets/suggestions?month=&category_id=
+    R->>U: user_settings.get_or_create_by_user_id(user.id)
+    U-->>R: period_type, anchor, interval, base_income, primary_currency
+    R->>P: get_period_boundaries(month, …)
+    P-->>R: (period_start, period_end)
+    R->>S: get_budget_suggestions(month, category_id, …, base_income)
+
+    S->>P: get_adjacent_period(p_start, -1)
+    P-->>S: (prev_start, prev_end)
+    S->>U: budgets.find_by_month_and_category(prev_start, category_id)
+    U-->>S: previous_budgeted
+    S->>U: transactions.sum_by_categories_in_range(prev_start, prev_end, …)
+    U-->>S: previous_activity
+
+    loop 3 times (walk back 3 periods)
+        S->>P: get_period_boundaries(cursor)
+        P-->>S: (p_start_b, p_end_b)
+        S->>U: transactions.sum_by_categories_in_range(…)
+        U-->>S: activity_i
+        S->>P: get_adjacent_period(p_start_b, -1)
+    end
+    S->>S: average_activity_3m = mean(activity_i)
+
+    S->>U: transactions.sum_by_categories_in_range_split(p_start, p_end, …)
+    U-->>S: (recurring_map, other_map)
+    S->>S: recurring_total = abs(recurring_map[cat])
+
+    S->>S: summary = await get_budget_summary(month, …)
+    Note over S: Full summary reused<br/>to get inflow totals +<br/>general_pool_carryover
+
+    S->>S: apply base_income mode:<br/>expected → inflow.budgeted<br/>current  → inflow.activity<br/>larger   → max(budgeted, activity)
+    S->>S: left_to_budget = inflow_available +<br/>general_pool_carryover -<br/>outflow.budgeted
+
+    S-->>R: BudgetSuggestionsOut
+    R-->>C: 200 OK
+```
+
+Source: `backend/src/budget_allocation/router.py:200` (`budget_suggestions`), `backend/src/budget_allocation/service.py:488` (`get_budget_suggestions`). The three `base_income` branches live at `service.py:574-579`.
 
 ---
 
@@ -300,6 +638,40 @@ The right sidebar on the budget page shows:
 | **Total Outflow** | Activity and budgeted totals |
 | **Budget Utilization** | `outflow_budgeted / inflow_budgeted * 100%` |
 | **Actions** | Move Money, Copy Budget, Clear Period buttons (permission-gated) |
+
+---
+
+## Call Graph & File Map
+
+Jump table for engineers touching the service layer. Line numbers refer to `backend/src/budget_allocation/service.py` unless otherwise noted.
+
+| Function | File:line | Calls (`uow.*` and helpers) | Called by |
+|---|---|---|---|
+| `get_user_period_config` | service.py:21 | `uow.user_settings.get_or_create_by_user_id` | Every router endpoint that needs period config |
+| `compute_activity` | service.py:35 | `uow.transactions.sum_by_categories_in_range` / `_in_month` | `list_budgets` (router.py:80), `get_month_activity` (router.py:150), `create_budget` / `update_budget` post-save (router.py:273, 319), `_compute_category_available` (service.py:331) |
+| `_compute_carryover_for_categories` | service.py:58 | `get_period_boundaries`, `get_adjacent_period`, `uow.budgets.get_budgeted_by_category`, `uow.transactions.sum_by_categories_in_range` | `get_budget_summary`, `_compute_category_available` |
+| `get_budget_summary` | service.py:147 | `uow.category_groups.find_visible`, `uow.categories.find_ungrouped_visible`, `uow.budgets.get_budgeted_by_category`, `uow.budgets.get_budget_ids_by_category`, `uow.transactions.sum_by_categories_in_month_split` / `_in_range_split`, `_compute_carryover_for_categories` | `budget_summary` router (router.py:105), `get_budget_suggestions` |
+| `_compute_category_available` | service.py:304 | `uow.budgets.find_by_month_and_category`, `compute_activity`, `_compute_carryover_for_categories` | `move_budget` |
+| `move_budget` | service.py:364 | `uow.categories.get_by_id`, `uow.toctou_lock`, `uow.budgets.find_by_month_and_category (for_update)`, `_compute_category_available`, `uow.budgets.update_by_id` / `create` | `move_budget_endpoint` router (router.py:337) |
+| `get_budget_suggestions` | service.py:488 | `get_adjacent_period`, `get_period_boundaries`, `uow.budgets.find_by_month_and_category`, `uow.transactions.sum_by_categories_in_range` / `_split`, `get_budget_summary` | `budget_suggestions` router (router.py:200) |
+| `copy_budget` | service.py:594 | `uow.budgets.bulk_copy_from_month`, `uow.budgets.find_all` | `copy_budget` router (router.py:403) |
+| `uow.toctou_lock` | unit_of_work.py:125 | `session.execute("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))")` | `move_budget` (and future read-modify-write service code) |
+
+### Router entrypoints
+
+| Endpoint | File:line | Primary service call |
+|---|---|---|
+| `GET /budgets` | router.py:55 | `uow.budgets.find_all` (+ `compute_activity` post-fetch) |
+| `GET /budgets/summary` | router.py:105 | `get_budget_summary` |
+| `GET /budgets/activity` | router.py:135 | `compute_activity` |
+| `GET /budgets/periods` | router.py:164 | `list_periods_for_year` |
+| `GET /budgets/suggestions` | router.py:200 | `get_budget_suggestions` |
+| `POST /budgets` | router.py:235 | Upsert via `uow.budgets.find_by_month_and_category` + `update_by_id` / `create` |
+| `PUT /budgets/{id}` | router.py:291 | `uow.budgets.update_by_id` |
+| `POST /budgets/move` | router.py:337 | `move_budget` |
+| `POST /budgets/copy` | router.py:403 | `copy_budget` |
+| `DELETE /budgets/clear` | router.py:432 | `uow.budgets.bulk_hard_delete(filters)` (filtered by `month`) |
+| `DELETE /budgets/{id}` | router.py:466 | `uow.budgets.delete_by_id` (soft) |
 
 ---
 
