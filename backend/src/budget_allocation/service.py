@@ -1,7 +1,7 @@
 """Budget allocation domain business logic."""
 
 from datetime import date
-from typing import Any, List
+from typing import Any, Iterable, List
 
 from src.budget_allocation.models import Budget
 from src.budget_allocation.periods import get_adjacent_period, get_period_boundaries
@@ -16,6 +16,19 @@ from src.budget_allocation.schemas import (
 )
 from src.category.constants import RolloverType
 from src.interfaces import IUnitOfWork
+from src.schemas import QueryFilter
+
+
+def _build_month_filter(month: date) -> list[QueryFilter]:
+    from src.constants import BRACKET_OPERATORS
+
+    return [
+        QueryFilter(
+            field_name="month",
+            operation=BRACKET_OPERATORS["[eq]"],
+            value=month,
+        )
+    ]
 
 
 async def get_user_period_config(
@@ -55,6 +68,119 @@ async def compute_activity(
     )
 
 
+async def invalidate_carryover_from_period(
+    uow: IUnitOfWork,
+    category_id: int,
+    from_date: date,
+    *,
+    period_type: str = "monthly",
+    anchor: date | None = None,
+    interval: int = 1,
+) -> None:
+    """Delete derived carryover snapshots from the affected period onward."""
+    from_period, _ = get_period_boundaries(from_date, period_type, anchor, interval)
+    await uow.carryovers.delete_from_period(category_id, from_period)
+
+
+async def invalidate_carryover_for_categories(
+    uow: IUnitOfWork, category_ids: Iterable[int]
+) -> None:
+    """Delete all carryover snapshots for a category set."""
+    unique_ids = sorted(set(category_ids))
+    if not unique_ids:
+        return
+    await uow.carryovers.delete_all_for_categories(unique_ids)
+
+
+def _next_period_start(
+    current_start: date,
+    period_type: str,
+    anchor: date | None,
+    interval: int,
+) -> date:
+    next_start, _ = get_adjacent_period(
+        current_start, 1, period_type, anchor, interval
+    )
+    return next_start
+
+
+def _build_periods(
+    start_period: date,
+    end_before: date,
+    period_type: str,
+    anchor: date | None,
+    interval: int,
+) -> list[tuple[date, date]]:
+    periods: list[tuple[date, date]] = []
+    cursor_start, cursor_end = get_period_boundaries(
+        start_period, period_type, anchor, interval
+    )
+    while cursor_start < end_before:
+        periods.append((cursor_start, cursor_end))
+        cursor_start, cursor_end = get_adjacent_period(
+            cursor_start, 1, period_type, anchor, interval
+        )
+    return periods
+
+
+async def _walk_carryover_gap(
+    uow: IUnitOfWork,
+    month: date,
+    gap_specs: list[dict[str, Any]],
+    primary_currency: str,
+    *,
+    period_type: str,
+    anchor: date | None,
+    interval: int,
+) -> dict[int, float]:
+    """Compute and persist missing carryover snapshots for one or more categories."""
+    if not gap_specs:
+        return {}
+
+    earliest_gap_start = min(spec["gap_start"] for spec in gap_specs)
+    periods = _build_periods(earliest_gap_start, month, period_type, anchor, interval)
+    if not periods:
+        return {spec["category_id"]: spec["accumulated"] for spec in gap_specs}
+
+    category_ids = [spec["category_id"] for spec in gap_specs]
+    budgeted_by_period: dict[date, dict[int, float]] = {}
+    activity_by_period: dict[date, dict[int, float]] = {}
+
+    for p_start, p_end in periods:
+        budgeted_by_period[p_start] = await uow.budgets.get_budgeted_by_category(
+            p_start
+        )
+        activity_by_period[p_start] = await uow.transactions.sum_by_categories_in_range(
+            p_start, p_end, category_ids, primary_currency=primary_currency
+        )
+
+    carryover: dict[int, float] = {}
+    rows_to_upsert: list[dict[str, object]] = []
+    for spec in gap_specs:
+        cid = spec["category_id"]
+        gap_start = spec["gap_start"]
+        accumulated = float(spec["accumulated"])
+
+        for p_start, _ in periods:
+            if p_start < gap_start:
+                continue
+            budgeted = budgeted_by_period.get(p_start, {}).get(cid, 0.0)
+            activity = activity_by_period.get(p_start, {}).get(cid, 0.0)
+            accumulated = budgeted + activity + accumulated
+            rows_to_upsert.append(
+                {
+                    "category_id": cid,
+                    "period_start": p_start,
+                    "accumulated": accumulated,
+                }
+            )
+
+        carryover[cid] = accumulated
+
+    await uow.carryovers.bulk_upsert(rows_to_upsert)
+    return carryover
+
+
 async def _compute_carryover_for_categories(
     uow: IUnitOfWork,
     month: date,
@@ -86,60 +212,79 @@ async def _compute_carryover_for_categories(
     if not rollover_cats:
         return {}
 
-    # Snap each category's rollover_start_month to the containing period's
-    # start so the walker begins on correct boundaries.
     snapped_starts: dict[int, date] = {}
     for c in rollover_cats:
         raw_start = c["rollover_start_month"]
         p_start, _ = get_period_boundaries(raw_start, period_type, anchor, interval)
         snapped_starts[c["category_id"]] = p_start
 
-    earliest_start = min(snapped_starts.values())
-
-    # Build list of periods from earliest_start to the period before `month`
-    periods: list[tuple[date, date]] = []
-    cursor_start, cursor_end = get_period_boundaries(
-        earliest_start, period_type, anchor, interval
-    )
-    while cursor_start < month:
-        periods.append((cursor_start, cursor_end))
-        cursor_start, cursor_end = get_adjacent_period(
-            cursor_start, 1, period_type, anchor, interval
-        )
-
-    if not periods:
-        return {}
-
-    rollover_cat_ids = [c["category_id"] for c in rollover_cats]
-
-    # Batch-fetch budgeted amounts and activity for all relevant periods
-    budgeted_by_period: dict[date, dict[int, float]] = {}
-    activity_by_period: dict[date, dict[int, float]] = {}
-
-    for p_start, p_end in periods:
-        budgeted_by_period[p_start] = await uow.budgets.get_budgeted_by_category(
-            p_start
-        )
-        activity_by_period[p_start] = await uow.transactions.sum_by_categories_in_range(
-            p_start, p_end, rollover_cat_ids, primary_currency=primary_currency
-        )
-
-    # Compute carryover iteratively for each category
     carryover: dict[int, float] = {}
+    provisional_gap_specs: list[dict[str, Any]] = []
     for cat in rollover_cats:
         cid = cat["category_id"]
         cat_start = snapped_starts[cid]
-        accumulated = 0.0
+        latest = await uow.carryovers.latest_before(cid, month)
+        if latest is None or latest.period_start < cat_start:
+            provisional_gap_specs.append(
+                {"category_id": cid, "gap_start": cat_start, "accumulated": 0.0}
+            )
+            continue
 
-        for p_start, _ in periods:
-            if p_start < cat_start:
-                continue
-            budgeted = budgeted_by_period.get(p_start, {}).get(cid, 0)
-            activity = activity_by_period.get(p_start, {}).get(cid, 0)
-            available = budgeted + activity + accumulated
-            accumulated = available
+        latest_accumulated = float(latest.accumulated)
+        next_start = _next_period_start(latest.period_start, period_type, anchor, interval)
+        if next_start >= month:
+            carryover[cid] = latest_accumulated
+            continue
 
-        carryover[cid] = accumulated
+        provisional_gap_specs.append(
+            {
+                "category_id": cid,
+                "gap_start": next_start,
+                "accumulated": latest_accumulated,
+            }
+        )
+
+    if not provisional_gap_specs:
+        return carryover
+
+    locked_gap_specs: list[dict[str, Any]] = []
+    for spec in sorted(provisional_gap_specs, key=lambda item: item["category_id"]):
+        cid = spec["category_id"]
+        await uow.toctou_lock(f"carryover:{cid}:{month.isoformat()}")
+        latest = await uow.carryovers.latest_before(cid, month)
+        cat_start = snapped_starts[cid]
+        if latest is None or latest.period_start < cat_start:
+            locked_gap_specs.append(
+                {"category_id": cid, "gap_start": cat_start, "accumulated": 0.0}
+            )
+            continue
+
+        latest_accumulated = float(latest.accumulated)
+        next_start = _next_period_start(latest.period_start, period_type, anchor, interval)
+        if next_start >= month:
+            carryover[cid] = latest_accumulated
+            continue
+
+        locked_gap_specs.append(
+            {
+                "category_id": cid,
+                "gap_start": next_start,
+                "accumulated": latest_accumulated,
+            }
+        )
+
+    if locked_gap_specs:
+        carryover.update(
+            await _walk_carryover_gap(
+                uow,
+                month,
+                locked_gap_specs,
+                primary_currency,
+                period_type=period_type,
+                anchor=anchor,
+                interval=interval,
+            )
+        )
 
     return carryover
 
@@ -482,6 +627,23 @@ async def move_budget(
             month=p_start, budgeted=to_new, category_id=to_category_id
         )
 
+    await invalidate_carryover_from_period(
+        uow,
+        from_category_id,
+        p_start,
+        period_type=period_type,
+        anchor=anchor,
+        interval=interval,
+    )
+    await invalidate_carryover_from_period(
+        uow,
+        to_category_id,
+        p_start,
+        period_type=period_type,
+        anchor=anchor,
+        interval=interval,
+    )
+
     return from_new, to_new
 
 
@@ -591,15 +753,61 @@ async def get_budget_suggestions(
     )
 
 
+async def upsert_budget(
+    month: date,
+    category_id: int,
+    budgeted: float,
+    uow: IUnitOfWork,
+) -> tuple[Budget, bool]:
+    """Create or update a budget row and invalidate downstream carryover."""
+    existing = await uow.budgets.find_by_month_and_category(month, category_id)
+    if existing:
+        budget = await uow.budgets.update_by_id(existing.id, budgeted=budgeted)
+        created = False
+    else:
+        budget = await uow.budgets.create(
+            month=month, budgeted=budgeted, category_id=category_id
+        )
+        created = True
+
+    await invalidate_carryover_from_period(uow, category_id, month)
+    return budget, created
+
+
+async def update_budget_by_id(
+    budget_id: int, budgeted: float | None, uow: IUnitOfWork
+) -> Budget:
+    """Update a budget row and invalidate downstream carryover."""
+    if budgeted is None:
+        return await uow.budgets.get_by_id(budget_id)
+    budget = await uow.budgets.update_by_id(budget_id, budgeted=budgeted)
+    await invalidate_carryover_from_period(uow, budget.category_id, budget.month)
+    return budget
+
+
+async def delete_budget_by_id(budget_id: int, uow: IUnitOfWork) -> Budget:
+    """Delete a budget row and invalidate downstream carryover."""
+    budget = await uow.budgets.get_by_id(budget_id)
+    await uow.budgets.delete_by_id(budget_id)
+    await invalidate_carryover_from_period(uow, budget.category_id, budget.month)
+    return budget
+
+
+async def clear_budgets_for_period(month: date, uow: IUnitOfWork) -> int:
+    """Delete all budgets in a period and invalidate affected carryover."""
+    budgets = await uow.budgets.find_all(filters=_build_month_filter(month))
+    deleted_count = await uow.budgets.bulk_hard_delete(_build_month_filter(month))
+    for category_id in sorted({budget.category_id for budget in budgets.items}):
+        await invalidate_carryover_from_period(uow, category_id, month)
+    return deleted_count
+
+
 async def copy_budget(data: BudgetCopyIn, uow: IUnitOfWork) -> List[Budget]:
     """Copy budget values from one month to another using bulk INSERT...SELECT.
 
     If overwrite is False, skips categories that already have a budget in the target month.
     If overwrite is True, updates existing budgets with the source values.
     """
-    from src.constants import BRACKET_OPERATORS
-    from src.schemas import QueryFilter
-
     await uow.budgets.bulk_copy_from_month(
         source_month=data.source_month,
         target_month=data.target_month,
@@ -607,12 +815,9 @@ async def copy_budget(data: BudgetCopyIn, uow: IUnitOfWork) -> List[Budget]:
     )
 
     # Return the target month budgets for API response
-    target_filters = [
-        QueryFilter(
-            field_name="month",
-            operation=BRACKET_OPERATORS["[eq]"],
-            value=data.target_month,
-        ),
-    ]
-    result = await uow.budgets.find_all(filters=target_filters, sort_by="category_id")
+    result = await uow.budgets.find_all(
+        filters=_build_month_filter(data.target_month), sort_by="category_id"
+    )
+    for budget in result.items:
+        await invalidate_carryover_from_period(uow, budget.category_id, data.target_month)
     return result.items

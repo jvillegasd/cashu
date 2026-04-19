@@ -238,16 +238,12 @@ async def create_budget(
     audit: AuditContextDependency,
     user: UserOut = Depends(verified_user),
 ):
-    # Upsert: update if exists, create if not
-    existing = await uow.budgets.find_by_month_and_category(
-        data.month, data.category_id
+    from src.budget_allocation import service
+
+    budget, created = await service.upsert_budget(
+        data.month, data.category_id, data.budgeted, uow
     )
-    if existing:
-        budget = await uow.budgets.update_by_id(existing.id, budgeted=data.budgeted)
-        audit_action = AuditAction.BUDGET_UPDATED
-    else:
-        budget = await uow.budgets.create(**data.model_dump())
-        audit_action = AuditAction.BUDGET_CREATED
+    audit_action = AuditAction.BUDGET_CREATED if created else AuditAction.BUDGET_UPDATED
 
     await log_audit_event(
         uow,
@@ -296,10 +292,9 @@ async def update_budget(
     user: UserOut = Depends(verified_user),
 ):
     from src.budget_allocation.periods import get_period_boundaries
+    from src.budget_allocation import service
 
-    budget = await uow.budgets.update_by_id(
-        budget_id, **data.model_dump(exclude_unset=True)
-    )
+    budget = await service.update_budget_by_id(budget_id, data.budgeted, uow)
 
     await log_audit_event(
         uow,
@@ -435,15 +430,9 @@ async def clear_budgets(
     month: date = Query(..., description="Month to clear (yyyy-MM-dd)"),
 ):
     """Delete all budgets for a given month."""
-    from src.constants import BRACKET_OPERATORS
-    from src.schemas import QueryFilter
+    from src.budget_allocation import service
 
-    filters = [
-        QueryFilter(
-            field_name="month", operation=BRACKET_OPERATORS["[eq]"], value=month
-        )
-    ]
-    deleted_count = await uow.budgets.bulk_hard_delete(filters)
+    deleted_count = await service.clear_budgets_for_period(month, uow)
     await log_audit_event(
         uow,
         audit.event(
@@ -468,8 +457,9 @@ async def delete_budget(
     uow: TenantableUnitOfWorkDependency,
     audit: AuditContextDependency,
 ):
-    budget = await uow.budgets.get_by_id(budget_id)
-    await uow.budgets.delete_by_id(budget_id)
+    from src.budget_allocation import service
+
+    budget = await service.delete_budget_by_id(budget_id, uow)
     await log_audit_event(
         uow,
         audit.event(

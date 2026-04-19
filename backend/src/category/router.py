@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, status
 from src.audit.constants import AuditAction, AuditResource
 from src.audit.context import AuditContextDependency
 from src.audit.service import log_audit_event
+from src.category import service
 from src.category.dependencies import (
     CategoryFilterSet,
     CategoryGroupFilterSet,
@@ -78,7 +79,7 @@ async def create_category_group(
     uow: TenantableUnitOfWorkDependency,
     audit: AuditContextDependency,
 ):
-    group = await uow.category_groups.create(**data.model_dump())
+    group = await service.create_category_group(data, uow)
     await log_audit_event(
         uow,
         audit.event(
@@ -112,9 +113,7 @@ async def update_category_group(
     uow: TenantableUnitOfWorkDependency,
     audit: AuditContextDependency,
 ):
-    group = await uow.category_groups.update_by_id(
-        group_id, **data.model_dump(exclude_unset=True)
-    )
+    group = await service.update_category_group(group_id, data, uow)
     await log_audit_event(
         uow,
         audit.event(
@@ -137,8 +136,7 @@ async def delete_category_group(
     uow: TenantableUnitOfWorkDependency,
     audit: AuditContextDependency,
 ):
-    group = await uow.category_groups.get_by_id(group_id)
-    await uow.category_groups.delete_by_id(group_id)
+    group = await service.delete_category_group(group_id, uow)
     await log_audit_event(
         uow,
         audit.event(
@@ -188,7 +186,7 @@ async def create_category(
     uow: TenantableUnitOfWorkDependency,
     audit: AuditContextDependency,
 ):
-    category = await uow.categories.create(**data.model_dump())
+    category = await service.create_category(data, uow)
     await log_audit_event(
         uow,
         audit.event(
@@ -222,9 +220,7 @@ async def update_category(
     uow: TenantableUnitOfWorkDependency,
     audit: AuditContextDependency,
 ):
-    category = await uow.categories.update_by_id(
-        category_id, **data.model_dump(exclude_unset=True)
-    )
+    category = await service.update_category(category_id, data, uow)
     await log_audit_event(
         uow,
         audit.event(
@@ -247,8 +243,7 @@ async def delete_category(
     uow: TenantableUnitOfWorkDependency,
     audit: AuditContextDependency,
 ):
-    category = await uow.categories.get_by_id(category_id)
-    await uow.categories.delete_by_id(category_id)
+    category = await service.delete_category(category_id, uow)
     await log_audit_event(
         uow,
         audit.event(

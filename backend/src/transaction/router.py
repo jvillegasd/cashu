@@ -6,19 +6,18 @@ import io
 from datetime import date
 from typing import Optional
 
-from fastapi import APIRouter, File, Form, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, UploadFile, status
 from fastapi.responses import StreamingResponse
-from src.account.exceptions import AccountClosed
-from src.account.service import recalculate_balance
 from src.audit.constants import AuditAction, AuditResource
 from src.audit.context import AuditContextDependency
 from src.audit.service import log_audit_event
+from src.auth.dependencies import verified_user
+from src.auth.schemas import UserOut
 from src.dependencies import (
     PaginationDependency,
     TenantableUnitOfWorkDependency,
 )
 from src.pagination import PaginationParams, PaginationResponse
-from src.recurrent.service import create_payment, delete_payment_by_transaction
 from src.transaction.constants import ALLOWED_CSV_CONTENT_TYPES, MAX_CSV_UPLOAD_SIZE
 from src.transaction.dependencies import (
     TransactionFiltersDep,
@@ -41,7 +40,7 @@ from src.transaction.schemas import (
     TransactionOut,
     TransactionUpdateIn,
 )
-from src.transaction.service import attach_exchange_rate, import_transactions_from_csv
+from src.transaction.service import import_transactions_from_csv
 
 router = APIRouter(prefix="/transactions", tags=["Transactions"])
 
@@ -115,6 +114,7 @@ async def export_transactions(
 async def import_transactions(
     uow: TenantableUnitOfWorkDependency,
     audit: AuditContextDependency,
+    user: UserOut = Depends(verified_user),
     file: UploadFile = File(...),
     account_id: int = Form(...),
     delimiter: str = Form(default=","),
@@ -145,6 +145,7 @@ async def import_transactions(
         delimiter=delimiter,
         currency_override=currency_override,
         encoding=encoding,
+        user_id=user.id,
         uow=uow,
     )
     await log_audit_event(
@@ -174,34 +175,12 @@ async def create_transaction(
     data: TransactionCreateIn,
     uow: TenantableUnitOfWorkDependency,
     audit: AuditContextDependency,
+    user: UserOut = Depends(verified_user),
 ):
-    # Validate account is not closed
-    account = await uow.accounts.get_by_id(data.account_id)
-    if account.status == "closed":
-        raise AccountClosed()
-
-    transaction = await uow.transactions.create(**data.model_dump())
-
-    # Store the source EUR-based exchange rate on every transaction so
-    # future primary-currency changes convert correctly.
-    await attach_exchange_rate(transaction, uow)
-
-    if transaction.recurrent_id:
-        recurrent = await uow.recurrent_transactions.get_by_id(transaction.recurrent_id)
-        await create_payment(
-            recurrent_id=transaction.recurrent_id,
-            transaction_id=transaction.id,
-            transaction_date=transaction.date,
-            cadence=recurrent.cadence,
-            uow=uow,
-        )
-
-    # Recalculate account balance
-    await recalculate_balance(data.account_id, uow)
-
-    # Notifications
     from src.notification.service import notify_transaction
+    from src.transaction import service
 
+    transaction = await service.create_transaction(data, uow, user.id)
     await notify_transaction(transaction, uow)
 
     await log_audit_event(
@@ -242,54 +221,11 @@ async def update_transaction(
     data: TransactionUpdateIn,
     uow: TenantableUnitOfWorkDependency,
     audit: AuditContextDependency,
+    user: UserOut = Depends(verified_user),
 ):
-    old = await uow.transactions.get_by_id(transaction_id)
-    old_recurrent_id = old.recurrent_id
-    old_account_id = old.account_id
-    old_currency = old.currency
-    old_date = old.date
+    from src.transaction import service
 
-    # Validate new account is not closed (if account_id is changing)
-    update_data = data.model_dump(exclude_unset=True)
-    new_account_id = update_data.get("account_id")
-    if new_account_id and new_account_id != old_account_id:
-        new_account = await uow.accounts.get_by_id(new_account_id)
-        if new_account.status == "closed":
-            raise AccountClosed()
-
-    transaction = await uow.transactions.update_by_id(
-        transaction_id, **data.model_dump(exclude_unset=True)
-    )
-
-    # Re-lookup exchange rate if currency or date changed. attach_exchange_rate
-    # always overwrites (including clearing stale values when the new
-    # currency/date has no rate available).
-    currency_changed = transaction.currency != old_currency
-    date_changed = transaction.date != old_date
-    if currency_changed or date_changed:
-        await attach_exchange_rate(transaction, uow)
-    new_recurrent_id = transaction.recurrent_id
-
-    if old_recurrent_id != new_recurrent_id:
-        # Unlink old
-        if old_recurrent_id:
-            await delete_payment_by_transaction(transaction.id, uow)
-        # Link new
-        if new_recurrent_id:
-            recurrent = await uow.recurrent_transactions.get_by_id(new_recurrent_id)
-            await create_payment(
-                recurrent_id=new_recurrent_id,
-                transaction_id=transaction.id,
-                transaction_date=transaction.date,
-                cadence=recurrent.cadence,
-                uow=uow,
-            )
-
-    # Recalculate balance for affected accounts
-    await recalculate_balance(transaction.account_id, uow)
-    if old_account_id != transaction.account_id:
-        await recalculate_balance(old_account_id, uow)
-
+    transaction = await service.update_transaction(transaction_id, data, uow, user.id)
     await log_audit_event(
         uow,
         audit.event(
@@ -312,17 +248,13 @@ async def delete_transaction(
     transaction_id: int,
     uow: TenantableUnitOfWorkDependency,
     audit: AuditContextDependency,
+    user: UserOut = Depends(verified_user),
 ):
-    transaction = await uow.transactions.get_by_id(transaction_id)
-    account_id = transaction.account_id
+    from src.transaction import service
+
+    transaction = await service.delete_transaction(transaction_id, uow, user.id)
     payee = transaction.payee
     amount = str(transaction.amount) if transaction else None
-    if transaction.recurrent_id:
-        await delete_payment_by_transaction(transaction.id, uow)
-    await uow.transactions.delete_by_id(transaction_id)
-
-    # Recalculate account balance
-    await recalculate_balance(account_id, uow)
 
     await log_audit_event(
         uow,
