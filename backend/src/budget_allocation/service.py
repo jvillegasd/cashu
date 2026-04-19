@@ -59,6 +59,7 @@ async def _compute_carryover_for_categories(
     uow: IUnitOfWork,
     month: date,
     categories: list[dict[str, Any]],
+    primary_currency: str = "USD",
     *,
     period_type: str = "monthly",
     anchor: date | None = None,
@@ -120,7 +121,7 @@ async def _compute_carryover_for_categories(
             p_start
         )
         activity_by_period[p_start] = await uow.transactions.sum_by_categories_in_range(
-            p_start, p_end, rollover_cat_ids
+            p_start, p_end, rollover_cat_ids, primary_currency=primary_currency
         )
 
     # Compute carryover iteratively for each category
@@ -227,6 +228,7 @@ async def get_budget_summary(
         uow,
         p_start,
         all_categories,
+        primary_currency,
         period_type=period_type,
         anchor=anchor,
         interval=interval,
@@ -349,6 +351,7 @@ async def _compute_category_available(
                     "is_income": is_income,
                 }
             ],
+            primary_currency,
             period_type=period_type,
             anchor=anchor,
             interval=interval,
@@ -419,9 +422,21 @@ async def move_budget(
             detail="Move is only supported between outflow categories.",
         )
 
-    # 3. Compute source's current available and reject if it cannot cover
-    # the move. Available uses the same formula as the budget summary so
-    # the user sees a consistent balance.
+    # 3. Serialize read-modify-write on the source envelope. A row-level
+    # FOR UPDATE lock cannot protect the case where the source has
+    # available balance from activity/carryover but no budget row yet —
+    # two concurrent moves would both read stale data. Advisory lock
+    # exists regardless of row presence and is released at commit/rollback.
+    await uow.toctou_lock(f"move_budget:{from_category_id}:{p_start.isoformat()}")
+
+    from_budget = await uow.budgets.find_by_month_and_category(
+        p_start, from_category_id, for_update=True
+    )
+    from_old = float(from_budget.budgeted) if from_budget else 0
+
+    # 4. Compute source's current available and reject if it cannot cover
+    # the move.  The lock acquired above blocks concurrent moves while
+    # this check runs.
     from_available = await _compute_category_available(
         uow,
         month,
@@ -440,16 +455,10 @@ async def move_budget(
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=(
-                f"Source category has ${from_available:.2f} available, "
-                f"cannot move ${amount:.2f}."
+                f"Source category has {from_available:.2f} available, "
+                f"cannot move {amount:.2f}."
             ),
         )
-
-    # 4. Upsert source: decrease budgeted (FOR UPDATE prevents concurrent moves).
-    from_budget = await uow.budgets.find_by_month_and_category(
-        p_start, from_category_id, for_update=True
-    )
-    from_old = float(from_budget.budgeted) if from_budget else 0
     from_new = from_old - amount
 
     if from_budget:
@@ -459,7 +468,7 @@ async def move_budget(
             month=p_start, budgeted=from_new, category_id=from_category_id
         )
 
-    # 5. Upsert target: increase budgeted.
+    # 6. Upsert target: increase budgeted.
     to_budget = await uow.budgets.find_by_month_and_category(
         p_start, to_category_id, for_update=True
     )
@@ -487,6 +496,7 @@ async def get_budget_suggestions(
     period_type: str = "monthly",
     anchor: date | None = None,
     interval: int = 1,
+    base_income: str = "expected",
 ) -> BudgetSuggestionsOut:
     """Compute contextual suggestions for setting a budget amount."""
     p_start = period_start if period_start is not None else month
@@ -541,7 +551,7 @@ async def get_budget_suggestions(
             month, [category_id], primary_currency=primary_currency
         )
     recurring_raw = recurring_map.get(category_id)
-    recurring_total = abs(recurring_raw) if recurring_raw else None
+    recurring_total = abs(recurring_raw) if recurring_raw is not None else None
 
     # Left to budget: income available minus what has already been assigned
     # to outflow categories. Outflow ``budgeted`` values are stored positive
@@ -558,7 +568,15 @@ async def get_budget_suggestions(
         anchor=anchor,
         interval=interval,
     )
-    inflow_available = summary.totals.get("inflow", BudgetSummaryTotals()).available
+    inflow = summary.totals.get("inflow", BudgetSummaryTotals())
+    # Compute inflow available using the same base_income formula as the
+    # frontend so the "left to budget" chip matches the sidebar.
+    if base_income == "current":
+        inflow_available = inflow.activity
+    elif base_income == "larger":
+        inflow_available = max(inflow.budgeted, inflow.activity)
+    else:  # "expected" (default)
+        inflow_available = inflow.budgeted
     outflow_budgeted = summary.totals.get("outflow", BudgetSummaryTotals()).budgeted
     left_to_budget = (
         inflow_available + summary.general_pool_carryover - outflow_budgeted

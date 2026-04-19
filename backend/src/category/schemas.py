@@ -3,7 +3,7 @@
 from datetime import date
 from typing import Optional
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 from src.category.constants import RolloverType
 from src.schemas import Schema, UTCDatetime
 
@@ -66,6 +66,19 @@ class CategoryCreateIn(Schema):
     def normalize_start_month(cls, v: date | None) -> date | None:
         return _normalize_to_first_of_month(v)
 
+    @model_validator(mode="after")
+    def validate_rollover_fields(self) -> "CategoryCreateIn":
+        if (
+            self.rollover_type != RolloverType.NONE
+            and self.rollover_start_month is None
+        ):
+            raise ValueError(
+                "rollover_start_month is required when rollover is enabled"
+            )
+        if self.rollover_type == RolloverType.NONE:
+            self.rollover_start_month = None
+        return self
+
 
 class CategoryUpdateIn(Schema):
     name: Optional[str] = Field(None, min_length=1, max_length=255)
@@ -80,3 +93,22 @@ class CategoryUpdateIn(Schema):
     @classmethod
     def normalize_start_month(cls, v: date | None) -> date | None:
         return _normalize_to_first_of_month(v)
+
+    @model_validator(mode="after")
+    def validate_rollover_fields(self) -> "CategoryUpdateIn":
+        # Rollover type and start month are a coupled pair. When the
+        # client touches either, they must send both so the request is
+        # self-describing (no hidden dependency on persisted state).
+        if self.rollover_type is None:
+            return self
+        if (
+            self.rollover_type != RolloverType.NONE
+            and self.rollover_start_month is None
+        ):
+            raise ValueError(
+                "rollover_start_month is required when rollover_type is set "
+                "to a non-none value"
+            )
+        if self.rollover_type == RolloverType.NONE:
+            self.rollover_start_month = None
+        return self

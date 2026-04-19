@@ -7,16 +7,29 @@ export interface BudgetPeriod {
 }
 
 /** Format a period for display.
- *  Monthly → "April 2026".  Others → "Apr 1 – Apr 14, 2026". */
+ *  Single month → "April 2026".
+ *  Multi-month  → "Jan – Mar 2026" or "Nov 2025 – Jan 2026".
+ *  Days-based   → "Apr 1 – Apr 14, 2026". */
 export function formatPeriodLabel(
   period: BudgetPeriod,
   periodType: BudgetPeriodType,
+  interval?: number,
 ): string {
-  if (periodType === "monthly") {
-    return format(parseISO(period.periodStart), "MMMM yyyy");
-  }
   const start = parseISO(period.periodStart);
   const end = parseISO(period.periodEnd);
+
+  if (periodType === "monthly") {
+    if (!interval || interval === 1) {
+      return format(start, "MMMM yyyy");
+    }
+    // Multi-month (quarterly, semi-annual, etc.)
+    if (start.getFullYear() === end.getFullYear()) {
+      return `${format(start, "MMM")} – ${format(end, "MMM yyyy")}`;
+    }
+    return `${format(start, "MMM yyyy")} – ${format(end, "MMM yyyy")}`;
+  }
+
+  // Days-based
   if (start.getFullYear() === end.getFullYear()) {
     return `${format(start, "MMM d")} – ${format(end, "MMM d, yyyy")}`;
   }

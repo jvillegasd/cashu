@@ -31,7 +31,7 @@ export function MonthNavigator({ month, onPrev, onNext, onSelect, label, periods
   const selectedYear = month.getFullYear();
   const currentMonth = new Date().getMonth();
   const currentYear = new Date().getFullYear();
-  const showPeriodList = periods && periods.length > 0 && periodType && periodType !== "monthly";
+  const showPeriodList = periods && periods.length > 0 && periodType && !(periodType === "monthly" && periods.length === 12);
 
   // Currently selected period start (for highlighting in period list)
   const selectedPeriodStart = format(month, "yyyy-MM-dd");
@@ -104,7 +104,7 @@ export function MonthNavigator({ month, onPrev, onNext, onSelect, label, periods
                             : "text-on-surface hover:bg-surface-container-high"
                       )}
                     >
-                      {formatPeriodLabel(p, periodType as "weekly" | "biweekly" | "custom_days")}
+                      {formatPeriodLabel(p, periodType as import("@/types").BudgetPeriodType)}
                     </button>
                   );
                 })}
