@@ -16,6 +16,7 @@ if TYPE_CHECKING:
     from src.notification.repositories import NotificationRepository
 
 from fastapi import Depends
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from src.account.repositories import AccountRepository
 from src.admin.repositories import AdminAnalyticsRepository
@@ -120,6 +121,19 @@ class UnitOfWork(IUnitOfWork):
                 "No active session. Use UnitOfWork as context manager or call begin() first."
             )
         return self._session
+
+    async def toctou_lock(self, key: str) -> None:
+        """Acquire a transaction-scoped advisory lock keyed by *key*.
+
+        See ``IUnitOfWork.toctou_lock`` for rationale. Implementation
+        uses PostgreSQL ``pg_advisory_xact_lock`` with a ``bigint``
+        derived from ``hashtextextended`` so any string key maps to a
+        stable integer slot.
+        """
+        await self.session.execute(
+            text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))"),
+            {"k": key},
+        )
 
     @property
     def tenant_invitations(self) -> TenantInvitationRepository:

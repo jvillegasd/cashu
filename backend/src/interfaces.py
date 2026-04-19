@@ -116,6 +116,27 @@ class IUnitOfWork(ABC):
         """
 
     @abstractmethod
+    async def toctou_lock(self, key: str) -> None:
+        """
+        Acquire a transaction-scoped advisory lock keyed by *key*.
+
+        Serializes read-modify-write code paths (time-of-check vs
+        time-of-use races) that application logic cannot delegate to
+        row-level locking — typically because the invariant spans
+        rows that may not exist yet.
+
+        Blocks until the lock is granted. Released automatically on
+        commit or rollback — no manual unlock required. The *key*
+        string should uniquely identify the resource being serialized
+        (e.g. ``"move_budget:42:2026-04-01"``).
+
+        Multiple calls with different keys in the same transaction
+        are safe; with the same key they are re-entrant no-ops on
+        most backends.
+        """
+        pass
+
+    @abstractmethod
     async def begin(self) -> None:
         """
         Begin a new database session and transaction.
