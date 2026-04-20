@@ -760,6 +760,10 @@ async def upsert_budget(
     category_id: int,
     budgeted: float,
     uow: IUnitOfWork,
+    *,
+    period_type: str = "monthly",
+    anchor: date | None = None,
+    interval: int = 1,
 ) -> tuple[Budget, bool]:
     """Create or update a budget row and invalidate downstream carryover."""
     existing = await uow.budgets.find_by_month_and_category(month, category_id)
@@ -772,39 +776,94 @@ async def upsert_budget(
         )
         created = True
 
-    await invalidate_carryover_from_period(uow, category_id, month)
+    await invalidate_carryover_from_period(
+        uow,
+        category_id,
+        month,
+        period_type=period_type,
+        anchor=anchor,
+        interval=interval,
+    )
     return budget, created
 
 
 async def update_budget_by_id(
-    budget_id: int, budgeted: float | None, uow: IUnitOfWork
+    budget_id: int,
+    budgeted: float | None,
+    uow: IUnitOfWork,
+    *,
+    period_type: str = "monthly",
+    anchor: date | None = None,
+    interval: int = 1,
 ) -> Budget:
     """Update a budget row and invalidate downstream carryover."""
     if budgeted is None:
         return await uow.budgets.get_by_id(budget_id)
     budget = await uow.budgets.update_by_id(budget_id, budgeted=budgeted)
-    await invalidate_carryover_from_period(uow, budget.category_id, budget.month)
+    await invalidate_carryover_from_period(
+        uow,
+        budget.category_id,
+        budget.month,
+        period_type=period_type,
+        anchor=anchor,
+        interval=interval,
+    )
     return budget
 
 
-async def delete_budget_by_id(budget_id: int, uow: IUnitOfWork) -> Budget:
+async def delete_budget_by_id(
+    budget_id: int,
+    uow: IUnitOfWork,
+    *,
+    period_type: str = "monthly",
+    anchor: date | None = None,
+    interval: int = 1,
+) -> Budget:
     """Delete a budget row and invalidate downstream carryover."""
     budget = await uow.budgets.get_by_id(budget_id)
     await uow.budgets.delete_by_id(budget_id)
-    await invalidate_carryover_from_period(uow, budget.category_id, budget.month)
+    await invalidate_carryover_from_period(
+        uow,
+        budget.category_id,
+        budget.month,
+        period_type=period_type,
+        anchor=anchor,
+        interval=interval,
+    )
     return budget
 
 
-async def clear_budgets_for_period(month: date, uow: IUnitOfWork) -> int:
+async def clear_budgets_for_period(
+    month: date,
+    uow: IUnitOfWork,
+    *,
+    period_type: str = "monthly",
+    anchor: date | None = None,
+    interval: int = 1,
+) -> int:
     """Delete all budgets in a period and invalidate affected carryover."""
     budgets = await uow.budgets.find_all(filters=_build_month_filter(month))
     deleted_count = await uow.budgets.bulk_hard_delete(_build_month_filter(month))
     for category_id in sorted({budget.category_id for budget in budgets.items}):
-        await invalidate_carryover_from_period(uow, category_id, month)
+        await invalidate_carryover_from_period(
+            uow,
+            category_id,
+            month,
+            period_type=period_type,
+            anchor=anchor,
+            interval=interval,
+        )
     return deleted_count
 
 
-async def copy_budget(data: BudgetCopyIn, uow: IUnitOfWork) -> List[Budget]:
+async def copy_budget(
+    data: BudgetCopyIn,
+    uow: IUnitOfWork,
+    *,
+    period_type: str = "monthly",
+    anchor: date | None = None,
+    interval: int = 1,
+) -> List[Budget]:
     """Copy budget values from one month to another using bulk INSERT...SELECT.
 
     If overwrite is False, skips categories that already have a budget in the target month.
@@ -822,6 +881,11 @@ async def copy_budget(data: BudgetCopyIn, uow: IUnitOfWork) -> List[Budget]:
     )
     for budget in result.items:
         await invalidate_carryover_from_period(
-            uow, budget.category_id, data.target_month
+            uow,
+            budget.category_id,
+            data.target_month,
+            period_type=period_type,
+            anchor=anchor,
+            interval=interval,
         )
     return result.items

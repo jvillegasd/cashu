@@ -240,8 +240,15 @@ async def create_budget(
 ):
     from src.budget_allocation import service
 
+    period_type, anchor, interval = await get_user_period_config(uow, user.id)
     budget, created = await service.upsert_budget(
-        data.month, data.category_id, data.budgeted, uow
+        data.month,
+        data.category_id,
+        data.budgeted,
+        uow,
+        period_type=period_type,
+        anchor=anchor,
+        interval=interval,
     )
     audit_action = AuditAction.BUDGET_CREATED if created else AuditAction.BUDGET_UPDATED
 
@@ -294,7 +301,15 @@ async def update_budget(
     from src.budget_allocation import service
     from src.budget_allocation.periods import get_period_boundaries
 
-    budget = await service.update_budget_by_id(budget_id, data.budgeted, uow)
+    period_type, anchor, interval = await get_user_period_config(uow, user.id)
+    budget = await service.update_budget_by_id(
+        budget_id,
+        data.budgeted,
+        uow,
+        period_type=period_type,
+        anchor=anchor,
+        interval=interval,
+    )
 
     await log_audit_event(
         uow,
@@ -307,7 +322,6 @@ async def update_budget(
     )
 
     settings = await uow.user_settings.get_or_create_by_user_id(user.id)
-    period_type, anchor, interval = await get_user_period_config(uow, user.id)
     period_start, period_end = get_period_boundaries(
         budget.month, period_type, anchor, interval
     )
@@ -399,10 +413,18 @@ async def copy_budget(
     data: BudgetCopyIn,
     uow: TenantableUnitOfWorkDependency,
     audit: AuditContextDependency,
+    user: UserOut = Depends(verified_user),
 ):
     from src.budget_allocation import service
 
-    result = await service.copy_budget(data, uow)
+    period_type, anchor, interval = await get_user_period_config(uow, user.id)
+    result = await service.copy_budget(
+        data,
+        uow,
+        period_type=period_type,
+        anchor=anchor,
+        interval=interval,
+    )
     await log_audit_event(
         uow,
         audit.event(
@@ -428,11 +450,19 @@ async def clear_budgets(
     uow: TenantableUnitOfWorkDependency,
     audit: AuditContextDependency,
     month: date = Query(..., description="Month to clear (yyyy-MM-dd)"),
+    user: UserOut = Depends(verified_user),
 ):
     """Delete all budgets for a given month."""
     from src.budget_allocation import service
 
-    deleted_count = await service.clear_budgets_for_period(month, uow)
+    period_type, anchor, interval = await get_user_period_config(uow, user.id)
+    deleted_count = await service.clear_budgets_for_period(
+        month,
+        uow,
+        period_type=period_type,
+        anchor=anchor,
+        interval=interval,
+    )
     await log_audit_event(
         uow,
         audit.event(
@@ -456,10 +486,18 @@ async def delete_budget(
     budget_id: int,
     uow: TenantableUnitOfWorkDependency,
     audit: AuditContextDependency,
+    user: UserOut = Depends(verified_user),
 ):
     from src.budget_allocation import service
 
-    budget = await service.delete_budget_by_id(budget_id, uow)
+    period_type, anchor, interval = await get_user_period_config(uow, user.id)
+    budget = await service.delete_budget_by_id(
+        budget_id,
+        uow,
+        period_type=period_type,
+        anchor=anchor,
+        interval=interval,
+    )
     await log_audit_event(
         uow,
         audit.event(
