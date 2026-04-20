@@ -2,10 +2,19 @@
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import Date, ForeignKey, Index, Integer, Numeric, UniqueConstraint
+from sqlalchemy import (
+    Date,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    Numeric,
+    UniqueConstraint,
+    func,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from src.tenant.models import TenantableBase
 
@@ -28,6 +37,39 @@ class Budget(TenantableBase):
     budgeted: Mapped[float] = mapped_column(Numeric(19, 4), nullable=False, default=0)
     category_id: Mapped[int] = mapped_column(
         Integer, ForeignKey("category.id"), nullable=False
+    )
+
+    category: Mapped["Category"] = relationship("Category", lazy="selectin")  # noqa: F821
+
+
+class BudgetCarryover(TenantableBase):
+    """Derived rollover snapshot for a category at the end of a period."""
+
+    __tablename__ = "budget_carryover"
+    __table_args__ = (
+        UniqueConstraint(
+            "tenant_id",
+            "category_id",
+            "period_start",
+            name="uq_budget_carryover_tenant_category_period",
+        ),
+        Index(
+            "ix_budget_carryover_tenant_category_period_desc",
+            "tenant_id",
+            "category_id",
+            "period_start",
+        ),
+    )
+
+    category_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("category.id"), nullable=False
+    )
+    period_start: Mapped[date] = mapped_column(Date, nullable=False)
+    accumulated: Mapped[float] = mapped_column(
+        Numeric(19, 4), nullable=False, default=0
+    )
+    computed_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
     )
 
     category: Mapped["Category"] = relationship("Category", lazy="selectin")  # noqa: F821

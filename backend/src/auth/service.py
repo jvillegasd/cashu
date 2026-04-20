@@ -21,6 +21,7 @@ from src.auth.schemas import (
 )
 from src.auth.security import hash_password
 from src.auth.settings import auth_settings
+from src.budget_allocation.repositories import BudgetCarryoverRepository
 from src.constants import ROOT_PATH
 from src.interfaces import IUnitOfWork
 from src.settings import settings
@@ -420,9 +421,20 @@ async def update_user_settings(
 
     update_data = data.model_dump(exclude_none=True, exclude_unset=True)
     if update_data:
+        period_fields = {
+            "budget_period_type",
+            "budget_period_anchor",
+            "budget_period_interval",
+        }
+        invalidate_carryover = bool(period_fields & update_data.keys())
         settings_row = await uow.user_settings.update_by_id(
             settings_row.id, **update_data
         )
+        if invalidate_carryover:
+            user = await uow.auth_users.get_by_id(user_id)
+            if user.tenant_id is not None:
+                carryovers = BudgetCarryoverRepository(uow.session, user.tenant_id)
+                await carryovers.delete_all_for_tenant()
     return UserSettingOut.model_validate(settings_row)
 
 

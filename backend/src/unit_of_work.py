@@ -27,7 +27,10 @@ from src.auth.repositories import (
     AuthUserRepository,
     UserSettingRepository,
 )
-from src.budget_allocation.repositories import BudgetRepository
+from src.budget_allocation.repositories import (
+    BudgetCarryoverRepository,
+    BudgetRepository,
+)
 from src.category.repositories import CategoryGroupRepository, CategoryRepository
 from src.exchange_rate.repositories import ExchangeRateRepository
 from src.interfaces import IUnitOfWork
@@ -103,6 +106,7 @@ class UnitOfWork(IUnitOfWork):
         self._recurrent_transactions: RecurrentTransactionRepository | None = None
         self._recurrent_payments: RecurrentPaymentRepository | None = None
         self._budgets: BudgetRepository | None = None
+        self._carryovers: BudgetCarryoverRepository | None = None
         self._notifications: NotificationRepository | None = None
 
     @property
@@ -256,6 +260,18 @@ class UnitOfWork(IUnitOfWork):
                 audit_context=self._audit_context,
             )
         return self._budgets
+
+    @property
+    def carryovers(self) -> BudgetCarryoverRepository:
+        if self._tenant_id is None:
+            raise TenantNotFound()
+        if self._carryovers is None:
+            self._carryovers = BudgetCarryoverRepository(
+                self.session,
+                self._tenant_id,
+                audit_context=self._audit_context,
+            )
+        return self._carryovers
 
     @property
     def notifications(self) -> NotificationRepository:

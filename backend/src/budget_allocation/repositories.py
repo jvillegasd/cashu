@@ -3,10 +3,10 @@
 from datetime import date
 from typing import TYPE_CHECKING, Optional
 
-from sqlalchemy import select
+from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
-from src.budget_allocation.models import Budget
+from src.budget_allocation.models import Budget, BudgetCarryover
 from src.constants import BRACKET_OPERATORS
 from src.schemas import QueryFilter
 from src.tenant.repositories import TenantableRepository
@@ -113,6 +113,102 @@ class BudgetRepository(TenantableRepository[Budget]):
         else:
             stmt = stmt.on_conflict_do_nothing(index_elements=conflict_columns)
 
+        result = await self._session.execute(stmt)
+        await self._session.flush()
+        return result.rowcount  # type: ignore[attr-defined, no-any-return]
+
+
+class BudgetCarryoverRepository(TenantableRepository[BudgetCarryover]):
+    """Repository for derived rollover snapshots."""
+
+    __audit_skip__ = True
+
+    def __init__(
+        self,
+        session: AsyncSession,
+        tenant_id: int,
+        audit_context: "AuditContext | None" = None,
+    ):
+        super().__init__(
+            BudgetCarryover, session, tenant_id, audit_context=audit_context
+        )
+
+    async def latest_before(
+        self, category_id: int, target_period_start: date
+    ) -> Optional[BudgetCarryover]:
+        stmt = (
+            select(BudgetCarryover)
+            .where(
+                BudgetCarryover.tenant_id == self._tenant_id,
+                BudgetCarryover.category_id == category_id,
+                BudgetCarryover.period_start < target_period_start,
+                BudgetCarryover.deleted_at.is_(None),
+            )
+            .order_by(BudgetCarryover.period_start.desc())
+            .limit(1)
+        )
+        result = await self._session.execute(stmt)
+        return result.scalar_one_or_none()
+
+    async def bulk_upsert(self, rows: list[dict[str, object]]) -> None:
+        if not rows:
+            return
+
+        tenant_rows = []
+        for row in rows:
+            tenant_row = dict(row)
+            tenant_row["tenant_id"] = self._tenant_id
+            tenant_rows.append(tenant_row)
+
+        stmt = pg_insert(BudgetCarryover).values(tenant_rows)
+        stmt = stmt.on_conflict_do_update(
+            index_elements=["tenant_id", "category_id", "period_start"],
+            set_={
+                "accumulated": stmt.excluded.accumulated,
+                "computed_at": func.now(),
+                "deleted_at": None,
+            },
+        )
+        await self._session.execute(stmt)
+        await self._session.flush()
+
+    async def delete_from_period(
+        self, category_id: int, from_period_start: date
+    ) -> int:
+        stmt = delete(BudgetCarryover).where(
+            BudgetCarryover.tenant_id == self._tenant_id,
+            BudgetCarryover.category_id == category_id,
+            BudgetCarryover.period_start >= from_period_start,
+        )
+        result = await self._session.execute(stmt)
+        await self._session.flush()
+        return result.rowcount  # type: ignore[attr-defined, no-any-return]
+
+    async def delete_all_for_category(self, category_id: int) -> int:
+        stmt = delete(BudgetCarryover).where(
+            BudgetCarryover.tenant_id == self._tenant_id,
+            BudgetCarryover.category_id == category_id,
+        )
+        result = await self._session.execute(stmt)
+        await self._session.flush()
+        return result.rowcount  # type: ignore[attr-defined, no-any-return]
+
+    async def delete_all_for_categories(self, category_ids: list[int]) -> int:
+        if not category_ids:
+            return 0
+
+        stmt = delete(BudgetCarryover).where(
+            BudgetCarryover.tenant_id == self._tenant_id,
+            BudgetCarryover.category_id.in_(category_ids),
+        )
+        result = await self._session.execute(stmt)
+        await self._session.flush()
+        return result.rowcount  # type: ignore[attr-defined, no-any-return]
+
+    async def delete_all_for_tenant(self) -> int:
+        stmt = delete(BudgetCarryover).where(
+            BudgetCarryover.tenant_id == self._tenant_id
+        )
         result = await self._session.execute(stmt)
         await self._session.flush()
         return result.rowcount  # type: ignore[attr-defined, no-any-return]

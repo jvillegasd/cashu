@@ -17,7 +17,10 @@ from src.auth.repositories import (
     AuthUserRepository,
     UserSettingRepository,
 )
-from src.budget_allocation.repositories import BudgetRepository
+from src.budget_allocation.repositories import (
+    BudgetCarryoverRepository,
+    BudgetRepository,
+)
 from src.category.repositories import CategoryGroupRepository, CategoryRepository
 from src.exchange_rate.repositories import ExchangeRateRepository
 from src.notification.repositories import NotificationRepository
@@ -254,6 +257,12 @@ class IUnitOfWork(ABC):
     @abstractmethod
     def budgets(self) -> BudgetRepository:
         """Lazy-loaded repository for budgets."""
+        pass
+
+    @property
+    @abstractmethod
+    def carryovers(self) -> BudgetCarryoverRepository:
+        """Lazy-loaded repository for budget rollover snapshots."""
         pass
 
     @property
