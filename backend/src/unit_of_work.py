@@ -27,7 +27,10 @@ from src.auth.repositories import (
     AuthUserRepository,
     UserSettingRepository,
 )
-from src.budget_allocation.repositories import BudgetCarryoverRepository, BudgetRepository
+from src.budget_allocation.repositories import (
+    BudgetCarryoverRepository,
+    BudgetRepository,
+)
 from src.category.repositories import CategoryGroupRepository, CategoryRepository
 from src.exchange_rate.repositories import ExchangeRateRepository
 from src.interfaces import IUnitOfWork

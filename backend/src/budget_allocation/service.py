@@ -98,9 +98,7 @@ def _next_period_start(
     anchor: date | None,
     interval: int,
 ) -> date:
-    next_start, _ = get_adjacent_period(
-        current_start, 1, period_type, anchor, interval
-    )
+    next_start, _ = get_adjacent_period(current_start, 1, period_type, anchor, interval)
     return next_start
 
 
@@ -231,7 +229,9 @@ async def _compute_carryover_for_categories(
             continue
 
         latest_accumulated = float(latest.accumulated)
-        next_start = _next_period_start(latest.period_start, period_type, anchor, interval)
+        next_start = _next_period_start(
+            latest.period_start, period_type, anchor, interval
+        )
         if next_start >= month:
             carryover[cid] = latest_accumulated
             continue
@@ -260,7 +260,9 @@ async def _compute_carryover_for_categories(
             continue
 
         latest_accumulated = float(latest.accumulated)
-        next_start = _next_period_start(latest.period_start, period_type, anchor, interval)
+        next_start = _next_period_start(
+            latest.period_start, period_type, anchor, interval
+        )
         if next_start >= month:
             carryover[cid] = latest_accumulated
             continue
@@ -819,5 +821,7 @@ async def copy_budget(data: BudgetCopyIn, uow: IUnitOfWork) -> List[Budget]:
         filters=_build_month_filter(data.target_month), sort_by="category_id"
     )
     for budget in result.items:
-        await invalidate_carryover_from_period(uow, budget.category_id, data.target_month)
+        await invalidate_carryover_from_period(
+            uow, budget.category_id, data.target_month
+        )
     return result.items

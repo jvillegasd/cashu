@@ -172,7 +172,9 @@ class BudgetCarryoverRepository(TenantableRepository[BudgetCarryover]):
         await self._session.execute(stmt)
         await self._session.flush()
 
-    async def delete_from_period(self, category_id: int, from_period_start: date) -> int:
+    async def delete_from_period(
+        self, category_id: int, from_period_start: date
+    ) -> int:
         stmt = delete(BudgetCarryover).where(
             BudgetCarryover.tenant_id == self._tenant_id,
             BudgetCarryover.category_id == category_id,
@@ -204,7 +206,9 @@ class BudgetCarryoverRepository(TenantableRepository[BudgetCarryover]):
         return result.rowcount  # type: ignore[attr-defined, no-any-return]
 
     async def delete_all_for_tenant(self) -> int:
-        stmt = delete(BudgetCarryover).where(BudgetCarryover.tenant_id == self._tenant_id)
+        stmt = delete(BudgetCarryover).where(
+            BudgetCarryover.tenant_id == self._tenant_id
+        )
         result = await self._session.execute(stmt)
         await self._session.flush()
         return result.rowcount  # type: ignore[attr-defined, no-any-return]

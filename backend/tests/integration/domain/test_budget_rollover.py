@@ -48,11 +48,15 @@ async def _create_transaction(
     assert resp.status_code == 201
 
 
-async def _summary_for_category(integration_client, month: str, category_id: int) -> dict:
+async def _summary_for_category(
+    integration_client, month: str, category_id: int
+) -> dict:
     resp = await integration_client.get(f"/budgets/summary?month={month}")
     assert resp.status_code == 200
     body = resp.json()
-    return next(cat for cat in body["categories"] if cat["category"]["id"] == category_id)
+    return next(
+        cat for cat in body["categories"] if cat["category"]["id"] == category_id
+    )
 
 
 @pytest.mark.integration
@@ -63,13 +67,25 @@ async def test_budget_rollover_warms_snapshots_and_reuses_them(
     await _create_budget(integration_client, "2024-01-01", 100.0, category_id)
     await _create_budget(integration_client, "2024-02-01", 50.0, category_id)
     await _create_transaction(
-        integration_client, account_id, category_id, "2024-01-05", -20.0, "January spend"
+        integration_client,
+        account_id,
+        category_id,
+        "2024-01-05",
+        -20.0,
+        "January spend",
     )
     await _create_transaction(
-        integration_client, account_id, category_id, "2024-02-10", -100.0, "February spend"
+        integration_client,
+        account_id,
+        category_id,
+        "2024-02-10",
+        -100.0,
+        "February spend",
     )
 
-    march_cat = await _summary_for_category(integration_client, "2024-03-01", category_id)
+    march_cat = await _summary_for_category(
+        integration_client, "2024-03-01", category_id
+    )
     assert march_cat["totals"]["carryover"] == 30.0
     assert march_cat["totals"]["available"] == 30.0
 
@@ -97,13 +113,25 @@ async def test_backdated_transaction_rebuilds_future_rollover_snapshots(
     await _create_budget(integration_client, "2024-01-01", 100.0, category_id)
     await _create_budget(integration_client, "2024-02-01", 50.0, category_id)
     await _create_transaction(
-        integration_client, account_id, category_id, "2024-01-05", -20.0, "January spend"
+        integration_client,
+        account_id,
+        category_id,
+        "2024-01-05",
+        -20.0,
+        "January spend",
     )
     await _create_transaction(
-        integration_client, account_id, category_id, "2024-02-10", -100.0, "February spend"
+        integration_client,
+        account_id,
+        category_id,
+        "2024-02-10",
+        -100.0,
+        "February spend",
     )
 
-    march_cat = await _summary_for_category(integration_client, "2024-03-01", category_id)
+    march_cat = await _summary_for_category(
+        integration_client, "2024-03-01", category_id
+    )
     assert march_cat["totals"]["carryover"] == 30.0
 
     await _create_transaction(
@@ -137,7 +165,12 @@ async def test_budget_period_settings_change_clears_carryover_snapshots(
     await _enable_rollover(integration_client, category_id)
     await _create_budget(integration_client, "2024-01-01", 100.0, category_id)
     await _create_transaction(
-        integration_client, account_id, category_id, "2024-01-05", -20.0, "January spend"
+        integration_client,
+        account_id,
+        category_id,
+        "2024-01-05",
+        -20.0,
+        "January spend",
     )
 
     await _summary_for_category(integration_client, "2024-02-01", category_id)

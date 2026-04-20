@@ -291,8 +291,8 @@ async def update_budget(
     audit: AuditContextDependency,
     user: UserOut = Depends(verified_user),
 ):
-    from src.budget_allocation.periods import get_period_boundaries
     from src.budget_allocation import service
+    from src.budget_allocation.periods import get_period_boundaries
 
     budget = await service.update_budget_by_id(budget_id, data.budgeted, uow)
 

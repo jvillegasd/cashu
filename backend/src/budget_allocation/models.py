@@ -2,10 +2,8 @@
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime
 from typing import TYPE_CHECKING
-
-from datetime import datetime
 
 from sqlalchemy import (
     Date,
