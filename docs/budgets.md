@@ -6,7 +6,7 @@ Complete reference for the Cashu budget allocation, tracking, and period managem
 
 The budget system lets users allocate funds across expense categories per period, track spending against allocations, and manage unused balances via rollover. It supports flexible period types (monthly, quarterly, weekly, biweekly, or custom day intervals) and adapts all calculations to the user's configured cycle.
 
-**Core principle**: Only `budgeted` amounts are stored. `activity` (transaction sums), `available` (budgeted + activity + carryover), and `carryover` (accumulated balance from prior periods) are always computed on-the-fly.
+**Core principle**: `budgeted` remains the only user-authored budget amount stored per period. `activity` is still derived from transactions, `available` is still assembled at read time, and rollover is now backed by a derived `budget_carryover` snapshot cache so summary reads do not have to replay full history every time.
 
 ---
 
@@ -44,12 +44,14 @@ erDiagram
     USER_SETTING ||--|| AUTH_USER : "per user"
     AUTH_USER ||--o{ TENANT : "member of"
     TENANT ||--o{ BUDGET : owns
+    TENANT ||--o{ BUDGET_CARRYOVER : owns
     TENANT ||--o{ CATEGORY : owns
     TENANT ||--o{ CATEGORY_GROUP : owns
     TENANT ||--o{ TRANSACTION : owns
 
     CATEGORY_GROUP ||--o{ CATEGORY : groups
     CATEGORY ||--o{ BUDGET : "one per period"
+    CATEGORY ||--o{ BUDGET_CARRYOVER : "one per closed period"
     CATEGORY ||--o{ TRANSACTION : "activity source"
 
     BUDGET {
@@ -59,6 +61,15 @@ erDiagram
         int category_id FK
         int tenant_id FK
         timestamp deleted_at "soft delete"
+    }
+    BUDGET_CARRYOVER {
+        bigint id PK
+        date period_start
+        numeric accumulated
+        timestamptz computed_at
+        int category_id FK
+        int tenant_id FK
+        timestamp deleted_at "derived cache row"
     }
     CATEGORY {
         bigint id PK
@@ -122,6 +133,22 @@ One record per category per period per tenant.
 
 **Unique constraint**: `(month, category_id, tenant_id)` — one budget per category per period.
 
+### Budget Carryover Table
+
+Derived snapshot table used to cache rollover state.
+
+| Column | Type | Description |
+|--------|------|-------------|
+| `id` | BIGINT PK | Auto-increment |
+| `period_start` | DATE | Closed period this snapshot represents |
+| `accumulated` | NUMERIC(19,4) | Category ending balance at the end of the period |
+| `computed_at` | TIMESTAMPTZ | Last recompute timestamp |
+| `category_id` | INT FK | References `category.id` |
+| `tenant_id` | INT FK | Tenant isolation |
+| `deleted_at` | TIMESTAMP | Present via base model, but rows are invalidated with hard delete |
+
+**Unique constraint**: `(tenant_id, category_id, period_start)` — one snapshot per category per closed period.
+
 ### Computed Fields (Never Stored)
 
 | Field | Formula | Source |
@@ -130,7 +157,7 @@ One record per category per period per tenant.
 | `recurring_activity` | Transactions where `recurrent_id IS NOT NULL` | Transaction split query |
 | `other_activity` | Transactions where `recurrent_id IS NULL` | Transaction split query |
 | `available` | `budgeted + activity + carryover` | Computed in service/frontend |
-| `carryover` | Accumulated available from prior periods | `_compute_carryover_for_categories` |
+| `carryover` | Latest prior accumulated ending balance for rollover categories | Snapshot-backed `_compute_carryover_for_categories` |
 
 ### Related Settings (on `user_setting` table)
 
@@ -262,11 +289,18 @@ Categories can carry unused budget forward to the next period. Rollover is confi
    - `same_category` — Surplus/deficit stays on the category (envelope budgeting)
    - `general_pool` — Surplus returns to the shared "Remaining to Assign" pool
 
-2. **Rollover Start Month**: The date from which rollover tracking begins. Carryover is computed by walking forward from this date through each period, accumulating `budgeted + activity + previous_carryover`.
+2. **Rollover Start Month**: The date from which rollover tracking begins. Carryover into period `P` is the ending balance of the immediately previous eligible period, and that ending balance is cumulative because each snapshot already includes prior rollover history.
 
 ### Carryover Computation
 
-The carryover into period `P` is the accumulated available balance across every historical period from `rollover_start_month` up to (but not including) `P`. The walker runs once per summary request and handles all rollover categories in the tenant together.
+Cashu now uses a cache-first snapshot model:
+
+1. Snap each category's `rollover_start_month` to a real period boundary.
+2. Look up the latest `budget_carryover` row with `period_start < requested_period_start`.
+3. If that row is the immediately previous period, use its `accumulated` value directly as the carryover into the requested period.
+4. If snapshots are missing, walk only the missing gap, persist new snapshots, and return the last accumulated balance.
+
+The arithmetic is unchanged from the original walker; only the storage and read path changed. See [`rollover.md`](rollover.md) for the dedicated rollover reference.
 
 ```mermaid
 flowchart TD
@@ -274,12 +308,13 @@ flowchart TD
     B --> C{Filter rollover candidates}
     C -->|rollover_type != NONE<br/>AND rollover_start_month &lt; P<br/>AND not is_income| D[Snap each start_month<br/>to its period boundary]
     C -->|otherwise| X[skip — contributes 0]
-    D --> E[earliest_start = min of snapped starts]
-    E --> F[Build period list<br/>walking forward from earliest_start<br/>while cursor_start &lt; P]
-    F --> G[Batch fetch budgeted_by_period<br/>and activity_by_period for every<br/>period in the list]
-    G --> H[For each rollover category:<br/>accumulated = 0]
-    H --> I[for period in periods:<br/>if period &lt; cat.rollover_start: skip<br/>available = budgeted + activity + accumulated<br/>accumulated = available]
-    I --> J[carryover_of_cat = accumulated]
+    D --> E[Fetch latest snapshot<br/>period_start &lt; P]
+    E --> F{Snapshot for<br/>immediately previous period?}
+    F -->|yes| J[carryover_of_cat = snapshot.accumulated]
+    F -->|no| G[Walk only the missing gap]
+    G --> H[Batch fetch budgeted/activity<br/>for the gap periods]
+    H --> I[Upsert new snapshots]
+    I --> J[carryover_of_cat = final accumulated]
     J --> K{rollover_type?}
     K -->|SAME_CATEGORY| L[displayed on category row<br/>available = budgeted + activity + carryover]
     K -->|GENERAL_POOL| M[aggregated into<br/>general_pool_carryover<br/>carryover on category = 0]
@@ -288,7 +323,7 @@ flowchart TD
     X --> Z
 ```
 
-**Accumulation formula** (the core of the walker):
+**Accumulation formula** (used for cold rebuilds and gap fills):
 
 ```python
 for p_start, _ in periods:
@@ -298,17 +333,18 @@ for p_start, _ in periods:
     activity = activity_by_period.get(p_start, {}).get(cid, 0)
     available = budgeted + activity + accumulated
     accumulated = available
-carryover[cid] = accumulated
+snapshot[cid, p_start] = accumulated
 ```
 
 Key properties:
 
 - **Outflow-only**: Income categories are filtered out; carryover never applies to them.
-- **Strictly historical**: The walker stops when `cursor_start >= P`, so the target period's own budget and activity never feed its own carryover.
-- **Batched I/O**: Budgeted amounts and activity totals are fetched once per period across all rollover categories, so the cost is O(periods) SQL round-trips, not O(periods × categories).
-- **Two routing branches**: `SAME_CATEGORY` surfaces on the row's `available`; `GENERAL_POOL` adds to `BudgetSummaryOut.general_pool_carryover` (service.py:255-261).
+- **Strictly historical**: The target period's own budget and activity never feed its own carryover.
+- **Snapshot-backed**: Warm reads use the latest prior snapshot directly; cold reads rebuild only the missing suffix.
+- **Batched gap rebuilds**: Budgeted amounts and activity totals are fetched once per period across all rollover categories in the missing gap.
+- **Two routing branches**: `SAME_CATEGORY` surfaces on the row's `available`; `GENERAL_POOL` adds to `BudgetSummaryOut.general_pool_carryover`.
 
-Location: `backend/src/budget_allocation/service.py:58` (`_compute_carryover_for_categories`).
+Location: `backend/src/budget_allocation/service.py` (`_compute_carryover_for_categories`, `_walk_carryover_gap`), `backend/src/budget_allocation/repositories.py` (`BudgetCarryoverRepository`).
 
 ### Validation
 
@@ -454,7 +490,7 @@ sequenceDiagram
     U-->>S: (recurring_map, other_map)
 
     S->>S: _compute_carryover_for_categories(…)
-    Note over S: walker: snap starts →<br/>build periods → batch fetch →<br/>accumulate per category
+    Note over S: cache-first: latest snapshot →<br/>reuse or walk missing gap →<br/>upsert snapshots
 
     S->>S: assemble per-category totals<br/>and inflow/outflow aggregates
     S-->>R: BudgetSummaryOut
