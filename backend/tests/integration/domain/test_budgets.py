@@ -111,6 +111,32 @@ async def test_recreate_budget_after_soft_delete(integration_client, category_id
 
 
 @pytest.mark.integration
+async def test_clear_budgets_soft_deletes_rows(
+    integration_client, category_id, _test_session
+):
+    """DELETE /budgets/clear soft-deletes every row (deleted_at populated)."""
+    from sqlalchemy import select
+    from src.budget_allocation.models import Budget
+
+    create = await integration_client.post(
+        "/budgets",
+        json={
+            "month": "2024-04-01",
+            "budgeted": 200.00,
+            "category_id": category_id,
+        },
+    )
+    budget_id = create.json()["id"]
+
+    resp = await integration_client.delete("/budgets/clear?month=2024-04-01")
+    assert resp.status_code == 204
+
+    stmt = select(Budget).where(Budget.id == budget_id)
+    row = (await _test_session.execute(stmt)).scalar_one()
+    assert row.deleted_at is not None
+
+
+@pytest.mark.integration
 async def test_copy_budget(integration_client, category_id):
     """POST /budgets/copy copies budgets from source to target month."""
     # Create a budget in the source month

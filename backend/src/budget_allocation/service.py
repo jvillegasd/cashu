@@ -841,10 +841,23 @@ async def clear_budgets_for_period(
     anchor: date | None = None,
     interval: int = 1,
 ) -> int:
-    """Delete all budgets in a period and invalidate affected carryover."""
-    budgets = await uow.budgets.find_all(filters=_build_month_filter(month))
-    deleted_count = await uow.budgets.bulk_hard_delete(_build_month_filter(month))
-    for category_id in sorted({budget.category_id for budget in budgets.items}):
+    """Soft-delete all budgets in a period and invalidate affected carryover.
+
+    Honours the project-wide soft-delete rule: every ``budget`` row
+    keeps its history and audit trail via ``delete_by_id``. The loop
+    fetches every matching row (``page=-1``) so the invalidation pass
+    covers all affected categories rather than the first page.
+    """
+    from src.pagination import PaginationParams
+
+    budgets = await uow.budgets.find_all(
+        filters=_build_month_filter(month),
+        pagination=PaginationParams(page=-1),
+    )
+    category_ids = sorted({budget.category_id for budget in budgets.items})
+    for budget in budgets.items:
+        await uow.budgets.delete_by_id(budget.id)
+    for category_id in category_ids:
         await invalidate_carryover_from_period(
             uow,
             category_id,
@@ -853,7 +866,7 @@ async def clear_budgets_for_period(
             anchor=anchor,
             interval=interval,
         )
-    return deleted_count
+    return len(budgets.items)
 
 
 async def copy_budget(
