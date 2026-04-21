@@ -868,24 +868,43 @@ async def copy_budget(
 
     If overwrite is False, skips categories that already have a budget in the target month.
     If overwrite is True, updates existing budgets with the source values.
+    Only categories whose target-month budget actually changed have
+    their rollover snapshots invalidated, so repeated copies do not
+    throw away warm carryover rows for untouched categories.
     """
+    from src.pagination import PaginationParams
+
+    source_ids = set(
+        (await uow.budgets.get_budgeted_by_category(data.source_month)).keys()
+    )
+    target_ids_before = set(
+        (await uow.budgets.get_budgeted_by_category(data.target_month)).keys()
+    )
+
     await uow.budgets.bulk_copy_from_month(
         source_month=data.source_month,
         target_month=data.target_month,
         overwrite=data.overwrite,
     )
 
-    # Return the target month budgets for API response
-    result = await uow.budgets.find_all(
-        filters=_build_month_filter(data.target_month), sort_by="category_id"
-    )
-    for budget in result.items:
+    if data.overwrite:
+        affected_ids = source_ids
+    else:
+        affected_ids = source_ids - target_ids_before
+
+    for category_id in sorted(affected_ids):
         await invalidate_carryover_from_period(
             uow,
-            budget.category_id,
+            category_id,
             data.target_month,
             period_type=period_type,
             anchor=anchor,
             interval=interval,
         )
+
+    result = await uow.budgets.find_all(
+        filters=_build_month_filter(data.target_month),
+        sort_by="category_id",
+        pagination=PaginationParams(page=-1),
+    )
     return result.items
