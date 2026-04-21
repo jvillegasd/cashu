@@ -15,6 +15,7 @@ from sqlalchemy import (
     UniqueConstraint,
     func,
 )
+from sqlalchemy import text as sa_text  # noqa: I001
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from src.tenant.models import TenantableBase
 
@@ -27,8 +28,13 @@ class Budget(TenantableBase):
 
     __tablename__ = "budget"
     __table_args__ = (
-        UniqueConstraint(
-            "month", "category_id", "tenant_id", name="uq_budget_month_category_tenant"
+        Index(
+            "uq_budget_month_category_tenant_active",
+            "month",
+            "category_id",
+            "tenant_id",
+            unique=True,
+            postgresql_where=sa_text("deleted_at IS NULL"),
         ),
         Index("ix_budget_tenant_month", "tenant_id", "month"),
     )

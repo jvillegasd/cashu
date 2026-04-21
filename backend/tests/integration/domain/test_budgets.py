@@ -79,6 +79,38 @@ async def test_delete_budget(integration_client, category_id):
 
 
 @pytest.mark.integration
+async def test_recreate_budget_after_soft_delete(integration_client, category_id):
+    """Soft-deleting a budget must not block re-creating the same
+    (month, category, tenant) slot. The unique index is partial on
+    deleted_at IS NULL, so soft-deleted rows no longer collide."""
+    create_a = await integration_client.post(
+        "/budgets",
+        json={
+            "month": "2024-05-01",
+            "budgeted": 300.00,
+            "category_id": category_id,
+        },
+    )
+    assert create_a.status_code == 201
+    budget_id = create_a.json()["id"]
+
+    delete_resp = await integration_client.delete(f"/budgets/{budget_id}")
+    assert delete_resp.status_code == 204
+
+    create_b = await integration_client.post(
+        "/budgets",
+        json={
+            "month": "2024-05-01",
+            "budgeted": 400.00,
+            "category_id": category_id,
+        },
+    )
+    assert create_b.status_code == 201
+    assert create_b.json()["id"] != budget_id
+    assert create_b.json()["budgeted"] == 400.00
+
+
+@pytest.mark.integration
 async def test_copy_budget(integration_client, category_id):
     """POST /budgets/copy copies budgets from source to target month."""
     # Create a budget in the source month
