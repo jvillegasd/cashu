@@ -189,6 +189,23 @@ class BudgetCarryoverRepository(TenantableRepository[BudgetCarryover]):
         await self._session.flush()
         return result.rowcount  # type: ignore[attr-defined, no-any-return]
 
+    async def delete_before_period(
+        self, category_id: int, before_period_start: date
+    ) -> int:
+        """Delete snapshots strictly before ``before_period_start``.
+
+        Used during rebuild to drop stale rows that fell behind the
+        category's current ``rollover_start_month``.
+        """
+        stmt = delete(BudgetCarryover).where(
+            BudgetCarryover.tenant_id == self._tenant_id,
+            BudgetCarryover.category_id == category_id,
+            BudgetCarryover.period_start < before_period_start,
+        )
+        result = await self._session.execute(stmt)
+        await self._session.flush()
+        return result.rowcount  # type: ignore[attr-defined, no-any-return]
+
     async def delete_all_for_category(self, category_id: int) -> int:
         stmt = delete(BudgetCarryover).where(
             BudgetCarryover.tenant_id == self._tenant_id,

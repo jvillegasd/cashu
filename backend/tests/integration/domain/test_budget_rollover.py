@@ -204,6 +204,49 @@ async def test_copy_budget_preserves_snapshots_for_untouched_categories(
 
 
 @pytest.mark.integration
+async def test_stale_snapshots_before_rollover_start_are_purged_on_rebuild(
+    integration_client, _test_session, account_id, category_id, tenant_id
+):
+    """Snapshots older than the current rollover_start_month are
+    discarded on the next rebuild. Protects against latent rows
+    left over from historical state or partial invalidation."""
+    await _enable_rollover(integration_client, category_id)
+    resp = await integration_client.put(
+        f"/categories/{category_id}",
+        json={"rollover_start_month": "2024-03-01"},
+    )
+    assert resp.status_code == 200
+
+    stale = BudgetCarryover(
+        tenant_id=tenant_id,
+        category_id=category_id,
+        period_start=date(2024, 1, 1),
+        accumulated=999.0,
+    )
+    _test_session.add(stale)
+    await _test_session.flush()
+
+    await _create_budget(integration_client, "2024-03-01", 100.0, category_id)
+    await _summary_for_category(integration_client, "2024-04-01", category_id)
+
+    stale_row = await _test_session.scalar(
+        select(BudgetCarryover).where(
+            BudgetCarryover.category_id == category_id,
+            BudgetCarryover.period_start == date(2024, 1, 1),
+        )
+    )
+    assert stale_row is None
+
+    march_row = await _test_session.scalar(
+        select(BudgetCarryover).where(
+            BudgetCarryover.category_id == category_id,
+            BudgetCarryover.period_start == date(2024, 3, 1),
+        )
+    )
+    assert march_row is not None
+
+
+@pytest.mark.integration
 async def test_budget_period_settings_change_clears_carryover_snapshots(
     integration_client, _test_session, account_id, category_id
 ):
