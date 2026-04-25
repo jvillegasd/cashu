@@ -751,7 +751,7 @@ async def get_budget_suggestions(
         previous_activity=prev_activity,
         average_activity_3m=average_activity_3m,
         recurring_total=recurring_total,
-        left_to_budget=max(left_to_budget, 0),
+        left_to_budget=left_to_budget,
     )
 
 
