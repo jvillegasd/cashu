@@ -254,6 +254,8 @@ async def _compute_carryover_for_categories(
         latest = await uow.carryovers.latest_before(cid, month)
         cat_start = snapped_starts[cid]
         if latest is None or latest.period_start < cat_start:
+            if latest is not None:
+                await uow.carryovers.delete_before_period(cid, cat_start)
             locked_gap_specs.append(
                 {"category_id": cid, "gap_start": cat_start, "accumulated": 0.0}
             )
