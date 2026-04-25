@@ -159,6 +159,51 @@ async def test_backdated_transaction_rebuilds_future_rollover_snapshots(
 
 
 @pytest.mark.integration
+async def test_copy_budget_preserves_snapshots_for_untouched_categories(
+    integration_client, _test_session, account_id, category_id
+):
+    """Copy with overwrite=False must not invalidate categories whose
+    target-month budget existed before the copy (they were skipped by
+    the bulk-copy statement, so their downstream snapshots are still
+    valid)."""
+    await _enable_rollover(integration_client, category_id)
+    for month_str in ("2024-01-01", "2024-02-01", "2024-03-01", "2024-04-01"):
+        await _create_budget(integration_client, month_str, 100.0, category_id)
+    await _create_transaction(
+        integration_client,
+        account_id,
+        category_id,
+        "2024-01-05",
+        -10.0,
+        "January spend",
+    )
+
+    await _summary_for_category(integration_client, "2024-05-01", category_id)
+    snapshots_before = await _test_session.scalar(
+        select(func.count()).select_from(BudgetCarryover)
+    )
+    assert snapshots_before == 4
+
+    resp = await integration_client.post(
+        "/budgets/copy",
+        json={
+            "source_month": "2024-02-01",
+            "target_month": "2024-04-01",
+            "overwrite": False,
+        },
+    )
+    assert resp.status_code == 200
+
+    april_snapshot = await _test_session.scalar(
+        select(BudgetCarryover).where(
+            BudgetCarryover.category_id == category_id,
+            BudgetCarryover.period_start == date(2024, 4, 1),
+        )
+    )
+    assert april_snapshot is not None
+
+
+@pytest.mark.integration
 async def test_budget_period_settings_change_clears_carryover_snapshots(
     integration_client, _test_session, account_id, category_id
 ):
