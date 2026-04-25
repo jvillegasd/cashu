@@ -29,6 +29,7 @@ from src.auth.repositories import (
 )
 from src.budget_allocation.repositories import (
     BudgetCarryoverRepository,
+    BudgetPoolBalanceRepository,
     BudgetRepository,
 )
 from src.category.repositories import CategoryGroupRepository, CategoryRepository
@@ -107,6 +108,7 @@ class UnitOfWork(IUnitOfWork):
         self._recurrent_payments: RecurrentPaymentRepository | None = None
         self._budgets: BudgetRepository | None = None
         self._carryovers: BudgetCarryoverRepository | None = None
+        self._budget_pool_balances: BudgetPoolBalanceRepository | None = None
         self._notifications: NotificationRepository | None = None
 
     @property
@@ -272,6 +274,18 @@ class UnitOfWork(IUnitOfWork):
                 audit_context=self._audit_context,
             )
         return self._carryovers
+
+    @property
+    def budget_pool_balances(self) -> BudgetPoolBalanceRepository:
+        if self._tenant_id is None:
+            raise TenantNotFound()
+        if self._budget_pool_balances is None:
+            self._budget_pool_balances = BudgetPoolBalanceRepository(
+                self.session,
+                self._tenant_id,
+                audit_context=self._audit_context,
+            )
+        return self._budget_pool_balances
 
     @property
     def notifications(self) -> NotificationRepository:

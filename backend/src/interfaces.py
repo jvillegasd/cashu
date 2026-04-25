@@ -19,6 +19,7 @@ from src.auth.repositories import (
 )
 from src.budget_allocation.repositories import (
     BudgetCarryoverRepository,
+    BudgetPoolBalanceRepository,
     BudgetRepository,
 )
 from src.category.repositories import CategoryGroupRepository, CategoryRepository
@@ -263,6 +264,12 @@ class IUnitOfWork(ABC):
     @abstractmethod
     def carryovers(self) -> BudgetCarryoverRepository:
         """Lazy-loaded repository for budget rollover snapshots."""
+        pass
+
+    @property
+    @abstractmethod
+    def budget_pool_balances(self) -> BudgetPoolBalanceRepository:
+        """Lazy-loaded repository for general-pool ledger snapshots."""
         pass
 
     @property
