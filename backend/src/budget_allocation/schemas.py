@@ -1,16 +1,59 @@
 """Budget allocation domain Pydantic schemas."""
 
 from datetime import date
-from typing import Optional
+from typing import Any, Optional
 
-from pydantic import Field
+from pydantic import Field, ValidationInfo, model_validator
+from pydantic_core import PydanticCustomError
+from src.budget_allocation.periods import get_period_boundaries
 from src.schemas import Schema, UTCDatetime
+
+
+def _expected_period_boundary(value: date, ctx: dict[str, Any]) -> date | None:
+    """Return the period start for ``value`` per the user's config.
+
+    Returns ``None`` when no usable context is present so the validator
+    can stay a no-op during FastAPI's initial body parse — the route's
+    dependency re-validates with full context before the handler runs.
+    """
+    period_type = ctx.get("period_type")
+    if period_type is None:
+        return None
+    anchor = ctx.get("anchor")
+    interval = ctx.get("interval", 1) or 1
+    snapped, _ = get_period_boundaries(value, period_type, anchor, interval)
+    return snapped
+
+
+def _enforce_period_boundary(field_name: str, value: date, ctx: dict[str, Any]) -> None:
+    expected = _expected_period_boundary(value, ctx)
+    if expected is None or expected == value:
+        return
+    raise PydanticCustomError(
+        "period_boundary",
+        "{field} {value} does not match the user's period boundary "
+        "(expected {expected})",
+        {
+            "field": field_name,
+            "value": value.isoformat(),
+            "expected": expected.isoformat(),
+        },
+    )
 
 
 class BudgetCreateIn(Schema):
     month: date
     budgeted: float = 0
     category_id: int
+
+    @model_validator(mode="after")
+    def _month_must_match_period_boundary(
+        self, info: ValidationInfo
+    ) -> "BudgetCreateIn":
+        ctx = info.context or {}
+        if ctx:
+            _enforce_period_boundary("month", self.month, ctx)
+        return self
 
 
 class BudgetUpdateIn(Schema):
@@ -21,6 +64,16 @@ class BudgetCopyIn(Schema):
     source_month: date
     target_month: date
     overwrite: bool = False
+
+    @model_validator(mode="after")
+    def _months_must_match_period_boundary(
+        self, info: ValidationInfo
+    ) -> "BudgetCopyIn":
+        ctx = info.context or {}
+        if ctx:
+            _enforce_period_boundary("source_month", self.source_month, ctx)
+            _enforce_period_boundary("target_month", self.target_month, ctx)
+        return self
 
 
 class BudgetSummaryTotals(Schema):
@@ -81,6 +134,13 @@ class BudgetMoveIn(Schema):
     from_category_id: int
     to_category_id: int
     amount: float = Field(gt=0, description="Amount to move (must be positive)")
+
+    @model_validator(mode="after")
+    def _month_must_match_period_boundary(self, info: ValidationInfo) -> "BudgetMoveIn":
+        ctx = info.context or {}
+        if ctx:
+            _enforce_period_boundary("month", self.month, ctx)
+        return self
 
 
 class BudgetMoveOut(Schema):

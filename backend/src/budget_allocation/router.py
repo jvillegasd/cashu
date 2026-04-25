@@ -34,6 +34,10 @@ from src.schemas import QueryFilter
 
 from .dependencies import (
     BudgetFilterSet,
+    parsed_budget_clear_month,
+    parsed_budget_copy,
+    parsed_budget_create,
+    parsed_budget_move,
     require_create_budget,
     require_delete_budget,
     require_read_budget,
@@ -233,9 +237,9 @@ async def budget_suggestions(
     dependencies=[require_create_budget],
 )
 async def create_budget(
-    data: BudgetCreateIn,
     uow: TenantableUnitOfWorkDependency,
     audit: AuditContextDependency,
+    data: BudgetCreateIn = Depends(parsed_budget_create),
     user: UserOut = Depends(verified_user),
 ):
     from src.budget_allocation import service
@@ -344,9 +348,9 @@ async def update_budget(
     dependencies=[require_update_budget],
 )
 async def move_budget_endpoint(
-    data: BudgetMoveIn,
     uow: TenantableUnitOfWorkDependency,
     audit: AuditContextDependency,
+    data: BudgetMoveIn = Depends(parsed_budget_move),
     user: UserOut = Depends(verified_user),
 ):
     """Move available budget from one category to another."""
@@ -410,9 +414,9 @@ async def move_budget_endpoint(
     dependencies=[require_create_budget],
 )
 async def copy_budget(
-    data: BudgetCopyIn,
     uow: TenantableUnitOfWorkDependency,
     audit: AuditContextDependency,
+    data: BudgetCopyIn = Depends(parsed_budget_copy),
     user: UserOut = Depends(verified_user),
 ):
     from src.budget_allocation import service
@@ -449,7 +453,7 @@ async def copy_budget(
 async def clear_budgets(
     uow: TenantableUnitOfWorkDependency,
     audit: AuditContextDependency,
-    month: date = Query(..., description="Month to clear (yyyy-MM-dd)"),
+    month: date = Depends(parsed_budget_clear_month),
     user: UserOut = Depends(verified_user),
 ):
     """Delete all budgets for a given month."""
