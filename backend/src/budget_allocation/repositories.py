@@ -105,13 +105,18 @@ class BudgetRepository(TenantableRepository[Budget]):
         )
 
         conflict_columns = ["month", "category_id", "tenant_id"]
+        index_where = Budget.deleted_at.is_(None)
         if overwrite:
             stmt = stmt.on_conflict_do_update(
                 index_elements=conflict_columns,
+                index_where=index_where,
                 set_={"budgeted": stmt.excluded.budgeted},
             )
         else:
-            stmt = stmt.on_conflict_do_nothing(index_elements=conflict_columns)
+            stmt = stmt.on_conflict_do_nothing(
+                index_elements=conflict_columns,
+                index_where=index_where,
+            )
 
         result = await self._session.execute(stmt)
         await self._session.flush()
