@@ -2,7 +2,8 @@ from datetime import date
 
 import pytest
 from sqlalchemy import func, select
-from src.budget_allocation.models import BudgetCarryover
+from src.budget_allocation.models import BudgetCarryover, BudgetPoolBalance
+from src.category.models import Category
 
 
 async def _enable_rollover(integration_client, category_id: int) -> None:
@@ -14,6 +15,23 @@ async def _enable_rollover(integration_client, category_id: int) -> None:
         },
     )
     assert resp.status_code == 200
+
+
+async def _enable_general_pool(integration_client, category_id: int) -> None:
+    resp = await integration_client.put(
+        f"/categories/{category_id}",
+        json={
+            "rollover_type": "general_pool",
+            "rollover_start_month": "2024-01-01",
+        },
+    )
+    assert resp.status_code == 200
+
+
+async def _general_pool_for_month(integration_client, month: str) -> float:
+    resp = await integration_client.get(f"/budgets/summary?month={month}")
+    assert resp.status_code == 200
+    return float(resp.json()["general_pool_carryover"])
 
 
 async def _create_budget(
@@ -281,3 +299,110 @@ async def test_budget_period_settings_change_clears_carryover_snapshots(
         select(func.count()).select_from(BudgetCarryover)
     )
     assert snapshot_count_after == 0
+
+
+@pytest.mark.integration
+async def test_general_pool_persists_when_unassigned(
+    integration_client, _test_session, category_id, category_group_id, tenant_id
+):
+    """Pool deposits roll forward across periods until withdrawn."""
+    await _enable_general_pool(integration_client, category_id)
+    await _create_budget(integration_client, "2024-01-01", 100.0, category_id)
+
+    february_pool = await _general_pool_for_month(integration_client, "2024-02-01")
+    assert february_pool == 100.0
+
+    march_pool = await _general_pool_for_month(integration_client, "2024-03-01")
+    assert march_pool == 100.0
+
+    feb_snapshot = await _test_session.scalar(
+        select(BudgetPoolBalance).where(
+            BudgetPoolBalance.tenant_id == tenant_id,
+            BudgetPoolBalance.period_start == date(2024, 2, 1),
+        )
+    )
+    assert feb_snapshot is not None
+    assert float(feb_snapshot.deposits) == 100.0
+    assert float(feb_snapshot.withdrawals) == 0.0
+    assert float(feb_snapshot.carryover_out) == 100.0
+
+
+@pytest.mark.integration
+async def test_general_pool_drained_when_assigned_to_other_category(
+    integration_client, _test_session, category_id, category_group_id, tenant_id
+):
+    """Once a pool deposit is assigned to another category, it cannot be re-spent."""
+    await _enable_general_pool(integration_client, category_id)
+    await _create_budget(integration_client, "2024-01-01", 100.0, category_id)
+
+    other_cat = Category(
+        name="Groceries",
+        description="Pool draw target",
+        treat_as_income=False,
+        hidden=False,
+        category_group_id=category_group_id,
+        tenant_id=tenant_id,
+    )
+    _test_session.add(other_cat)
+    await _test_session.flush()
+
+    february_pool_before = await _general_pool_for_month(
+        integration_client, "2024-02-01"
+    )
+    assert february_pool_before == 100.0
+
+    await _create_budget(integration_client, "2024-02-01", 80.0, other_cat.id)
+
+    february_pool_after = await _general_pool_for_month(
+        integration_client, "2024-02-01"
+    )
+    assert february_pool_after == 100.0
+
+    march_pool = await _general_pool_for_month(integration_client, "2024-03-01")
+    assert march_pool == 20.0
+
+    feb_snapshot = await _test_session.scalar(
+        select(BudgetPoolBalance).where(
+            BudgetPoolBalance.tenant_id == tenant_id,
+            BudgetPoolBalance.period_start == date(2024, 2, 1),
+        )
+    )
+    assert feb_snapshot is not None
+    assert float(feb_snapshot.deposits) == 100.0
+    assert float(feb_snapshot.withdrawals) == 80.0
+    assert float(feb_snapshot.carryover_out) == 20.0
+
+
+@pytest.mark.integration
+async def test_general_pool_invalidated_when_source_budget_changes(
+    integration_client, _test_session, category_id, tenant_id
+):
+    """Editing a general-pool source's prior budget rebuilds the pool ledger."""
+    await _enable_general_pool(integration_client, category_id)
+    await _create_budget(integration_client, "2024-01-01", 100.0, category_id)
+
+    february_pool = await _general_pool_for_month(integration_client, "2024-02-01")
+    assert february_pool == 100.0
+
+    feb_snapshot = await _test_session.scalar(
+        select(BudgetPoolBalance).where(
+            BudgetPoolBalance.tenant_id == tenant_id,
+            BudgetPoolBalance.period_start == date(2024, 2, 1),
+        )
+    )
+    assert feb_snapshot is not None
+
+    await _create_budget(integration_client, "2024-01-01", 40.0, category_id)
+
+    feb_snapshot_after = await _test_session.scalar(
+        select(BudgetPoolBalance).where(
+            BudgetPoolBalance.tenant_id == tenant_id,
+            BudgetPoolBalance.period_start == date(2024, 2, 1),
+        )
+    )
+    assert feb_snapshot_after is None
+
+    february_pool_rebuilt = await _general_pool_for_month(
+        integration_client, "2024-02-01"
+    )
+    assert february_pool_rebuilt == 40.0

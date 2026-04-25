@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, Optional
 from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
-from src.budget_allocation.models import Budget, BudgetCarryover
+from src.budget_allocation.models import Budget, BudgetCarryover, BudgetPoolBalance
 from src.constants import BRACKET_OPERATORS
 from src.schemas import QueryFilter
 from src.tenant.repositories import TenantableRepository
@@ -230,6 +230,104 @@ class BudgetCarryoverRepository(TenantableRepository[BudgetCarryover]):
     async def delete_all_for_tenant(self) -> int:
         stmt = delete(BudgetCarryover).where(
             BudgetCarryover.tenant_id == self._tenant_id
+        )
+        result = await self._session.execute(stmt)
+        await self._session.flush()
+        return result.rowcount  # type: ignore[attr-defined, no-any-return]
+
+    async def sum_accumulated_for_categories_at_period(
+        self, category_ids: list[int], period_start: date
+    ) -> float:
+        """Return ``SUM(accumulated)`` for given categories at a single period."""
+        if not category_ids:
+            return 0.0
+        stmt = select(func.coalesce(func.sum(BudgetCarryover.accumulated), 0)).where(
+            BudgetCarryover.tenant_id == self._tenant_id,
+            BudgetCarryover.category_id.in_(category_ids),
+            BudgetCarryover.period_start == period_start,
+            BudgetCarryover.deleted_at.is_(None),
+        )
+        result = await self._session.execute(stmt)
+        return float(result.scalar() or 0)
+
+
+class BudgetPoolBalanceRepository(TenantableRepository[BudgetPoolBalance]):
+    """Repository for tenant-wide general-pool ledger snapshots."""
+
+    __audit_skip__ = True
+
+    def __init__(
+        self,
+        session: AsyncSession,
+        tenant_id: int,
+        audit_context: "AuditContext | None" = None,
+    ):
+        super().__init__(
+            BudgetPoolBalance, session, tenant_id, audit_context=audit_context
+        )
+
+    async def latest_before(
+        self, target_period_start: date
+    ) -> Optional[BudgetPoolBalance]:
+        stmt = (
+            select(BudgetPoolBalance)
+            .where(
+                BudgetPoolBalance.tenant_id == self._tenant_id,
+                BudgetPoolBalance.period_start < target_period_start,
+                BudgetPoolBalance.deleted_at.is_(None),
+            )
+            .order_by(BudgetPoolBalance.period_start.desc())
+            .limit(1)
+        )
+        result = await self._session.execute(stmt)
+        return result.scalar_one_or_none()
+
+    async def find_for_period(self, period_start: date) -> Optional[BudgetPoolBalance]:
+        stmt = select(BudgetPoolBalance).where(
+            BudgetPoolBalance.tenant_id == self._tenant_id,
+            BudgetPoolBalance.period_start == period_start,
+            BudgetPoolBalance.deleted_at.is_(None),
+        )
+        result = await self._session.execute(stmt)
+        return result.scalar_one_or_none()
+
+    async def bulk_upsert(self, rows: list[dict[str, object]]) -> None:
+        if not rows:
+            return
+
+        tenant_rows = []
+        for row in rows:
+            tenant_row = dict(row)
+            tenant_row["tenant_id"] = self._tenant_id
+            tenant_rows.append(tenant_row)
+
+        stmt = pg_insert(BudgetPoolBalance).values(tenant_rows)
+        stmt = stmt.on_conflict_do_update(
+            index_elements=["tenant_id", "period_start"],
+            set_={
+                "deposits": stmt.excluded.deposits,
+                "withdrawals": stmt.excluded.withdrawals,
+                "carryover_in": stmt.excluded.carryover_in,
+                "carryover_out": stmt.excluded.carryover_out,
+                "computed_at": func.now(),
+                "deleted_at": None,
+            },
+        )
+        await self._session.execute(stmt)
+        await self._session.flush()
+
+    async def delete_from_period(self, from_period_start: date) -> int:
+        stmt = delete(BudgetPoolBalance).where(
+            BudgetPoolBalance.tenant_id == self._tenant_id,
+            BudgetPoolBalance.period_start >= from_period_start,
+        )
+        result = await self._session.execute(stmt)
+        await self._session.flush()
+        return result.rowcount  # type: ignore[attr-defined, no-any-return]
+
+    async def delete_all_for_tenant(self) -> int:
+        stmt = delete(BudgetPoolBalance).where(
+            BudgetPoolBalance.tenant_id == self._tenant_id
         )
         result = await self._session.execute(stmt)
         await self._session.flush()

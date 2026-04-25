@@ -77,19 +77,27 @@ async def invalidate_carryover_from_period(
     anchor: date | None = None,
     interval: int = 1,
 ) -> None:
-    """Delete derived carryover snapshots from the affected period onward."""
+    """Delete derived carryover and pool ledger snapshots from the period onward.
+
+    Any budget write in period P invalidates carryover snapshots for the
+    affected category from P onward. The pool ledger depends on those
+    snapshots (deposits) and on aggregate inflow/outflow for P, so it
+    must be invalidated for the same period range.
+    """
     from_period, _ = get_period_boundaries(from_date, period_type, anchor, interval)
     await uow.carryovers.delete_from_period(category_id, from_period)
+    await uow.budget_pool_balances.delete_from_period(from_period)
 
 
 async def invalidate_carryover_for_categories(
     uow: IUnitOfWork, category_ids: Iterable[int]
 ) -> None:
-    """Delete all carryover snapshots for a category set."""
+    """Delete all carryover snapshots for a category set; clear pool ledger too."""
     unique_ids = sorted(set(category_ids))
     if not unique_ids:
         return
     await uow.carryovers.delete_all_for_categories(unique_ids)
+    await uow.budget_pool_balances.delete_all_for_tenant()
 
 
 def _next_period_start(
@@ -100,6 +108,18 @@ def _next_period_start(
 ) -> date:
     next_start, _ = get_adjacent_period(current_start, 1, period_type, anchor, interval)
     return next_start
+
+
+def _previous_period_start(
+    current_start: date,
+    period_type: str,
+    anchor: date | None,
+    interval: int,
+) -> date:
+    prev_start, _ = get_adjacent_period(
+        current_start, -1, period_type, anchor, interval
+    )
+    return prev_start
 
 
 def _build_periods(
@@ -158,13 +178,20 @@ async def _walk_carryover_gap(
         cid = spec["category_id"]
         gap_start = spec["gap_start"]
         accumulated = float(spec["accumulated"])
+        rollover_type = spec.get("rollover_type", RolloverType.SAME_CATEGORY)
 
         for p_start, _ in periods:
             if p_start < gap_start:
                 continue
             budgeted = budgeted_by_period.get(p_start, {}).get(cid, 0.0)
             activity = activity_by_period.get(p_start, {}).get(cid, 0.0)
-            accumulated = budgeted + activity + accumulated
+            if rollover_type == RolloverType.GENERAL_POOL:
+                # Reset semantics: each period stands alone — leftover is
+                # deposited into the pool ledger at period close, not
+                # chained on the category's snapshot.
+                accumulated = budgeted + activity
+            else:
+                accumulated = budgeted + activity + accumulated
             rows_to_upsert.append(
                 {
                     "category_id": cid,
@@ -211,10 +238,14 @@ async def _compute_carryover_for_categories(
         return {}
 
     snapped_starts: dict[int, date] = {}
+    rollover_types: dict[int, str] = {}
     for c in rollover_cats:
         raw_start = c["rollover_start_month"]
         p_start, _ = get_period_boundaries(raw_start, period_type, anchor, interval)
         snapped_starts[c["category_id"]] = p_start
+        rollover_types[c["category_id"]] = c.get(
+            "rollover_type", RolloverType.SAME_CATEGORY
+        )
 
     carryover: dict[int, float] = {}
     provisional_gap_specs: list[dict[str, Any]] = []
@@ -224,7 +255,12 @@ async def _compute_carryover_for_categories(
         latest = await uow.carryovers.latest_before(cid, month)
         if latest is None or latest.period_start < cat_start:
             provisional_gap_specs.append(
-                {"category_id": cid, "gap_start": cat_start, "accumulated": 0.0}
+                {
+                    "category_id": cid,
+                    "gap_start": cat_start,
+                    "accumulated": 0.0,
+                    "rollover_type": rollover_types[cid],
+                }
             )
             continue
 
@@ -241,6 +277,7 @@ async def _compute_carryover_for_categories(
                 "category_id": cid,
                 "gap_start": next_start,
                 "accumulated": latest_accumulated,
+                "rollover_type": rollover_types[cid],
             }
         )
 
@@ -257,7 +294,12 @@ async def _compute_carryover_for_categories(
             if latest is not None:
                 await uow.carryovers.delete_before_period(cid, cat_start)
             locked_gap_specs.append(
-                {"category_id": cid, "gap_start": cat_start, "accumulated": 0.0}
+                {
+                    "category_id": cid,
+                    "gap_start": cat_start,
+                    "accumulated": 0.0,
+                    "rollover_type": rollover_types[cid],
+                }
             )
             continue
 
@@ -274,6 +316,7 @@ async def _compute_carryover_for_categories(
                 "category_id": cid,
                 "gap_start": next_start,
                 "accumulated": latest_accumulated,
+                "rollover_type": rollover_types[cid],
             }
         )
 
@@ -291,6 +334,121 @@ async def _compute_carryover_for_categories(
         )
 
     return carryover
+
+
+async def _compute_pool_balance_for_period(
+    uow: IUnitOfWork,
+    p_start: date,
+    all_categories: list[dict[str, Any]],
+    *,
+    period_type: str,
+    anchor: date | None,
+    interval: int,
+) -> tuple[float, float]:
+    """Walk and persist the general-pool ledger up through ``p_start``.
+
+    Returns ``(carryover_in, deposits)`` for ``p_start`` — the pool
+    capacity available to assign during this period. Withdrawals during
+    ``p_start`` are derived from the period's outflow vs inflow gap and
+    capped at pool capacity; the next period inherits ``carryover_out =
+    capacity - withdrawals``, enforcing "once assigned, it's gone".
+    """
+    general_pool_cats = [
+        c
+        for c in all_categories
+        if c.get("rollover_type") == RolloverType.GENERAL_POOL
+        and c.get("rollover_start_month") is not None
+        and not c.get("is_income", False)
+    ]
+    if not general_pool_cats:
+        return 0.0, 0.0
+
+    snapped_rollover_starts = [
+        get_period_boundaries(c["rollover_start_month"], period_type, anchor, interval)[
+            0
+        ]
+        for c in general_pool_cats
+    ]
+    earliest_rollover_start = min(snapped_rollover_starts)
+    pool_first_period = _next_period_start(
+        earliest_rollover_start, period_type, anchor, interval
+    )
+    if pool_first_period > p_start:
+        return 0.0, 0.0
+
+    await uow.toctou_lock(f"pool_balance:{p_start.isoformat()}")
+
+    cached = await uow.budget_pool_balances.find_for_period(p_start)
+    if cached is not None:
+        return float(cached.carryover_in), float(cached.deposits)
+
+    latest_pool = await uow.budget_pool_balances.latest_before(p_start)
+    if latest_pool is None:
+        gap_start = pool_first_period
+        carryover_in = 0.0
+    else:
+        gap_start = _next_period_start(
+            latest_pool.period_start, period_type, anchor, interval
+        )
+        carryover_in = float(latest_pool.carryover_out)
+
+    if gap_start > p_start:
+        return 0.0, 0.0
+
+    periods_to_compute: list[date] = []
+    cursor = gap_start
+    while cursor <= p_start:
+        periods_to_compute.append(cursor)
+        cursor = _next_period_start(cursor, period_type, anchor, interval)
+
+    general_pool_cat_ids = sorted({c["category_id"] for c in general_pool_cats})
+    income_cat_ids = {
+        c["category_id"] for c in all_categories if c.get("is_income", False)
+    }
+
+    rows_to_upsert: list[dict[str, object]] = []
+    result_carryover_in = 0.0
+    result_deposits = 0.0
+
+    for period in periods_to_compute:
+        prev_period = _previous_period_start(period, period_type, anchor, interval)
+        deposits = await uow.carryovers.sum_accumulated_for_categories_at_period(
+            general_pool_cat_ids, prev_period
+        )
+
+        budget_by_cat = await uow.budgets.get_budgeted_by_category(period)
+        inflow_b = sum(
+            amt for cid, amt in budget_by_cat.items() if cid in income_cat_ids
+        )
+        outflow_b = sum(
+            amt for cid, amt in budget_by_cat.items() if cid not in income_cat_ids
+        )
+
+        capacity = carryover_in + deposits
+        gap_amount = max(0.0, outflow_b - inflow_b)
+        withdrawals = min(capacity, gap_amount) if capacity > 0 else 0.0
+        carryover_out = capacity - withdrawals
+
+        rows_to_upsert.append(
+            {
+                "period_start": period,
+                "deposits": deposits,
+                "withdrawals": withdrawals,
+                "carryover_in": carryover_in,
+                "carryover_out": carryover_out,
+            }
+        )
+
+        if period == p_start:
+            result_carryover_in = carryover_in
+            result_deposits = deposits
+
+        carryover_in = carryover_out
+
+    if rows_to_upsert:
+        await uow.budget_pool_balances.bulk_upsert(rows_to_upsert)
+
+    return result_carryover_in, result_deposits
 
 
 async def get_budget_summary(
@@ -383,11 +541,26 @@ async def get_budget_summary(
         interval=interval,
     )
 
-    # 5. Build per-category summaries
+    # 5. Compute the tenant-wide pool ledger up through this period. Under
+    # Option A, the general-pool carryover surfaced to the frontend is the
+    # pool's capacity (carryover_in + deposits), not the sum of individual
+    # category accumulateds. Withdrawals during prior periods are
+    # subtracted at period close so an assignment to one category cannot
+    # be re-deposited into the pool the following period.
+    pool_carryover_in, pool_deposits = await _compute_pool_balance_for_period(
+        uow,
+        p_start,
+        all_categories,
+        period_type=period_type,
+        anchor=anchor,
+        interval=interval,
+    )
+    general_pool_carryover = pool_carryover_in + pool_deposits
+
+    # 6. Build per-category summaries
     categories: list[BudgetSummaryCategory] = []
     inflow_totals = BudgetSummaryTotals()
     outflow_totals = BudgetSummaryTotals()
-    general_pool_carryover = 0.0
 
     for cat in all_categories:
         cid = cat["category_id"]
@@ -398,14 +571,13 @@ async def get_budget_summary(
         activity = recurring_activity + other_activity
         rollover_type = cat.get("rollover_type", RolloverType.NONE)
 
-        # Compute carryover contribution
+        # Compute per-category carryover contribution. SAME_CATEGORY rolls
+        # the chained accumulated into the row; GENERAL_POOL contributes
+        # solely to the pool ledger (capacity surfaced separately).
         raw_carryover = carryover_map.get(cid, 0)
 
         if rollover_type == RolloverType.SAME_CATEGORY:
             carryover = raw_carryover
-        elif rollover_type == RolloverType.GENERAL_POOL:
-            general_pool_carryover += raw_carryover
-            carryover = 0.0
         else:
             carryover = 0.0
 
