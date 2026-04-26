@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import date
+from decimal import Decimal
 from typing import TYPE_CHECKING
 
 from sqlalchemy import delete, func, select, update
@@ -134,6 +135,23 @@ class BudgetCategoryRepository(BaseRepository[BudgetCategory]):
         result = await self._session.execute(stmt)
         return list(result.scalars().all())
 
+    async def bulk_insert_missing(self, rows: list[dict[str, object]]) -> None:
+        """Insert budget_category rows idempotently.
+
+        Skips rows where ``(budget_id, category_id)`` already maps to a
+        non-deleted row, so two concurrent materializations cannot both
+        trip the unique partial index.
+        """
+        if not rows:
+            return
+        stmt = pg_insert(BudgetCategory).values(rows)
+        stmt = stmt.on_conflict_do_nothing(
+            index_elements=["budget_id", "category_id"],
+            index_where=BudgetCategory.deleted_at.is_(None),
+        )
+        await self._session.execute(stmt)
+        await self._session.flush()
+
     async def list_by_category_ids(
         self, budget_id: int, category_ids: list[int]
     ) -> list[BudgetCategory]:
@@ -213,10 +231,16 @@ class BudgetPeriodRepository(BaseRepository[BudgetPeriod]):
     async def find_by_start(
         self, budget_id: int, period_start: date
     ) -> BudgetPeriod | None:
-        stmt = select(BudgetPeriod).where(
-            BudgetPeriod.budget_id == budget_id,
-            BudgetPeriod.period_start == period_start,
-            BudgetPeriod.deleted_at.is_(None),
+        stmt = (
+            select(BudgetPeriod)
+            .join(Budget)
+            .where(
+                BudgetPeriod.budget_id == budget_id,
+                BudgetPeriod.period_start == period_start,
+                BudgetPeriod.deleted_at.is_(None),
+                Budget.tenant_id == self._tenant_id,
+                Budget.deleted_at.is_(None),
+            )
         )
         result = await self._session.execute(stmt)
         return result.scalar_one_or_none()
@@ -224,11 +248,17 @@ class BudgetPeriodRepository(BaseRepository[BudgetPeriod]):
     async def find_covering(
         self, budget_id: int, target_date: date
     ) -> BudgetPeriod | None:
-        stmt = select(BudgetPeriod).where(
-            BudgetPeriod.budget_id == budget_id,
-            BudgetPeriod.period_start <= target_date,
-            BudgetPeriod.period_end >= target_date,
-            BudgetPeriod.deleted_at.is_(None),
+        stmt = (
+            select(BudgetPeriod)
+            .join(Budget)
+            .where(
+                BudgetPeriod.budget_id == budget_id,
+                BudgetPeriod.period_start <= target_date,
+                BudgetPeriod.period_end >= target_date,
+                BudgetPeriod.deleted_at.is_(None),
+                Budget.tenant_id == self._tenant_id,
+                Budget.deleted_at.is_(None),
+            )
         )
         result = await self._session.execute(stmt)
         return result.scalar_one_or_none()
@@ -243,6 +273,8 @@ class BudgetPeriodRepository(BaseRepository[BudgetPeriod]):
         conditions = [
             BudgetPeriod.budget_id == budget_id,
             BudgetPeriod.deleted_at.is_(None),
+            Budget.tenant_id == self._tenant_id,
+            Budget.deleted_at.is_(None),
         ]
         if start is not None:
             conditions.append(BudgetPeriod.period_end >= start)
@@ -250,6 +282,7 @@ class BudgetPeriodRepository(BaseRepository[BudgetPeriod]):
             conditions.append(BudgetPeriod.period_start <= end)
         stmt = (
             select(BudgetPeriod)
+            .join(Budget)
             .where(*conditions)
             .order_by(BudgetPeriod.period_start.asc())
         )
@@ -261,25 +294,58 @@ class BudgetPeriodRepository(BaseRepository[BudgetPeriod]):
     ) -> list[BudgetPeriod]:
         stmt = (
             select(BudgetPeriod)
+            .join(Budget)
             .where(
                 BudgetPeriod.budget_id == budget_id,
                 BudgetPeriod.period_start > period_start,
                 BudgetPeriod.deleted_at.is_(None),
+                Budget.tenant_id == self._tenant_id,
+                Budget.deleted_at.is_(None),
             )
             .order_by(BudgetPeriod.period_start.asc())
         )
         result = await self._session.execute(stmt)
         return list(result.scalars().all())
 
+    async def insert_if_missing(
+        self, budget_id: int, period_start: date, period_end: date
+    ) -> BudgetPeriod:
+        """Insert a period idempotently and return the resulting row.
+
+        Two requests racing on the same (budget_id, period_start) both get
+        the same row instead of one tripping the unique partial index.
+        """
+        stmt = (
+            pg_insert(BudgetPeriod)
+            .values(
+                budget_id=budget_id,
+                period_start=period_start,
+                period_end=period_end,
+            )
+            .on_conflict_do_nothing(
+                index_elements=["budget_id", "period_start"],
+                index_where=BudgetPeriod.deleted_at.is_(None),
+            )
+        )
+        await self._session.execute(stmt)
+        await self._session.flush()
+        period = await self.find_by_start(budget_id, period_start)
+        if period is None:
+            raise NotFound()
+        return period
+
     async def previous_period(
         self, budget_id: int, period_start: date
     ) -> BudgetPeriod | None:
         stmt = (
             select(BudgetPeriod)
+            .join(Budget)
             .where(
                 BudgetPeriod.budget_id == budget_id,
                 BudgetPeriod.period_start < period_start,
                 BudgetPeriod.deleted_at.is_(None),
+                Budget.tenant_id == self._tenant_id,
+                Budget.deleted_at.is_(None),
             )
             .order_by(BudgetPeriod.period_start.desc())
             .limit(1)
@@ -290,11 +356,14 @@ class BudgetPeriodRepository(BaseRepository[BudgetPeriod]):
     async def delete_future_empty(self, budget_id: int, from_date: date) -> int:
         empty_period_ids = (
             select(BudgetPeriod.id)
+            .join(Budget, BudgetPeriod.budget_id == Budget.id)
             .outerjoin(BudgetCategoryAllocation)
             .where(
                 BudgetPeriod.budget_id == budget_id,
                 BudgetPeriod.period_start >= from_date,
                 BudgetPeriod.deleted_at.is_(None),
+                Budget.tenant_id == self._tenant_id,
+                Budget.deleted_at.is_(None),
             )
             .group_by(BudgetPeriod.id)
             .having(
@@ -486,7 +555,7 @@ class BudgetCategoryAllocationRepository(BaseRepository[BudgetCategoryAllocation
         return {row.category_id: row.id for row in result.all()}
 
     async def increment_activity(
-        self, allocation_id: int, amount: float, *, is_recurring: bool
+        self, allocation_id: int, amount: Decimal, *, is_recurring: bool
     ) -> BudgetCategoryAllocation:
         values = {
             "activity": BudgetCategoryAllocation.activity + amount,
@@ -509,7 +578,7 @@ class BudgetCategoryAllocationRepository(BaseRepository[BudgetCategoryAllocation
     async def reset_activity_for_period(
         self,
         budget_period_id: int,
-        totals: dict[int, tuple[float, float]],
+        totals: dict[int, tuple[Decimal, Decimal]],
     ) -> None:
         stmt = (
             update(BudgetCategoryAllocation)

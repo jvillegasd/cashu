@@ -1,6 +1,7 @@
 """Budget domain Pydantic schemas."""
 
 from datetime import date
+from decimal import Decimal
 from typing import Any, Optional
 
 from pydantic import Field, ValidationInfo, field_validator, model_validator
@@ -38,7 +39,7 @@ def _enforce_period_boundary(field_name: str, value: date, ctx: dict[str, Any]) 
 
 class BudgetCreateIn(Schema):
     month: date
-    budgeted: float = 0
+    budgeted: Decimal = Decimal("0")
     category_id: int
 
     @model_validator(mode="after")
@@ -51,7 +52,7 @@ class BudgetCreateIn(Schema):
 
 
 class BudgetUpdateIn(Schema):
-    budgeted: Optional[float] = None
+    budgeted: Optional[Decimal] = None
 
 
 class BudgetCopyIn(Schema):
@@ -114,7 +115,7 @@ class BudgetMoveIn(Schema):
     month: date
     from_category_id: int
     to_category_id: int
-    amount: float = Field(gt=0, description="Amount to move")
+    amount: Decimal = Field(gt=0, description="Amount to move")
 
     @model_validator(mode="after")
     def _month_must_match_period_boundary(self, info: ValidationInfo) -> "BudgetMoveIn":

@@ -8,23 +8,24 @@ from src.budget.service import get_budget_settings
 from src.interfaces import IUnitOfWork
 from src.transaction.models import Transaction
 
+ZERO = Decimal("0")
+
 
 async def _converted_amount(
     uow: IUnitOfWork, txn: Transaction, primary_currency: str
-) -> float:
+) -> Decimal:
     amount = Decimal(str(txn.amount))
     if txn.currency == primary_currency:
-        return float(amount)
+        return amount
     if txn.exchange_rate_value is None:
-        return 0.0
+        return ZERO
     primary_rate = await uow.exchange_rates.get_rate_for_currency_date(
         primary_currency, txn.date
     )
     if primary_rate is None:
-        return 0.0
-    return float(
-        amount
-        * (Decimal(str(primary_rate.rate)) / Decimal(str(txn.exchange_rate_value)))
+        return ZERO
+    return amount * (
+        Decimal(str(primary_rate.rate)) / Decimal(str(txn.exchange_rate_value))
     )
 
 

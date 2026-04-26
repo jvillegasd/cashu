@@ -1,11 +1,17 @@
 """Budget domain business logic."""
 
 from datetime import date
-from typing import Any, Iterable, List
+from decimal import Decimal
+from typing import Any, Iterable, List, NamedTuple
 
-from fastapi import HTTPException, status
 from src.budget.carryover import propagate_carryover_forward
 from src.budget.constants import BudgetBaseIncomeMode, BudgetRolloverType
+from src.budget.exceptions import (
+    BudgetCategoryNotFound,
+    MoveBudgetIncomeCategory,
+    MoveBudgetInsufficientFunds,
+    MoveBudgetSameCategory,
+)
 from src.budget.materialization import (
     ensure_budget_categories,
     get_or_create_period,
@@ -57,11 +63,19 @@ async def get_budget_settings(uow: IUnitOfWork, user_id: int | None = None) -> B
     )
 
 
-async def get_tenant_period_config(
-    uow: IUnitOfWork,
-) -> tuple[str, date | None, int]:
+class PeriodConfig(NamedTuple):
+    period_type: str
+    anchor: date | None
+    interval: int
+
+
+async def get_tenant_period_config(uow: IUnitOfWork) -> PeriodConfig:
     budget = await get_budget_settings(uow)
-    return budget.period_type, budget.period_anchor, budget.period_interval
+    return PeriodConfig(
+        period_type=budget.period_type,
+        anchor=budget.period_anchor,
+        interval=budget.period_interval,
+    )
 
 
 async def update_budget_settings(
@@ -129,7 +143,7 @@ async def list_budget_allocations(
 async def upsert_budget(
     month: date,
     category_id: int,
-    budgeted: float,
+    budgeted: Decimal,
     uow: IUnitOfWork,
     user_id: int | None = None,
 ) -> tuple[BudgetCategoryAllocation, bool]:
@@ -164,7 +178,7 @@ async def upsert_budget(
 
 async def update_budget_by_id(
     allocation_id: int,
-    budgeted: float | None,
+    budgeted: Decimal | None,
     uow: IUnitOfWork,
 ) -> BudgetCategoryAllocation:
     allocation = await uow.budget_allocations.get_by_id(allocation_id)
@@ -184,7 +198,7 @@ async def delete_budget_by_id(
     uow: IUnitOfWork,
 ) -> BudgetCategoryAllocation:
     allocation = await uow.budget_allocations.get_by_id(allocation_id)
-    allocation.budgeted = 0
+    allocation.budgeted = Decimal("0")
     await uow.session.flush()
     await uow.session.refresh(allocation)
     await propagate_carryover_forward(
@@ -200,10 +214,11 @@ async def clear_budgets_for_period(
 ) -> int:
     _, period = await ensure_period_for_month(month, uow, user_id)
     allocations = await uow.budget_allocations.list_for_period(period.id)
+    zero = Decimal("0")
     changed = 0
     for allocation in allocations:
-        if float(allocation.budgeted) != 0:
-            allocation.budgeted = 0
+        if allocation.budgeted != zero:
+            allocation.budgeted = zero
             changed += 1
             await propagate_carryover_forward(
                 uow, allocation.budget_category_id, allocation.budget_period_id
@@ -226,12 +241,13 @@ async def copy_budget(
         allocation.budget_category_id: allocation
         for allocation in await uow.budget_allocations.list_for_period(target_period.id)
     }
+    zero = Decimal("0")
     for source_allocation in source:
         target = target_by_category.get(source_allocation.budget_category_id)
         if target is None:
             continue
-        if data.overwrite or float(target.budgeted) == 0:
-            target.budgeted = float(source_allocation.budgeted)
+        if data.overwrite or target.budgeted == zero:
+            target.budgeted = source_allocation.budgeted
             await uow.session.flush()
             await uow.session.refresh(target)
             await propagate_carryover_forward(
@@ -244,15 +260,12 @@ async def move_budget(
     month: date,
     from_category_id: int,
     to_category_id: int,
-    amount: float,
+    amount: Decimal,
     uow: IUnitOfWork,
     user_id: int | None = None,
-) -> tuple[float, float]:
+) -> tuple[Decimal, Decimal]:
     if from_category_id == to_category_id:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Source and target categories must be different.",
-        )
+        raise MoveBudgetSameCategory()
 
     await uow.toctou_lock(f"move_budget:{from_category_id}:{to_category_id}:{month}")
     budget, period = await ensure_period_for_month(month, uow, user_id)
@@ -263,15 +276,9 @@ async def move_budget(
         budget.id, to_category_id
     )
     if from_bc is None or to_bc is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Budget category not found.",
-        )
+        raise BudgetCategoryNotFound()
     if _is_income_category(from_bc.category) or _is_income_category(to_bc.category):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Move is only supported between outflow categories.",
-        )
+        raise MoveBudgetIncomeCategory()
     from_alloc = await uow.budget_allocations.find_for_period_and_category(
         period.id, from_bc.id, for_update=True
     )
@@ -280,22 +287,18 @@ async def move_budget(
     )
     if from_alloc is None or to_alloc is None:
         raise NotFound()
-    if amount > float(from_alloc.available):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=(
-                f"Source category has {float(from_alloc.available):.2f} available, "
-                f"cannot move {amount:.2f}."
-            ),
+    if amount > from_alloc.available:
+        raise MoveBudgetInsufficientFunds(
+            available=from_alloc.available, requested=amount
         )
-    from_alloc.budgeted = float(from_alloc.budgeted) - amount
-    to_alloc.budgeted = float(to_alloc.budgeted) + amount
+    from_alloc.budgeted = from_alloc.budgeted - amount
+    to_alloc.budgeted = to_alloc.budgeted + amount
     await uow.session.flush()
     await uow.session.refresh(from_alloc)
     await uow.session.refresh(to_alloc)
     await propagate_carryover_forward(uow, from_bc.id, period.id)
     await propagate_carryover_forward(uow, to_bc.id, period.id)
-    return float(from_alloc.budgeted), float(to_alloc.budgeted)
+    return from_alloc.budgeted, to_alloc.budgeted
 
 
 async def get_budget_summary(
@@ -570,8 +573,8 @@ async def reconcile_period(
     }
     totals = {
         budget_category_by_category_id[category_id]: (
-            recurring.get(category_id, 0),
-            other.get(category_id, 0),
+            Decimal(str(recurring.get(category_id, 0))),
+            Decimal(str(other.get(category_id, 0))),
         )
         for category_id in category_ids
     }

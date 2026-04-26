@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import date
+from decimal import Decimal
 from typing import TYPE_CHECKING
 
 from sqlalchemy import (
@@ -154,22 +155,22 @@ class BudgetCategoryAllocation(Base):
     budget_category_id: Mapped[int] = mapped_column(
         Integer, ForeignKey("budget_category.id", ondelete="CASCADE"), nullable=False
     )
-    budgeted: Mapped[float] = mapped_column(
+    budgeted: Mapped[Decimal] = mapped_column(
         Numeric(19, 4), nullable=False, default=0, server_default="0"
     )
-    activity: Mapped[float] = mapped_column(
+    activity: Mapped[Decimal] = mapped_column(
         Numeric(19, 4), nullable=False, default=0, server_default="0"
     )
-    recurring_activity: Mapped[float] = mapped_column(
+    recurring_activity: Mapped[Decimal] = mapped_column(
         Numeric(19, 4), nullable=False, default=0, server_default="0"
     )
-    other_activity: Mapped[float] = mapped_column(
+    other_activity: Mapped[Decimal] = mapped_column(
         Numeric(19, 4), nullable=False, default=0, server_default="0"
     )
-    carryover_in: Mapped[float] = mapped_column(
+    carryover_in: Mapped[Decimal] = mapped_column(
         Numeric(19, 4), nullable=False, default=0, server_default="0"
     )
-    available: Mapped[float] = mapped_column(
+    available: Mapped[Decimal] = mapped_column(
         Numeric(19, 4),
         Computed("budgeted + activity + carryover_in", persisted=True),
         nullable=False,
