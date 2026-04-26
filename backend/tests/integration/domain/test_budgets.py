@@ -192,7 +192,7 @@ async def test_create_budget_quarterly_rejects_mid_quarter_month(
 ):
     """A quarterly user must POST budgets at quarter starts only."""
     resp = await integration_client.patch(
-        "/auth/settings",
+        "/tenants/settings",
         json={
             "budget_period_type": "monthly",
             "budget_period_anchor": "2024-01-01T00:00:00Z",
@@ -251,3 +251,50 @@ async def test_clear_budgets_off_boundary_month_returns_422(integration_client):
     assert resp.status_code == 422
     detail = resp.json()["detail"]
     assert any(err.get("ctx", {}).get("expected") == "2024-03-01" for err in detail)
+
+
+@pytest.mark.integration
+async def test_get_tenant_settings_returns_defaults(integration_client):
+    """GET /tenants/settings returns the tenant's monthly default config."""
+    resp = await integration_client.get("/tenants/settings")
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["budget_period_type"] == "monthly"
+    assert body["budget_period_anchor"] is None
+    assert body["budget_period_interval"] == 1
+
+
+@pytest.mark.integration
+async def test_update_tenant_settings_rejects_non_monthly_without_anchor(
+    integration_client,
+):
+    """PATCH /tenants/settings must require an anchor for non-monthly grids."""
+    resp = await integration_client.patch(
+        "/tenants/settings",
+        json={"budget_period_type": "days", "budget_period_interval": 7},
+    )
+    assert resp.status_code == 422
+    detail = resp.json()["detail"]
+    assert any("anchor is required" in (err.get("msg") or "").lower() for err in detail)
+
+
+@pytest.mark.integration
+async def test_update_tenant_settings_persists_and_reads_back(integration_client):
+    """PATCH /tenants/settings stores the new config; GET returns it."""
+    resp = await integration_client.patch(
+        "/tenants/settings",
+        json={
+            "budget_period_type": "days",
+            "budget_period_anchor": "2024-01-01T00:00:00Z",
+            "budget_period_interval": 14,
+        },
+    )
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["budget_period_type"] == "days"
+    assert body["budget_period_interval"] == 14
+    assert body["budget_period_anchor"].startswith("2024-01-01")
+
+    fetched = await integration_client.get("/tenants/settings")
+    assert fetched.status_code == 200
+    assert fetched.json()["budget_period_type"] == "days"
