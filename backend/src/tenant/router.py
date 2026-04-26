@@ -18,6 +18,8 @@ from src.tenant.schemas import (
     TenantInvitationAcceptIn,
     TenantInvitationCreateIn,
     TenantInvitationOut,
+    TenantSettingsOut,
+    TenantSettingsUpdateIn,
 )
 from src.tenant.settings import tenant_settings
 
@@ -176,3 +178,34 @@ async def validate_invitation_token(
     await tenant_service.validate_invitation_token(token, uow)
 
     return GenericResponse(message="Token válido")
+
+
+@router.get(
+    "/settings",
+    response_model=TenantSettingsOut,
+    description="Return the current tenant's budget configuration.",
+)
+async def get_tenant_settings_endpoint(
+    uow: TenantableUnitOfWorkDependency,
+    tenant_id: TenantableTenantDependency,
+) -> TenantSettingsOut:
+    """Return the current tenant's budget configuration."""
+    return await tenant_service.get_tenant_settings(tenant_id, uow)
+
+
+@router.patch(
+    "/settings",
+    response_model=TenantSettingsOut,
+    description=(
+        "Update the tenant's budget configuration. Changing the period grid "
+        "clears all carryover and pool snapshots so they get rebuilt against "
+        "the new boundaries on the next read."
+    ),
+)
+async def update_tenant_settings_endpoint(
+    data: TenantSettingsUpdateIn,
+    uow: TenantableUnitOfWorkDependency,
+    tenant_id: TenantableTenantDependency,
+) -> TenantSettingsOut:
+    """Update the tenant's budget configuration."""
+    return await tenant_service.update_tenant_settings(tenant_id, data, uow)

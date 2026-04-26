@@ -31,17 +31,27 @@ def _build_month_filter(month: date) -> list[QueryFilter]:
     ]
 
 
-async def get_user_period_config(
-    uow: IUnitOfWork, user_id: int
+async def get_tenant_period_config(
+    uow: IUnitOfWork,
 ) -> tuple[str, date | None, int]:
-    """Return ``(period_type, anchor, interval)`` for the given user."""
-    setting = await uow.user_settings.get_or_create_by_user_id(user_id)
-    period_type = setting.budget_period_type or "monthly"
+    """Return ``(period_type, anchor, interval)`` for the current tenant.
+
+    The period grid is tenant-scoped: every user sharing a tenant sees
+    the same boundaries so carryover and pool snapshots stay
+    consistent across collaborators.
+    """
+    tenant_id = uow._tenant_id  # type: ignore[attr-defined]
+    if tenant_id is None:
+        raise RuntimeError(
+            "tenant_id required to read period config; UoW must be tenant-scoped"
+        )
+    tenant = await uow.tenants.get_by_id(tenant_id)
+    period_type = tenant.budget_period_type or "monthly"
     anchor: date | None = None
-    if setting.budget_period_anchor:
-        raw = setting.budget_period_anchor
+    if tenant.budget_period_anchor:
+        raw = tenant.budget_period_anchor
         anchor = raw.date() if hasattr(raw, "date") else raw
-    interval = setting.budget_period_interval or 1
+    interval = tenant.budget_period_interval or 1
     return period_type, anchor, interval
 
 

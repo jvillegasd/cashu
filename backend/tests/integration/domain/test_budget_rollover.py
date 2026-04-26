@@ -286,7 +286,7 @@ async def test_budget_period_settings_change_clears_carryover_snapshots(
     assert snapshot_count == 1
 
     resp = await integration_client.patch(
-        "/auth/settings",
+        "/tenants/settings",
         json={
             "budget_period_type": "days",
             "budget_period_anchor": "2024-01-01T00:00:00Z",

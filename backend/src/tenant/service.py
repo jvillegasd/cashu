@@ -20,6 +20,8 @@ from src.tenant.schemas import (
     InvitationTokenData,
     TenantInvitationCreateIn,
     TenantInvitationOut,
+    TenantSettingsOut,
+    TenantSettingsUpdateIn,
 )
 from src.utils import send_email
 
@@ -229,3 +231,29 @@ async def send_tenant_invitation_email(
     }
 
     return await send_email(params)
+
+
+async def get_tenant_settings(tenant_id: int, uow: IUnitOfWork) -> TenantSettingsOut:
+    """Return the tenant's budget configuration."""
+    tenant = await uow.tenants.get_by_id(tenant_id)
+    return TenantSettingsOut.model_validate(tenant)
+
+
+async def update_tenant_settings(
+    tenant_id: int,
+    data: TenantSettingsUpdateIn,
+    uow: IUnitOfWork,
+) -> TenantSettingsOut:
+    """Update tenant period config and clear stale carryover/pool snapshots.
+
+    Period config is the grid that snapshot ``period_start`` keys are
+    aligned to. Changing it invalidates every cached snapshot for this
+    tenant; both will be lazily rebuilt on the next summary read.
+    """
+    update_data = data.model_dump(exclude_none=True, exclude_unset=True)
+    if update_data:
+        await uow.tenants.update_by_id(tenant_id, **update_data)
+        await uow.carryovers.delete_all_for_tenant()
+        await uow.budget_pool_balances.delete_all_for_tenant()
+    tenant = await uow.tenants.get_by_id(tenant_id)
+    return TenantSettingsOut.model_validate(tenant)

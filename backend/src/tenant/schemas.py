@@ -1,9 +1,11 @@
 """Tenant-related Pydantic schemas."""
 
 import re
+from datetime import datetime
 from typing import Optional
 
-from pydantic import ConfigDict, EmailStr, Field, field_validator
+from pydantic import ConfigDict, EmailStr, Field, field_validator, model_validator
+from src.auth.constants import BudgetPeriodType
 from src.auth.schemas import STRONG_PASSWORD_PATTERN
 from src.schemas import Schema, UTCDatetime, sanitize_input
 
@@ -117,3 +119,53 @@ class InvitationTokenData(Schema):
     invitation_id: int = Field(description="Invitation ID")
     tenant_id: int = Field(description="Tenant ID")
     email: str = Field(description="Invited email")
+
+
+class TenantSettingsOut(Schema):
+    """Tenant-scoped budget configuration."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int = Field(description="Tenant ID")
+    name: str = Field(description="Tenant name")
+    budget_period_type: BudgetPeriodType = Field(
+        description="Budget period type (monthly, days)"
+    )
+    budget_period_anchor: UTCDatetime | None = Field(
+        default=None, description="Anchor date for period calculation (ISO 8601)"
+    )
+    budget_period_interval: int = Field(description="Period interval multiplier")
+
+
+class TenantSettingsUpdateIn(Schema):
+    """Update payload for tenant-scoped budget configuration."""
+
+    budget_period_type: BudgetPeriodType | None = Field(
+        default=None, description="Budget period type"
+    )
+    budget_period_anchor: datetime | None = Field(
+        default=None, description="Anchor date for period calculation"
+    )
+    budget_period_interval: int | None = Field(
+        default=None, ge=1, le=365, description="Period interval multiplier"
+    )
+
+    @model_validator(mode="after")
+    def validate_period_anchor_required(self) -> "TenantSettingsUpdateIn":
+        """Require an anchor when switching to a non-monthly period type."""
+        fields_set = self.model_fields_set
+        if (
+            "budget_period_type" in fields_set
+            and self.budget_period_type
+            and self.budget_period_type != "monthly"
+        ):
+            anchor_set = (
+                "budget_period_anchor" in fields_set
+                and self.budget_period_anchor is not None
+            )
+            if not anchor_set:
+                raise ValueError(
+                    "budget_period_anchor is required when setting a "
+                    "non-monthly period type"
+                )
+        return self
