@@ -1,12 +1,19 @@
 """Budget allocation domain business logic."""
 
 from datetime import date
-from typing import Any, Iterable, List
+from typing import Any, List
 
 from src.budget_allocation.models import Budget
+from src.budget_allocation.exceptions import BudgetSettingsNotInitialized
+from src.budget_allocation.invalidation import (
+    invalidate_carryover_for_categories as invalidate_carryover_for_categories,
+    invalidate_carryover_from_period,
+)
 from src.budget_allocation.periods import get_adjacent_period, get_period_boundaries
 from src.budget_allocation.schemas import (
     BudgetCopyIn,
+    BudgetSettingsOut,
+    BudgetSettingsUpdateIn,
     BudgetSuggestionsOut,
     BudgetSummaryCategory,
     BudgetSummaryCategoryInfo,
@@ -31,28 +38,102 @@ def _build_month_filter(month: date) -> list[QueryFilter]:
     ]
 
 
-async def get_tenant_period_config(
-    uow: IUnitOfWork,
-) -> tuple[str, date | None, int]:
-    """Return ``(period_type, anchor, interval)`` for the current tenant.
+def _anchor_as_date(raw: Any) -> date | None:
+    if raw is None:
+        return None
+    return raw.date() if hasattr(raw, "date") else raw
 
-    The period grid is tenant-scoped: every user sharing a tenant sees
-    the same boundaries so carryover and pool snapshots stay
-    consistent across collaborators.
-    """
-    tenant_id = uow._tenant_id  # type: ignore[attr-defined]
-    if tenant_id is None:
-        raise RuntimeError(
-            "tenant_id required to read period config; UoW must be tenant-scoped"
+
+async def get_user_period_config(
+    uow: IUnitOfWork,
+    user_id: int | None = None,
+) -> tuple[str, date | None, int]:
+    """Return ``(period_type, anchor, interval)`` for the current user's budget book."""
+    if user_id is None:
+        user_id = getattr(uow, "_user_id", None)
+    if user_id is None:
+        raise RuntimeError("user_id required to read budget settings")
+
+    budget_book = await uow.budget_books.get_active_by_user_id(user_id)
+    if budget_book is None:
+        raise BudgetSettingsNotInitialized()
+    return (
+        budget_book.period_type or "monthly",
+        _anchor_as_date(budget_book.period_anchor),
+        budget_book.period_interval or 1,
+    )
+
+
+def _budget_settings_out(budget_book: Any) -> BudgetSettingsOut:
+    return BudgetSettingsOut(
+        budget_period_type=budget_book.period_type,
+        budget_period_anchor=budget_book.period_anchor,
+        budget_period_interval=budget_book.period_interval,
+    )
+
+
+async def get_budget_settings(user_id: int, uow: IUnitOfWork) -> BudgetSettingsOut:
+    budget_book = await uow.budget_books.get_active_by_user_id(user_id)
+    if budget_book is None:
+        raise BudgetSettingsNotInitialized()
+    return _budget_settings_out(budget_book)
+
+
+async def create_default_budget_settings(user_id: int, uow: IUnitOfWork) -> None:
+    if await uow.budget_books.get_active_by_user_id(user_id) is None:
+        await uow.budget_books.create_default_for_user_id(user_id)
+
+
+async def update_budget_settings(
+    user_id: int, data: BudgetSettingsUpdateIn, uow: IUnitOfWork
+) -> BudgetSettingsOut:
+    """Create/update the user's budget period grid and clear stale snapshots."""
+    budget_book = await uow.budget_books.get_active_by_user_id(user_id)
+    old_grid = None
+    if budget_book is not None:
+        old_grid = (
+            budget_book.period_type,
+            budget_book.period_anchor,
+            budget_book.period_interval,
         )
-    tenant = await uow.tenants.get_by_id(tenant_id)
-    period_type = tenant.budget_period_type or "monthly"
-    anchor: date | None = None
-    if tenant.budget_period_anchor:
-        raw = tenant.budget_period_anchor
-        anchor = raw.date() if hasattr(raw, "date") else raw
-    interval = tenant.budget_period_interval or 1
-    return period_type, anchor, interval
+
+    payload = data.model_dump(exclude_unset=True)
+    update_data: dict[str, Any] = {}
+    if "budget_period_type" in payload:
+        period_type = payload["budget_period_type"]
+        update_data["period_type"] = (
+            period_type.value if hasattr(period_type, "value") else period_type
+        )
+    if "budget_period_anchor" in payload:
+        update_data["period_anchor"] = payload["budget_period_anchor"]
+    if "budget_period_interval" in payload:
+        update_data["period_interval"] = payload["budget_period_interval"]
+
+    if budget_book is None:
+        budget_book = await uow.budget_books.create(
+            user_id=user_id,
+            **update_data,
+        )
+        await uow.carryovers.delete_all_for_tenant()
+        await uow.budget_pool_balances.delete_all_for_tenant()
+        return _budget_settings_out(budget_book)
+
+    if update_data:
+        budget_book = await uow.budget_books.update_by_id(
+            budget_book.id,
+            **update_data,
+        )
+
+    new_grid = (
+        budget_book.period_type,
+        budget_book.period_anchor,
+        budget_book.period_interval,
+    )
+    if old_grid != new_grid:
+        await uow.carryovers.delete_all_for_tenant()
+        await uow.budget_pool_balances.delete_all_for_tenant()
+
+    return _budget_settings_out(budget_book)
 
 
 async def compute_activity(
@@ -76,38 +157,6 @@ async def compute_activity(
     return await uow.transactions.sum_by_categories_in_month(
         month, category_ids, primary_currency=primary_currency
     )
-
-
-async def invalidate_carryover_from_period(
-    uow: IUnitOfWork,
-    category_id: int,
-    from_date: date,
-    *,
-    period_type: str = "monthly",
-    anchor: date | None = None,
-    interval: int = 1,
-) -> None:
-    """Delete derived carryover and pool ledger snapshots from the period onward.
-
-    Any budget write in period P invalidates carryover snapshots for the
-    affected category from P onward. The pool ledger depends on those
-    snapshots (deposits) and on aggregate inflow/outflow for P, so it
-    must be invalidated for the same period range.
-    """
-    from_period, _ = get_period_boundaries(from_date, period_type, anchor, interval)
-    await uow.carryovers.delete_from_period(category_id, from_period)
-    await uow.budget_pool_balances.delete_from_period(from_period)
-
-
-async def invalidate_carryover_for_categories(
-    uow: IUnitOfWork, category_ids: Iterable[int]
-) -> None:
-    """Delete all carryover snapshots for a category set; clear pool ledger too."""
-    unique_ids = sorted(set(category_ids))
-    if not unique_ids:
-        return
-    await uow.carryovers.delete_all_for_categories(unique_ids)
-    await uow.budget_pool_balances.delete_all_for_tenant()
 
 
 def _next_period_start(

@@ -45,6 +45,9 @@ def mock_uow():
     uow.security_role_permissions = AsyncMock()
     uow.tenants = AsyncMock()
     uow.user_settings = AsyncMock()
+    uow.budget_books = AsyncMock()
+    uow.budget_books.get_active_by_user_id.return_value = None
+    uow.budget_books.create_default_for_user_id.return_value = MagicMock()
 
     return uow
 

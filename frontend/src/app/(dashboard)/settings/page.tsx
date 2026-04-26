@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/providers/auth-provider";
 import { useSettings } from "@/providers/user-settings-provider";
+import { useUpdateBudgetSettings } from "@/hooks/use-budget-settings";
 import { useUpdateUserSettings } from "@/hooks/use-user-settings";
 import { useCurrencies } from "@/hooks/use-currencies";
 import { useConsentStatus, useExportData, useDeleteAccount } from "@/hooks/use-privacy";
@@ -456,6 +457,7 @@ function BudgetSection() {
   const { t } = useTranslation();
   const { settings } = useSettings();
   const updateSettings = useUpdateUserSettings();
+  const updateBudgetSettings = useUpdateBudgetSettings();
   const { data: apiCurrencies } = useCurrencies();
   const currencies = (apiCurrencies ?? FALLBACK_CURRENCIES).map((c) => ({
     code: c.code,
@@ -540,14 +542,14 @@ function BudgetSection() {
     const payload = presetMap[preset];
     if (!payload) return;
     setIntervalDraft(String(payload.budgetPeriodInterval));
-    updateSettings.mutate(payload, {
+    updateBudgetSettings.mutate(payload, {
       onSuccess: () => showSaveToast(t("settings.saved.budget")),
       onError: () => toast.error(t("common.error")),
     });
   }
 
   function handlePeriodAnchorChange(value: string) {
-    updateSettings.mutate({ budgetPeriodAnchor: value || null }, {
+    updateBudgetSettings.mutate({ budgetPeriodAnchor: value || null }, {
       onSuccess: () => showSaveToast(t("settings.saved.budget")),
       onError: () => toast.error(t("common.error")),
     });
@@ -556,7 +558,7 @@ function BudgetSection() {
   function handleSavePeriodInterval() {
     const num = parseInt(intervalDraft, 10);
     if (num > 0 && num !== (settings.budgetPeriodInterval ?? 1)) {
-      updateSettings.mutate({ budgetPeriodInterval: num }, {
+      updateBudgetSettings.mutate({ budgetPeriodInterval: num }, {
         onSuccess: () => showSaveToast(t("settings.saved.budget")),
         onError: () => toast.error(t("common.error")),
       });

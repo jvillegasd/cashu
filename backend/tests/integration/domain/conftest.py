@@ -7,7 +7,7 @@ import pytest_asyncio
 from src.account.models import Account
 from src.auth.models import AuthUser, UserSetting
 from src.auth.security import hash_password
-from src.budget_allocation.models import Budget
+from src.budget_allocation.models import Budget, BudgetBook
 from src.category.models import Category, CategoryGroup
 from src.recurrent.models import RecurrentTransaction
 from src.security.models import (
@@ -98,6 +98,10 @@ async def domain_test_data(_test_session):
     # User settings (primary_currency is required for all endpoints)
     user_setting = UserSetting(user_id=user.id)
     _test_session.add(user_setting)
+    await _test_session.flush()
+
+    budget_book = BudgetBook(user_id=user.id)
+    _test_session.add(budget_book)
     await _test_session.flush()
 
     # Account (needed as FK for transactions)

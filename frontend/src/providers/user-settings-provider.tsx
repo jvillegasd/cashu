@@ -3,16 +3,17 @@
 import { createContext, useContext, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useTheme } from "next-themes";
+import { useBudgetSettings } from "@/hooks/use-budget-settings";
 import { useUserSettings, useUpdateUserSettings } from "@/hooks/use-user-settings";
 import { LANGUAGE_STORAGE_KEY, SUPPORTED_LANGUAGES, type Language } from "@/i18n/config";
-import type { UserSettings } from "@/types";
+import type { BudgetSettings, UserSettings } from "@/types";
 
 interface UserSettingsContextType {
-  settings: UserSettings;
+  settings: UserSettings & BudgetSettings;
   isLoading: boolean;
 }
 
-const DEFAULTS: UserSettings = {
+const DEFAULTS: UserSettings & BudgetSettings = {
   language: "en",
   budgetName: "Cashu",
   primaryCurrency: "USD",
@@ -46,17 +47,18 @@ export function UserSettingsProvider({
   children: React.ReactNode;
 }) {
   const { data, isLoading } = useUserSettings();
+  const { data: budgetData, isLoading: isBudgetLoading } = useBudgetSettings();
   const updateSettings = useUpdateUserSettings();
   const { i18n } = useTranslation();
   const { theme: currentTheme, setTheme } = useTheme();
   const preLoginSynced = useRef(false);
 
-  const settings = data ?? DEFAULTS;
+  const settings = { ...DEFAULTS, ...data, ...budgetData };
 
   // On first load, check if user chose a language/theme before logging in
   // and sync that choice TO the backend instead of overriding it
   useEffect(() => {
-    if (isLoading || preLoginSynced.current) return;
+    if (isLoading || isBudgetLoading || preLoginSynced.current) return;
     preLoginSynced.current = true;
 
     const updates: Partial<UserSettings> = {};
@@ -75,7 +77,7 @@ export function UserSettingsProvider({
       updateSettings.mutate(updates);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isLoading]);
+  }, [isLoading, isBudgetLoading]);
 
   // Sync language to i18next when settings change (after initial load)
   useEffect(() => {
@@ -96,7 +98,7 @@ export function UserSettingsProvider({
   }, [settings.theme, setTheme]);
 
   return (
-    <UserSettingsContext.Provider value={{ settings, isLoading }}>
+    <UserSettingsContext.Provider value={{ settings, isLoading: isLoading || isBudgetLoading }}>
       {children}
     </UserSettingsContext.Provider>
   );

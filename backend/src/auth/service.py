@@ -128,6 +128,9 @@ async def _create_user_internal(
 
         # Create default user settings (ensures primary_currency is always present)
         await uow.user_settings.create(user_id=new_user.id)
+        from src.budget_allocation.service import create_default_budget_settings
+
+        await create_default_budget_settings(new_user.id, uow)
 
         return UserOut.model_validate(new_user)
 
@@ -230,6 +233,9 @@ async def create_user_from_invitation(
 
             # Create default user settings (required for primary_currency).
             await uow.user_settings.create(user_id=new_user.id)
+            from src.budget_allocation.service import create_default_budget_settings
+
+            await create_default_budget_settings(new_user.id, uow)
 
             # Mark invitation as used
             await tenant_service.accept_invitation(invitation_token_data, uow)

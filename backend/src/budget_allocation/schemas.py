@@ -1,10 +1,11 @@
 """Budget allocation domain Pydantic schemas."""
 
-from datetime import date
+from datetime import date, datetime
 from typing import Any, Optional
 
 from pydantic import Field, ValidationInfo, model_validator
 from pydantic_core import PydanticCustomError
+from src.auth.constants import BudgetPeriodType
 from src.budget_allocation.periods import get_period_boundaries
 from src.schemas import Schema, UTCDatetime
 
@@ -151,6 +152,41 @@ class BudgetMoveOut(Schema):
     to_category_id: int
     to_new_budgeted: float
     amount_moved: float
+
+
+class BudgetSettingsOut(Schema):
+    """User-owned budget period settings."""
+
+    budget_period_type: BudgetPeriodType
+    budget_period_anchor: UTCDatetime | None = None
+    budget_period_interval: int = Field(ge=1)
+
+
+class BudgetSettingsUpdateIn(Schema):
+    """Create or update the authenticated user's budget period settings."""
+
+    budget_period_type: BudgetPeriodType | None = None
+    budget_period_anchor: datetime | None = None
+    budget_period_interval: int | None = Field(default=None, ge=1, le=365)
+
+    @model_validator(mode="after")
+    def validate_period_anchor_required(self) -> "BudgetSettingsUpdateIn":
+        fields_set = self.model_fields_set
+        if (
+            "budget_period_type" in fields_set
+            and self.budget_period_type
+            and self.budget_period_type != BudgetPeriodType.MONTHLY
+        ):
+            has_anchor = (
+                "budget_period_anchor" in fields_set
+                and self.budget_period_anchor is not None
+            )
+            if not has_anchor:
+                raise ValueError(
+                    "budget_period_anchor is required when setting a non-monthly "
+                    "budget period type."
+                )
+        return self
 
 
 class BudgetSuggestionsOut(Schema):

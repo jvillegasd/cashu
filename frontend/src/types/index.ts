@@ -173,6 +173,9 @@ export interface UserSettings {
   notifyAccountEvents: boolean;
   budgetAlertThresholdWarning: number;
   budgetAlertThresholdCritical: number;
+}
+
+export interface BudgetSettings {
   budgetPeriodType: BudgetPeriodType;
   budgetPeriodAnchor: string | null;
   budgetPeriodInterval: number;

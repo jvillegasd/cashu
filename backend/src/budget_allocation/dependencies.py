@@ -19,7 +19,7 @@ from src.budget_allocation.schemas import (
     BudgetCreateIn,
     BudgetMoveIn,
 )
-from src.budget_allocation.service import get_tenant_period_config
+from src.budget_allocation.service import get_user_period_config
 from src.dependencies import TenantableUnitOfWorkDependency
 from src.schemas import BaseFilterSet, FilterField, Schema
 from src.security.dependencies import RBACAuthorizer
@@ -46,7 +46,7 @@ T = TypeVar("T", bound=Schema)
 async def _build_period_context(
     uow: TenantableUnitOfWorkDependency, user_id: int
 ) -> dict[str, object]:
-    period_type, anchor, interval = await get_tenant_period_config(uow)
+    period_type, anchor, interval = await get_user_period_config(uow, user_id)
     return {
         "period_type": period_type,
         "anchor": anchor,

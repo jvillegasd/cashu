@@ -13,6 +13,7 @@ from src.auth.jwt_utils import parse_jwt_user_data
 from src.auth.models import AuthUser, UserSetting
 from src.auth.schemas import JWTData
 from src.auth.security import hash_password
+from src.budget_allocation.models import BudgetBook
 from src.category.models import Category, CategoryGroup
 from src.dependencies import get_tenantable_unit_of_work, get_unit_of_work
 from src.main import app
@@ -150,6 +151,7 @@ async def rbac_test_data(_test_session):
     # User settings (primary_currency is required for all endpoints)
     for u in [admin_user, owner_user, regular_user]:
         _test_session.add(UserSetting(user_id=u.id))
+        _test_session.add(BudgetBook(user_id=u.id))
     await _test_session.flush()
 
     # FK seed data so endpoints have valid references for create/update calls

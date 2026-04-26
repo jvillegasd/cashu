@@ -5,10 +5,12 @@ path with real database operations. All data is rolled back after each test.
 """
 
 import pytest
+from sqlalchemy import select
+from src.budget_allocation.models import BudgetBook
 
 
 @pytest.mark.integration
-async def test_register_tenant_with_user(integration_client):
+async def test_register_tenant_with_user(integration_client, _test_session):
     """POST /auth/ creates a tenant and owner user, returns 201."""
     payload = {
         "tenant": {"name": "New Corp"},
@@ -27,6 +29,14 @@ async def test_register_tenant_with_user(integration_client):
     assert body["tenant"]["name"] == "New Corp"
     assert body["user_email"] == "jane@newcorp.com"
     assert "user_id" in body
+
+    result = await _test_session.execute(
+        select(BudgetBook).where(BudgetBook.user_id == body["user_id"])
+    )
+    budget_book = result.scalar_one()
+    assert budget_book.period_type == "monthly"
+    assert budget_book.period_anchor is None
+    assert budget_book.period_interval == 1
 
 
 @pytest.mark.integration

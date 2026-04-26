@@ -10,7 +10,7 @@ from typing import Optional
 from src.account.exceptions import AccountClosed
 from src.account.service import recalculate_balance
 from src.budget_allocation.service import (
-    get_tenant_period_config,
+    get_user_period_config,
     invalidate_carryover_from_period,
 )
 from src.exchange_rate.service import get_source_rate_info
@@ -248,7 +248,7 @@ async def import_transactions_from_csv(
         await recalculate_balance(account_id, uow)
 
         if affected_periods and user_id is not None:
-            period_type, anchor, interval = await get_tenant_period_config(uow)
+            period_type, anchor, interval = await get_user_period_config(uow, user_id)
             for category_id, affected_date in affected_periods.items():
                 await invalidate_carryover_from_period(
                     uow,
@@ -290,7 +290,7 @@ async def create_transaction(
     await recalculate_balance(data.account_id, uow)
 
     if transaction.category_id is not None:
-        period_type, anchor, interval = await get_tenant_period_config(uow)
+        period_type, anchor, interval = await get_user_period_config(uow, user_id)
         await invalidate_carryover_from_period(
             uow,
             transaction.category_id,
@@ -352,7 +352,7 @@ async def update_transaction(
         if category_id is not None
     }
     if affected_categories:
-        period_type, anchor, interval = await get_tenant_period_config(uow)
+        period_type, anchor, interval = await get_user_period_config(uow, user_id)
         earliest_date = min(old_date, transaction.date)
         for category_id in affected_categories:
             await invalidate_carryover_from_period(
@@ -379,7 +379,7 @@ async def delete_transaction(
     await recalculate_balance(transaction.account_id, uow)
 
     if transaction.category_id is not None:
-        period_type, anchor, interval = await get_tenant_period_config(uow)
+        period_type, anchor, interval = await get_user_period_config(uow, user_id)
         await invalidate_carryover_from_period(
             uow,
             transaction.category_id,

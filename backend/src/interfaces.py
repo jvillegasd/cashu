@@ -18,6 +18,7 @@ from src.auth.repositories import (
     UserSettingRepository,
 )
 from src.budget_allocation.repositories import (
+    BudgetBookRepository,
     BudgetCarryoverRepository,
     BudgetPoolBalanceRepository,
     BudgetRepository,
@@ -106,6 +107,7 @@ class IUnitOfWork(ABC):
     tenants: TenantRepository
     global_tenant_invitations: GlobalTenantInvitationRepository
     admin_analytics: AdminAnalyticsRepository
+    budget_books: BudgetBookRepository
 
     @property
     @abstractmethod
@@ -258,6 +260,12 @@ class IUnitOfWork(ABC):
     @abstractmethod
     def budgets(self) -> BudgetRepository:
         """Lazy-loaded repository for budgets."""
+        pass
+
+    @property
+    @abstractmethod
+    def budget_books(self) -> BudgetBookRepository:
+        """Lazy-loaded repository for user-owned budget settings."""
         pass
 
     @property

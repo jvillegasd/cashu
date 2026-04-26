@@ -6,8 +6,14 @@ from typing import TYPE_CHECKING, Optional
 from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
-from src.budget_allocation.models import Budget, BudgetCarryover, BudgetPoolBalance
+from src.budget_allocation.models import (
+    Budget,
+    BudgetBook,
+    BudgetCarryover,
+    BudgetPoolBalance,
+)
 from src.constants import BRACKET_OPERATORS
+from src.repository import BaseRepository
 from src.schemas import QueryFilter
 from src.tenant.repositories import TenantableRepository
 
@@ -121,6 +127,28 @@ class BudgetRepository(TenantableRepository[Budget]):
         result = await self._session.execute(stmt)
         await self._session.flush()
         return result.rowcount  # type: ignore[attr-defined, no-any-return]
+
+
+class BudgetBookRepository(BaseRepository[BudgetBook]):
+    """Repository for user-owned budget settings."""
+
+    def __init__(
+        self,
+        session: AsyncSession,
+        audit_context: "AuditContext | None" = None,
+    ):
+        super().__init__(BudgetBook, session, audit_context=audit_context)
+
+    async def get_active_by_user_id(self, user_id: int) -> Optional[BudgetBook]:
+        stmt = select(BudgetBook).where(
+            BudgetBook.user_id == user_id,
+            BudgetBook.deleted_at.is_(None),
+        )
+        result = await self._session.execute(stmt)
+        return result.scalar_one_or_none()
+
+    async def create_default_for_user_id(self, user_id: int) -> BudgetBook:
+        return await self.create(user_id=user_id)
 
 
 class BudgetCarryoverRepository(TenantableRepository[BudgetCarryover]):

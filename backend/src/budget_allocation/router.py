@@ -15,14 +15,18 @@ from src.budget_allocation.schemas import (
     BudgetMoveIn,
     BudgetMoveOut,
     BudgetOut,
+    BudgetSettingsOut,
+    BudgetSettingsUpdateIn,
     BudgetSuggestionsOut,
     BudgetSummaryOut,
     BudgetUpdateIn,
 )
 from src.budget_allocation.service import (
     compute_activity,
+    get_budget_settings,
     get_budget_summary,
-    get_tenant_period_config,
+    get_user_period_config,
+    update_budget_settings,
 )
 from src.dependencies import (
     PaginationDependency,
@@ -52,6 +56,31 @@ router = APIRouter(prefix="/budgets", tags=["Budgets"])
 
 
 @router.get(
+    "/settings",
+    response_model=BudgetSettingsOut,
+    dependencies=[require_read_budget],
+)
+async def get_budget_settings_endpoint(
+    uow: TenantableUnitOfWorkDependency,
+    user: UserOut = Depends(verified_user),
+) -> BudgetSettingsOut:
+    return await get_budget_settings(user.id, uow)
+
+
+@router.patch(
+    "/settings",
+    response_model=BudgetSettingsOut,
+    dependencies=[require_update_budget],
+)
+async def update_budget_settings_endpoint(
+    data: BudgetSettingsUpdateIn,
+    uow: TenantableUnitOfWorkDependency,
+    user: UserOut = Depends(verified_user),
+) -> BudgetSettingsOut:
+    return await update_budget_settings(user.id, data, uow)
+
+
+@router.get(
     "",
     response_model=PaginationResponse[BudgetOut],
     dependencies=[require_read_budget],
@@ -72,7 +101,7 @@ async def list_budgets(
     from src.budget_allocation.periods import get_period_boundaries
 
     settings = await uow.user_settings.get_or_create_by_user_id(user.id)
-    period_type, anchor, interval = await get_tenant_period_config(uow)
+    period_type, anchor, interval = await get_user_period_config(uow, user.id)
 
     # Compute activity from transactions in the user's primary currency
     if result.items:
@@ -115,7 +144,7 @@ async def budget_summary(
     from src.budget_allocation.periods import get_period_boundaries
 
     settings = await uow.user_settings.get_or_create_by_user_id(user.id)
-    period_type, anchor, interval = await get_tenant_period_config(uow)
+    period_type, anchor, interval = await get_user_period_config(uow, user.id)
     period_start, period_end = get_period_boundaries(
         month, period_type, anchor, interval
     )
@@ -147,7 +176,7 @@ async def get_month_activity(
     cats = await uow.categories.find_all()
     category_ids = [c.id for c in cats.items]
     settings = await uow.user_settings.get_or_create_by_user_id(user.id)
-    period_type, anchor, interval = await get_tenant_period_config(uow)
+    period_type, anchor, interval = await get_user_period_config(uow, user.id)
     period_start, period_end = get_period_boundaries(
         month, period_type, anchor, interval
     )
@@ -174,7 +203,7 @@ async def list_budget_periods(
     from fastapi import HTTPException
     from src.budget_allocation.periods import list_periods_for_year
 
-    period_type, anchor, interval = await get_tenant_period_config(uow)
+    period_type, anchor, interval = await get_user_period_config(uow, user.id)
 
     # Guard against legacy inconsistent state where a user has a
     # non-monthly period type saved without an anchor (which was
@@ -212,7 +241,7 @@ async def budget_suggestions(
     from src.budget_allocation.service import get_budget_suggestions
 
     settings = await uow.user_settings.get_or_create_by_user_id(user.id)
-    period_type, anchor, interval = await get_tenant_period_config(uow)
+    period_type, anchor, interval = await get_user_period_config(uow, user.id)
     period_start, period_end = get_period_boundaries(
         month, period_type, anchor, interval
     )
@@ -244,7 +273,7 @@ async def create_budget(
 ):
     from src.budget_allocation import service
 
-    period_type, anchor, interval = await get_tenant_period_config(uow)
+    period_type, anchor, interval = await get_user_period_config(uow, user.id)
     budget, created = await service.upsert_budget(
         data.month,
         data.category_id,
@@ -273,7 +302,7 @@ async def create_budget(
     from src.budget_allocation.periods import get_period_boundaries
 
     settings = await uow.user_settings.get_or_create_by_user_id(user.id)
-    period_type, anchor, interval = await get_tenant_period_config(uow)
+    period_type, anchor, interval = await get_user_period_config(uow, user.id)
     period_start, period_end = get_period_boundaries(
         budget.month, period_type, anchor, interval
     )
@@ -305,7 +334,7 @@ async def update_budget(
     from src.budget_allocation import service
     from src.budget_allocation.periods import get_period_boundaries
 
-    period_type, anchor, interval = await get_tenant_period_config(uow)
+    period_type, anchor, interval = await get_user_period_config(uow, user.id)
     budget = await service.update_budget_by_id(
         budget_id,
         data.budgeted,
@@ -367,7 +396,7 @@ async def move_budget_endpoint(
     from src.budget_allocation.periods import get_period_boundaries
 
     settings = await uow.user_settings.get_or_create_by_user_id(user.id)
-    period_type, anchor, interval = await get_tenant_period_config(uow)
+    period_type, anchor, interval = await get_user_period_config(uow, user.id)
     period_start, period_end = get_period_boundaries(
         data.month, period_type, anchor, interval
     )
@@ -421,7 +450,7 @@ async def copy_budget(
 ):
     from src.budget_allocation import service
 
-    period_type, anchor, interval = await get_tenant_period_config(uow)
+    period_type, anchor, interval = await get_user_period_config(uow, user.id)
     result = await service.copy_budget(
         data,
         uow,
@@ -459,7 +488,7 @@ async def clear_budgets(
     """Delete all budgets for a given month."""
     from src.budget_allocation import service
 
-    period_type, anchor, interval = await get_tenant_period_config(uow)
+    period_type, anchor, interval = await get_user_period_config(uow, user.id)
     deleted_count = await service.clear_budgets_for_period(
         month,
         uow,
@@ -494,7 +523,7 @@ async def delete_budget(
 ):
     from src.budget_allocation import service
 
-    period_type, anchor, interval = await get_tenant_period_config(uow)
+    period_type, anchor, interval = await get_user_period_config(uow, user.id)
     budget = await service.delete_budget_by_id(
         budget_id,
         uow,

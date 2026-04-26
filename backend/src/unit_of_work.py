@@ -28,6 +28,7 @@ from src.auth.repositories import (
     UserSettingRepository,
 )
 from src.budget_allocation.repositories import (
+    BudgetBookRepository,
     BudgetCarryoverRepository,
     BudgetPoolBalanceRepository,
     BudgetRepository,
@@ -107,6 +108,7 @@ class UnitOfWork(IUnitOfWork):
         self._recurrent_transactions: RecurrentTransactionRepository | None = None
         self._recurrent_payments: RecurrentPaymentRepository | None = None
         self._budgets: BudgetRepository | None = None
+        self._budget_books: BudgetBookRepository | None = None
         self._carryovers: BudgetCarryoverRepository | None = None
         self._budget_pool_balances: BudgetPoolBalanceRepository | None = None
         self._notifications: NotificationRepository | None = None
@@ -262,6 +264,15 @@ class UnitOfWork(IUnitOfWork):
                 audit_context=self._audit_context,
             )
         return self._budgets
+
+    @property
+    def budget_books(self) -> BudgetBookRepository:
+        if self._budget_books is None:
+            self._budget_books = BudgetBookRepository(
+                self.session,
+                audit_context=self._audit_context,
+            )
+        return self._budget_books
 
     @property
     def carryovers(self) -> BudgetCarryoverRepository:

@@ -6,17 +6,20 @@ from datetime import date, datetime
 from typing import TYPE_CHECKING
 
 from sqlalchemy import (
+    BigInteger,
     Date,
     DateTime,
     ForeignKey,
     Index,
     Integer,
     Numeric,
+    String,
     UniqueConstraint,
     func,
 )
 from sqlalchemy import text as sa_text  # noqa: I001
 from sqlalchemy.orm import Mapped, mapped_column, relationship
+from src.models import Base
 from src.tenant.models import TenantableBase
 
 if TYPE_CHECKING:
@@ -46,6 +49,33 @@ class Budget(TenantableBase):
     )
 
     category: Mapped["Category"] = relationship("Category", lazy="selectin")  # noqa: F821
+
+
+class BudgetBook(Base):
+    """User-owned budget period settings."""
+
+    __tablename__ = "budget_book"
+    __table_args__ = (
+        Index(
+            "uq_budget_book_user_active",
+            "user_id",
+            unique=True,
+            postgresql_where=sa_text("deleted_at IS NULL"),
+        ),
+    )
+
+    user_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("auth_user.id", ondelete="CASCADE"), nullable=False
+    )
+    period_type: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="monthly", server_default="monthly"
+    )
+    period_anchor: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True, default=None
+    )
+    period_interval: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=1, server_default="1"
+    )
 
 
 class BudgetCarryover(TenantableBase):

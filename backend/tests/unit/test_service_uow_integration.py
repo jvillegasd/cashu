@@ -56,6 +56,11 @@ class TestServiceUnitOfWorkIntegration:
         # Mock user_settings for settings creation at registration
         mock_uow.user_settings = AsyncMock()
         mock_uow.user_settings.create = AsyncMock(return_value=MagicMock())
+        mock_uow.budget_books = AsyncMock()
+        mock_uow.budget_books.get_active_by_user_id = AsyncMock(return_value=None)
+        mock_uow.budget_books.create_default_for_user_id = AsyncMock(
+            return_value=MagicMock()
+        )
 
         # Test function
         user_data = UserCreateIn(
