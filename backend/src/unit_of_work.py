@@ -27,9 +27,10 @@ from src.auth.repositories import (
     AuthUserRepository,
     UserSettingRepository,
 )
-from src.budget_allocation.repositories import (
-    BudgetCarryoverRepository,
-    BudgetPoolBalanceRepository,
+from src.budget.repositories import (
+    BudgetCategoryAllocationRepository,
+    BudgetCategoryRepository,
+    BudgetPeriodRepository,
     BudgetRepository,
 )
 from src.category.repositories import CategoryGroupRepository, CategoryRepository
@@ -107,8 +108,9 @@ class UnitOfWork(IUnitOfWork):
         self._recurrent_transactions: RecurrentTransactionRepository | None = None
         self._recurrent_payments: RecurrentPaymentRepository | None = None
         self._budgets: BudgetRepository | None = None
-        self._carryovers: BudgetCarryoverRepository | None = None
-        self._budget_pool_balances: BudgetPoolBalanceRepository | None = None
+        self._budget_categories: BudgetCategoryRepository | None = None
+        self._budget_periods: BudgetPeriodRepository | None = None
+        self._budget_allocations: BudgetCategoryAllocationRepository | None = None
         self._notifications: NotificationRepository | None = None
 
     @property
@@ -264,28 +266,40 @@ class UnitOfWork(IUnitOfWork):
         return self._budgets
 
     @property
-    def carryovers(self) -> BudgetCarryoverRepository:
+    def budget_categories(self) -> BudgetCategoryRepository:
         if self._tenant_id is None:
             raise TenantNotFound()
-        if self._carryovers is None:
-            self._carryovers = BudgetCarryoverRepository(
+        if self._budget_categories is None:
+            self._budget_categories = BudgetCategoryRepository(
                 self.session,
                 self._tenant_id,
                 audit_context=self._audit_context,
             )
-        return self._carryovers
+        return self._budget_categories
 
     @property
-    def budget_pool_balances(self) -> BudgetPoolBalanceRepository:
+    def budget_periods(self) -> BudgetPeriodRepository:
         if self._tenant_id is None:
             raise TenantNotFound()
-        if self._budget_pool_balances is None:
-            self._budget_pool_balances = BudgetPoolBalanceRepository(
+        if self._budget_periods is None:
+            self._budget_periods = BudgetPeriodRepository(
                 self.session,
                 self._tenant_id,
                 audit_context=self._audit_context,
             )
-        return self._budget_pool_balances
+        return self._budget_periods
+
+    @property
+    def budget_allocations(self) -> BudgetCategoryAllocationRepository:
+        if self._tenant_id is None:
+            raise TenantNotFound()
+        if self._budget_allocations is None:
+            self._budget_allocations = BudgetCategoryAllocationRepository(
+                self.session,
+                self._tenant_id,
+                audit_context=self._audit_context,
+            )
+        return self._budget_allocations
 
     @property
     def notifications(self) -> NotificationRepository:

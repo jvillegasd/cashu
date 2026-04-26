@@ -10,7 +10,8 @@ from src.attachment.router import internal_router as attachment_internal_router
 from src.attachment.router import router as attachment_router
 from src.attachment.webhooks import router as malware_webhook_router
 from src.auth.router import router as auth_router
-from src.budget_allocation.router import router as budget_router
+from src.budget.router import router as budget_router
+from src.budget.router import settings_router as budget_settings_router
 from src.category.router import category_group_router, category_router
 from src.dashboard.router import router as dashboard_router
 from src.data_privacy.router import router as data_privacy_router
@@ -38,6 +39,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     from apscheduler.schedulers.asyncio import AsyncIOScheduler
     from apscheduler.triggers.cron import CronTrigger
     from src.exchange_rate.scheduler import run_daily_rate_fetch
+    from src.budget.jobs import run_daily_budget_materialization
     from src.notification.scheduler import (
         run_daily_notification_checks,
         run_notification_cleanup,
@@ -66,6 +68,12 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         run_daily_rate_fetch,
         CronTrigger(hour=14, minute=30),
         id="daily_rate_fetch",
+        replace_existing=True,
+    )
+    scheduler.add_job(
+        run_daily_budget_materialization,
+        CronTrigger(hour=2, minute=30),
+        id="daily_budget_materialization",
         replace_existing=True,
     )
     scheduler.start()
@@ -108,6 +116,7 @@ app.include_router(attachment_internal_router)
 app.include_router(malware_webhook_router)
 app.include_router(recurrent_router)
 app.include_router(budget_router)
+app.include_router(budget_settings_router)
 app.include_router(dashboard_router)
 app.include_router(exchange_rate_router)
 app.include_router(notification_router)

@@ -1,0 +1,177 @@
+"""Budget period and allocation materialization."""
+
+from datetime import date
+
+from src.budget.constants import BudgetRolloverType
+from src.budget.models import Budget, BudgetCategory, BudgetPeriod
+from src.budget.periods import get_adjacent_period, get_period_boundaries
+from src.interfaces import IUnitOfWork
+from src.pagination import PaginationParams
+
+PAST_PERIODS = 12
+FUTURE_PERIODS = 12
+
+
+def materialization_window(
+    today: date,
+    budget: Budget,
+    *,
+    past_periods: int = PAST_PERIODS,
+    future_periods: int = FUTURE_PERIODS,
+) -> list[tuple[date, date]]:
+    """Return the rolling materialization window for ``budget``."""
+    start, end = get_period_boundaries(
+        today, budget.period_type, budget.period_anchor, budget.period_interval
+    )
+    periods = [(start, end)]
+    cursor_start = start
+    for _ in range(past_periods):
+        cursor_start, cursor_end = get_adjacent_period(
+            cursor_start,
+            -1,
+            budget.period_type,
+            budget.period_anchor,
+            budget.period_interval,
+        )
+        periods.insert(0, (cursor_start, cursor_end))
+    cursor_start = start
+    for _ in range(future_periods):
+        cursor_start, cursor_end = get_adjacent_period(
+            cursor_start,
+            1,
+            budget.period_type,
+            budget.period_anchor,
+            budget.period_interval,
+        )
+        periods.append((cursor_start, cursor_end))
+    return periods
+
+
+async def ensure_budget_categories(
+    uow: IUnitOfWork, budget: Budget
+) -> list[BudgetCategory]:
+    """Ensure every non-deleted tenant category has a budget membership."""
+    category_result = await uow.categories.find_all(
+        pagination=PaginationParams(page=-1)
+    )
+    existing = {
+        item.category_id: item
+        for item in await uow.budget_categories.list_for_budget(
+            budget.id, active_only=False
+        )
+    }
+    created: list[BudgetCategory] = []
+    for idx, category in enumerate(category_result.items):
+        if category.id in existing:
+            continue
+        created.append(
+            await uow.budget_categories.create(
+                budget_id=budget.id,
+                category_id=category.id,
+                display_order=idx,
+            )
+        )
+    if created:
+        periods = await uow.budget_periods.list_for_budget(budget.id)
+        for budget_category in created:
+            await materialize_allocations_for_category(uow, budget_category, periods)
+    return await uow.budget_categories.list_for_budget(budget.id, active_only=False)
+
+
+async def materialize_allocations_for_category(
+    uow: IUnitOfWork,
+    budget_category: BudgetCategory,
+    periods: list[BudgetPeriod],
+) -> None:
+    rows: list[dict[str, object]] = []
+    carryover_in = 0.0
+    allocations_by_period = {
+        alloc.budget_period_id: alloc
+        for alloc in await uow.budget_allocations.list_for_budget_category(
+            budget_category.id
+        )
+    }
+    for period in periods:
+        if period.id in allocations_by_period:
+            allocation = allocations_by_period[period.id]
+            carryover_in = float(allocation.available)
+            continue
+        start_id = budget_category.rollover_start_period_id
+        applies = (
+            budget_category.rollover_type == BudgetRolloverType.ENABLED
+            and start_id is not None
+            and period.id != start_id
+        )
+        rows.append(
+            {
+                "budget_period_id": period.id,
+                "budget_category_id": budget_category.id,
+                "carryover_in": carryover_in if applies else 0,
+            }
+        )
+        carryover_in = 0.0
+    await uow.budget_allocations.bulk_insert_missing(rows)
+
+
+async def materialize_period(
+    uow: IUnitOfWork,
+    budget: Budget,
+    period_start: date,
+    period_end: date,
+) -> BudgetPeriod:
+    """Create a period and all missing allocation rows."""
+    period = await uow.budget_periods.find_by_start(budget.id, period_start)
+    if period is None:
+        period = await uow.budget_periods.create(
+            budget_id=budget.id,
+            period_start=period_start,
+            period_end=period_end,
+        )
+    budget_categories = await ensure_budget_categories(uow, budget)
+    rows: list[dict[str, object]] = []
+    previous = await uow.budget_periods.previous_period(budget.id, period_start)
+    for budget_category in budget_categories:
+        existing = await uow.budget_allocations.find_for_period_and_category(
+            period.id, budget_category.id
+        )
+        if existing is not None:
+            continue
+        carryover_in = 0.0
+        if (
+            budget_category.rollover_type == BudgetRolloverType.ENABLED
+            and budget_category.rollover_start_period_id is not None
+            and previous is not None
+        ):
+            prev_alloc = await uow.budget_allocations.find_for_period_and_category(
+                previous.id, budget_category.id
+            )
+            if prev_alloc is not None:
+                carryover_in = float(prev_alloc.available)
+        rows.append(
+            {
+                "budget_period_id": period.id,
+                "budget_category_id": budget_category.id,
+                "carryover_in": carryover_in,
+            }
+        )
+    await uow.budget_allocations.bulk_insert_missing(rows)
+    return period
+
+
+async def get_or_create_period(
+    uow: IUnitOfWork, budget: Budget, reference_date: date
+) -> BudgetPeriod:
+    existing = await uow.budget_periods.find_covering(budget.id, reference_date)
+    if existing is not None:
+        return existing
+    period_start, period_end = get_period_boundaries(
+        reference_date, budget.period_type, budget.period_anchor, budget.period_interval
+    )
+    return await materialize_period(uow, budget, period_start, period_end)
+
+
+async def materialize_window(uow: IUnitOfWork, budget: Budget, today: date) -> None:
+    for period_start, period_end in materialization_window(today, budget):
+        if period_start < budget.starts_on:
+            continue
+        await materialize_period(uow, budget, period_start, period_end)

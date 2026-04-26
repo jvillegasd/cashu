@@ -4,7 +4,7 @@ import re
 from uuid import UUID
 
 from pydantic import ConfigDict, EmailStr, Field, field_validator, model_validator
-from src.auth.constants import VALID_THEMES, BaseIncome
+from src.auth.constants import VALID_THEMES
 from src.notification.constants import (
     DEFAULT_BUDGET_ALERT_CRITICAL_PCT,
     DEFAULT_BUDGET_ALERT_WARNING_PCT,
@@ -243,9 +243,6 @@ class UserSettingOut(Schema):
     currency_locale: str = Field(
         description="Locale for currency formatting (e.g. en-US)"
     )
-    base_income: BaseIncome = Field(
-        default=BaseIncome.EXPECTED, description="How budgetable income is calculated"
-    )
     theme: str = Field(default="system", description="UI theme (light, dark, system)")
     notify_payment_reminders: bool = Field(
         default=True, description="Enable payment reminder notifications"
@@ -284,9 +281,6 @@ class UserSettingUpdateIn(Schema):
     )
     currency_locale: str | None = Field(
         default=None, max_length=10, description="Locale for currency formatting"
-    )
-    base_income: BaseIncome | None = Field(
-        default=None, description="How budgetable income is calculated"
     )
     theme: str | None = Field(
         default=None, description="UI theme (light, dark, system)"

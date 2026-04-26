@@ -1,7 +1,7 @@
 """add_is_default_and_closed_at_to_account
 
 Revision ID: 7e931700b716
-Revises: eee962ca7f82
+Revises: 32e759734b42
 Create Date: 2026-03-31 07:31:33.427884
 
 """
@@ -13,7 +13,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = "7e931700b716"
-down_revision: Union[str, Sequence[str], None] = "eee962ca7f82"
+down_revision: Union[str, Sequence[str], None] = "32e759734b42"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

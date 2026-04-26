@@ -1,4 +1,4 @@
-"""Budget allocation domain filter sets and RBAC dependencies."""
+"""Budget domain dependencies."""
 
 import json
 from datetime import date
@@ -6,20 +6,15 @@ from typing import ClassVar, TypeVar
 
 from fastapi import Depends, HTTPException, status
 from pydantic import ValidationError
-from src.auth.dependencies import verified_user
-from src.auth.schemas import UserOut
-from src.budget_allocation.constants import (
+from src.budget.constants import (
     CREATE_BUDGET_PERMISSION,
     DELETE_BUDGET_PERMISSION,
     READ_BUDGET_PERMISSION,
     UPDATE_BUDGET_PERMISSION,
 )
-from src.budget_allocation.schemas import (
-    BudgetCopyIn,
-    BudgetCreateIn,
-    BudgetMoveIn,
-)
-from src.budget_allocation.service import get_tenant_period_config
+from src.budget.periods import get_period_boundaries
+from src.budget.schemas import BudgetCopyIn, BudgetCreateIn, BudgetMoveIn
+from src.budget.service import get_tenant_period_config
 from src.dependencies import TenantableUnitOfWorkDependency
 from src.schemas import BaseFilterSet, FilterField, Schema
 from src.security.dependencies import RBACAuthorizer
@@ -39,19 +34,14 @@ require_create_budget = Depends(RBACAuthorizer(CREATE_BUDGET_PERMISSION))
 require_update_budget = Depends(RBACAuthorizer(UPDATE_BUDGET_PERMISSION))
 require_delete_budget = Depends(RBACAuthorizer(DELETE_BUDGET_PERMISSION))
 
-
 T = TypeVar("T", bound=Schema)
 
 
 async def _build_period_context(
-    uow: TenantableUnitOfWorkDependency, user_id: int
+    uow: TenantableUnitOfWorkDependency,
 ) -> dict[str, object]:
     period_type, anchor, interval = await get_tenant_period_config(uow)
-    return {
-        "period_type": period_type,
-        "anchor": anchor,
-        "interval": interval,
-    }
+    return {"period_type": period_type, "anchor": anchor, "interval": interval}
 
 
 def _revalidate_with_period_context(
@@ -69,48 +59,35 @@ def _revalidate_with_period_context(
 async def parsed_budget_create(
     payload: BudgetCreateIn,
     uow: TenantableUnitOfWorkDependency,
-    user: UserOut = Depends(verified_user),
 ) -> BudgetCreateIn:
-    """Re-validate ``BudgetCreateIn`` with the user's period config."""
-    context = await _build_period_context(uow, user.id)
+    context = await _build_period_context(uow)
     return _revalidate_with_period_context(BudgetCreateIn, payload, context)
 
 
 async def parsed_budget_copy(
     payload: BudgetCopyIn,
     uow: TenantableUnitOfWorkDependency,
-    user: UserOut = Depends(verified_user),
 ) -> BudgetCopyIn:
-    """Re-validate ``BudgetCopyIn`` source/target months against the user's grid."""
-    context = await _build_period_context(uow, user.id)
+    context = await _build_period_context(uow)
     return _revalidate_with_period_context(BudgetCopyIn, payload, context)
 
 
 async def parsed_budget_move(
     payload: BudgetMoveIn,
     uow: TenantableUnitOfWorkDependency,
-    user: UserOut = Depends(verified_user),
 ) -> BudgetMoveIn:
-    """Re-validate ``BudgetMoveIn`` month against the user's period grid."""
-    context = await _build_period_context(uow, user.id)
+    context = await _build_period_context(uow)
     return _revalidate_with_period_context(BudgetMoveIn, payload, context)
 
 
 async def parsed_budget_clear_month(
     uow: TenantableUnitOfWorkDependency,
     month: date,
-    user: UserOut = Depends(verified_user),
 ) -> date:
-    """Snap-and-validate the ``month`` query param for DELETE /budgets/clear."""
-    context = await _build_period_context(uow, user.id)
-    period_type = context["period_type"]
-    if period_type is None:
-        return month
-    from src.budget_allocation.periods import get_period_boundaries
-
+    context = await _build_period_context(uow)
     snapped, _ = get_period_boundaries(
         month,
-        period_type,  # type: ignore[arg-type]
+        context["period_type"],  # type: ignore[arg-type]
         context["anchor"],  # type: ignore[arg-type]
         context["interval"] or 1,  # type: ignore[operator]
     )
@@ -122,7 +99,7 @@ async def parsed_budget_clear_month(
                     "type": "period_boundary",
                     "loc": ["query", "month"],
                     "msg": (
-                        f"month {month.isoformat()} does not match the user's "
+                        f"month {month.isoformat()} does not match the budget "
                         f"period boundary (expected {snapped.isoformat()})"
                     ),
                     "input": month.isoformat(),

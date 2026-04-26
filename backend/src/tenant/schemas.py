@@ -1,7 +1,7 @@
 """Tenant-related Pydantic schemas."""
 
 import re
-from datetime import datetime
+from datetime import date
 from typing import Optional
 
 from pydantic import ConfigDict, EmailStr, Field, field_validator, model_validator
@@ -131,7 +131,7 @@ class TenantSettingsOut(Schema):
     budget_period_type: BudgetPeriodType = Field(
         description="Budget period type (monthly, days)"
     )
-    budget_period_anchor: UTCDatetime | None = Field(
+    budget_period_anchor: date | None = Field(
         default=None, description="Anchor date for period calculation (ISO 8601)"
     )
     budget_period_interval: int = Field(description="Period interval multiplier")
@@ -143,7 +143,7 @@ class TenantSettingsUpdateIn(Schema):
     budget_period_type: BudgetPeriodType | None = Field(
         default=None, description="Budget period type"
     )
-    budget_period_anchor: datetime | None = Field(
+    budget_period_anchor: date | None = Field(
         default=None, description="Anchor date for period calculation"
     )
     budget_period_interval: int | None = Field(

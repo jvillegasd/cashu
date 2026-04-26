@@ -5,13 +5,15 @@ import csv
 import io
 import re
 from datetime import date, datetime
+from types import SimpleNamespace
 from typing import Optional
 
 from src.account.exceptions import AccountClosed
 from src.account.service import recalculate_balance
-from src.budget_allocation.service import (
-    get_tenant_period_config,
-    invalidate_carryover_from_period,
+from src.budget.transaction_hooks import (
+    apply_transaction,
+    reapply_transaction,
+    revert_transaction,
 )
 from src.exchange_rate.service import get_source_rate_info
 from src.interfaces import IUnitOfWork
@@ -233,31 +235,13 @@ async def import_transactions_from_csv(
 
     # Insert transactions and attach exchange rates per row
     if valid_rows:
-        affected_periods: dict[int, date] = {}
         for row in valid_rows:
             tx = await uow.transactions.create(**row)
             await attach_exchange_rate(tx, uow)
-            category_id = row.get("category_id")
-            tx_date = row.get("date")
-            if isinstance(category_id, int) and isinstance(tx_date, date):
-                existing = affected_periods.get(category_id)
-                if existing is None or tx_date < existing:
-                    affected_periods[category_id] = tx_date
+            await apply_transaction(uow, tx)
 
         # Recalculate account balance
         await recalculate_balance(account_id, uow)
-
-        if affected_periods and user_id is not None:
-            period_type, anchor, interval = await get_tenant_period_config(uow)
-            for category_id, affected_date in affected_periods.items():
-                await invalidate_carryover_from_period(
-                    uow,
-                    category_id,
-                    affected_date,
-                    period_type=period_type,
-                    anchor=anchor,
-                    interval=interval,
-                )
 
     return {
         "imported": len(valid_rows),
@@ -289,16 +273,7 @@ async def create_transaction(
 
     await recalculate_balance(data.account_id, uow)
 
-    if transaction.category_id is not None:
-        period_type, anchor, interval = await get_tenant_period_config(uow)
-        await invalidate_carryover_from_period(
-            uow,
-            transaction.category_id,
-            transaction.date,
-            period_type=period_type,
-            anchor=anchor,
-            interval=interval,
-        )
+    await apply_transaction(uow, transaction)
 
     return transaction
 
@@ -312,7 +287,15 @@ async def update_transaction(
     old_account_id = old.account_id
     old_currency = old.currency
     old_date = old.date
-    old_category_id = old.category_id
+    old_snapshot = SimpleNamespace(
+        id=old.id,
+        date=old.date,
+        amount=old.amount,
+        currency=old.currency,
+        category_id=old.category_id,
+        recurrent_id=old.recurrent_id,
+        exchange_rate_value=old.exchange_rate_value,
+    )
 
     update_data = data.model_dump(exclude_unset=True)
     new_account_id = update_data.get("account_id")
@@ -346,23 +329,7 @@ async def update_transaction(
     if old_account_id != transaction.account_id:
         await recalculate_balance(old_account_id, uow)
 
-    affected_categories = {
-        category_id
-        for category_id in (old_category_id, transaction.category_id)
-        if category_id is not None
-    }
-    if affected_categories:
-        period_type, anchor, interval = await get_tenant_period_config(uow)
-        earliest_date = min(old_date, transaction.date)
-        for category_id in affected_categories:
-            await invalidate_carryover_from_period(
-                uow,
-                category_id,
-                earliest_date,
-                period_type=period_type,
-                anchor=anchor,
-                interval=interval,
-            )
+    await reapply_transaction(uow, old_snapshot, transaction)
 
     return transaction
 
@@ -374,19 +341,9 @@ async def delete_transaction(
     transaction = await uow.transactions.get_by_id(transaction_id)
     if transaction.recurrent_id:
         await delete_payment_by_transaction(transaction.id, uow)
+    await revert_transaction(uow, transaction)
     await uow.transactions.delete_by_id(transaction_id)
 
     await recalculate_balance(transaction.account_id, uow)
-
-    if transaction.category_id is not None:
-        period_type, anchor, interval = await get_tenant_period_config(uow)
-        await invalidate_carryover_from_period(
-            uow,
-            transaction.category_id,
-            transaction.date,
-            period_type=period_type,
-            anchor=anchor,
-            interval=interval,
-        )
 
     return transaction

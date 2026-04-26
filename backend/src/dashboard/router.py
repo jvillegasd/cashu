@@ -33,8 +33,8 @@ async def get_summary(
     month: Optional[str] = Query(None, pattern=r"^\d{4}-\d{2}(-\d{2})?$"),
     user: UserOut = Depends(verified_user),
 ) -> PeriodSummaryOut:
-    from src.budget_allocation.periods import get_period_boundaries
-    from src.budget_allocation.service import get_tenant_period_config
+    from src.budget.periods import get_period_boundaries
+    from src.budget.service import get_tenant_period_config
 
     primary_currency = await _get_primary_currency(user.id, uow)
     parsed = _parse_month(month)
@@ -57,8 +57,8 @@ async def get_breakdown(
     month: Optional[str] = Query(None, pattern=r"^\d{4}-\d{2}(-\d{2})?$"),
     user: UserOut = Depends(verified_user),
 ) -> BreakdownOut:
-    from src.budget_allocation.periods import get_period_boundaries
-    from src.budget_allocation.service import get_tenant_period_config
+    from src.budget.periods import get_period_boundaries
+    from src.budget.service import get_tenant_period_config
 
     primary_currency = await _get_primary_currency(user.id, uow)
     parsed = _parse_month(month)

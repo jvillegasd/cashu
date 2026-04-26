@@ -12,7 +12,7 @@ from src.admin.schemas import (
 )
 from src.audit.models import AuditLog
 from src.auth.models import AuthUser
-from src.budget_allocation.models import Budget
+from src.budget.models import BudgetCategoryAllocation
 from src.tenant.models import Tenant
 from src.transaction.models import Transaction
 
@@ -30,7 +30,9 @@ class AdminAnalyticsRepository:
         total_tenants = await self._count_non_deleted(Tenant)
         total_transactions = await self._count_non_deleted(Transaction)
         total_accounts = await self._count_non_deleted(Account)
-        total_budget_allocations = await self._count_non_deleted(Budget)
+        total_budget_allocations = await self._count_non_deleted(
+            BudgetCategoryAllocation
+        )
 
         active_users_stmt = select(func.count(func.distinct(AuthUser.id))).where(
             AuthUser.deleted_at.is_(None),
@@ -112,7 +114,10 @@ class AdminAnalyticsRepository:
         ]
 
     async def _count_non_deleted(
-        self, model: type[AuthUser | Tenant | Transaction | Account | Budget]
+        self,
+        model: type[
+            AuthUser | Tenant | Transaction | Account | BudgetCategoryAllocation
+        ],
     ) -> int:
         stmt = select(func.count()).select_from(model).where(model.deleted_at.is_(None))
         result = await self._session.execute(stmt)

@@ -9,7 +9,7 @@ from src.account.models import *  # noqa: F403
 from src.attachment.models import *  # noqa: F403
 from src.audit.models import *  # noqa: F403
 from src.auth.models import *  # noqa: F403
-from src.budget_allocation.models import *  # noqa: F403
+from src.budget.models import *  # noqa: F403
 from src.exchange_rate.models import *  # noqa: F403
 from src.category.models import *  # noqa: F403
 from src.models import Base

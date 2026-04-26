@@ -1,7 +1,6 @@
 """Tenant-related database models."""
 
 from datetime import UTC, datetime, timedelta
-from typing import Optional
 
 from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -28,15 +27,6 @@ class Tenant(Base):
     __tablename__ = "tenant"
 
     name: Mapped[str] = mapped_column(String, nullable=False, unique=True)
-    budget_period_type: Mapped[str] = mapped_column(
-        String(20), nullable=False, default="monthly", server_default="monthly"
-    )
-    budget_period_anchor: Mapped[Optional[datetime]] = mapped_column(
-        DateTime(timezone=True), nullable=True, default=None
-    )
-    budget_period_interval: Mapped[int] = mapped_column(
-        Integer, nullable=False, default=1, server_default="1"
-    )
 
     def __repr__(self) -> str:
         return f"Tenant(id={self.id!r}, name={self.name!r})"

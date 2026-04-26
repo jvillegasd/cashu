@@ -1,21 +1,16 @@
-"""Budget allocation domain Pydantic schemas."""
+"""Budget domain Pydantic schemas."""
 
 from datetime import date
 from typing import Any, Optional
 
-from pydantic import Field, ValidationInfo, model_validator
+from pydantic import Field, ValidationInfo, field_validator, model_validator
 from pydantic_core import PydanticCustomError
-from src.budget_allocation.periods import get_period_boundaries
+from src.budget.constants import BudgetRolloverType
+from src.budget.periods import get_period_boundaries
 from src.schemas import Schema, UTCDatetime
 
 
 def _expected_period_boundary(value: date, ctx: dict[str, Any]) -> date | None:
-    """Return the period start for ``value`` per the user's config.
-
-    Returns ``None`` when no usable context is present so the validator
-    can stay a no-op during FastAPI's initial body parse — the route's
-    dependency re-validates with full context before the handler runs.
-    """
     period_type = ctx.get("period_type")
     if period_type is None:
         return None
@@ -31,7 +26,7 @@ def _enforce_period_boundary(field_name: str, value: date, ctx: dict[str, Any]) 
         return
     raise PydanticCustomError(
         "period_boundary",
-        "{field} {value} does not match the user's period boundary "
+        "{field} {value} does not match the budget period boundary "
         "(expected {expected})",
         {
             "field": field_name,
@@ -50,9 +45,8 @@ class BudgetCreateIn(Schema):
     def _month_must_match_period_boundary(
         self, info: ValidationInfo
     ) -> "BudgetCreateIn":
-        ctx = info.context or {}
-        if ctx:
-            _enforce_period_boundary("month", self.month, ctx)
+        if info.context:
+            _enforce_period_boundary("month", self.month, info.context)
         return self
 
 
@@ -69,16 +63,13 @@ class BudgetCopyIn(Schema):
     def _months_must_match_period_boundary(
         self, info: ValidationInfo
     ) -> "BudgetCopyIn":
-        ctx = info.context or {}
-        if ctx:
-            _enforce_period_boundary("source_month", self.source_month, ctx)
-            _enforce_period_boundary("target_month", self.target_month, ctx)
+        if info.context:
+            _enforce_period_boundary("source_month", self.source_month, info.context)
+            _enforce_period_boundary("target_month", self.target_month, info.context)
         return self
 
 
 class BudgetSummaryTotals(Schema):
-    """Aggregated totals for inflow or outflow."""
-
     budgeted: float = 0
     activity: float = 0
     available: float = 0
@@ -88,8 +79,6 @@ class BudgetSummaryTotals(Schema):
 
 
 class BudgetSummaryCategoryInfo(Schema):
-    """Category metadata within a budget summary."""
-
     id: int
     name: str
     group_id: int | None = None
@@ -98,8 +87,6 @@ class BudgetSummaryCategoryInfo(Schema):
 
 
 class BudgetSummaryCategoryTotals(Schema):
-    """Per-category budget totals."""
-
     budget_id: int | None = None
     budgeted: float = 0
     activity: float = 0
@@ -110,15 +97,11 @@ class BudgetSummaryCategoryTotals(Schema):
 
 
 class BudgetSummaryCategory(Schema):
-    """Per-category budget summary entry."""
-
     category: BudgetSummaryCategoryInfo
     totals: BudgetSummaryCategoryTotals
 
 
 class BudgetSummaryOut(Schema):
-    """Complete budget summary for a period (or calendar month)."""
-
     month: date
     period_start: date | None = None
     period_end: date | None = None
@@ -128,24 +111,19 @@ class BudgetSummaryOut(Schema):
 
 
 class BudgetMoveIn(Schema):
-    """Move available budget between two outflow categories."""
-
     month: date
     from_category_id: int
     to_category_id: int
-    amount: float = Field(gt=0, description="Amount to move (must be positive)")
+    amount: float = Field(gt=0, description="Amount to move")
 
     @model_validator(mode="after")
     def _month_must_match_period_boundary(self, info: ValidationInfo) -> "BudgetMoveIn":
-        ctx = info.context or {}
-        if ctx:
-            _enforce_period_boundary("month", self.month, ctx)
+        if info.context:
+            _enforce_period_boundary("month", self.month, info.context)
         return self
 
 
 class BudgetMoveOut(Schema):
-    """Result of a budget move operation."""
-
     from_category_id: int
     from_new_budgeted: float
     to_category_id: int
@@ -154,8 +132,6 @@ class BudgetMoveOut(Schema):
 
 
 class BudgetSuggestionsOut(Schema):
-    """Contextual suggestions for setting a budget amount."""
-
     previous_budgeted: float | None = None
     previous_activity: float | None = None
     average_activity_3m: float | None = None
@@ -167,9 +143,80 @@ class BudgetOut(Schema):
     id: int
     month: date
     budgeted: float
-    activity: float = Field(
-        default=0, description="Computed sum of transactions for this category/month"
-    )
+    activity: float = 0
     category_id: int
     created_at: UTCDatetime
     updated_at: Optional[UTCDatetime] = None
+
+
+class BudgetSettingsOut(Schema):
+    id: int
+    tenant_id: int
+    name: str
+    period_type: str
+    period_anchor: date | None = None
+    period_interval: int
+    base_income_mode: str
+    starts_on: date
+    primary_currency: str
+    created_at: UTCDatetime
+    updated_at: Optional[UTCDatetime] = None
+
+
+class BudgetSettingsUpdateIn(Schema):
+    name: str | None = Field(default=None, min_length=1, max_length=120)
+    period_type: str | None = Field(default=None, pattern="^(monthly|days)$")
+    period_anchor: date | None = None
+    period_interval: int | None = Field(default=None, ge=1, le=365)
+    base_income_mode: str | None = Field(
+        default=None, pattern="^(expected|current|larger)$"
+    )
+
+    @model_validator(mode="after")
+    def validate_period_anchor_required(self) -> "BudgetSettingsUpdateIn":
+        if self.period_type == "days" and self.period_anchor is None:
+            raise ValueError("period_anchor is required for days period type")
+        return self
+
+
+class BudgetCategoryOut(Schema):
+    id: int
+    budget_id: int
+    category_id: int
+    rollover_type: str = BudgetRolloverType.NONE
+    rollover_start_period_id: int | None = None
+    display_order: int = 0
+    is_active: bool = True
+    created_at: UTCDatetime
+    updated_at: Optional[UTCDatetime] = None
+
+
+class BudgetCategoryCreateIn(Schema):
+    category_id: int
+    rollover_type: str = BudgetRolloverType.NONE
+    rollover_start_period: date | None = None
+    display_order: int = 0
+    is_active: bool = True
+
+    @field_validator("rollover_type")
+    @classmethod
+    def validate_rollover_type(cls, value: str) -> str:
+        if value not in {BudgetRolloverType.NONE, BudgetRolloverType.ENABLED}:
+            raise ValueError("rollover_type must be 'none' or 'enabled'")
+        return value
+
+
+class BudgetCategoryUpdateIn(Schema):
+    rollover_type: str | None = None
+    rollover_start_period: date | None = None
+    display_order: int | None = None
+    is_active: bool | None = None
+
+    @field_validator("rollover_type")
+    @classmethod
+    def validate_rollover_type(cls, value: str | None) -> str | None:
+        if value is None:
+            return value
+        if value not in {BudgetRolloverType.NONE, BudgetRolloverType.ENABLED}:
+            raise ValueError("rollover_type must be 'none' or 'enabled'")
+        return value
