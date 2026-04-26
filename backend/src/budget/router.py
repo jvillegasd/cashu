@@ -242,10 +242,10 @@ async def move_budget_endpoint(
     )
     return BudgetMoveOut(
         from_category_id=data.from_category_id,
-        from_new_budgeted=from_new,
+        from_new_budgeted=float(from_new),
         to_category_id=data.to_category_id,
-        to_new_budgeted=to_new,
-        amount_moved=data.amount,
+        to_new_budgeted=float(to_new),
+        amount_moved=float(data.amount),
     )
 
 

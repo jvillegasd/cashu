@@ -38,8 +38,8 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 
     from apscheduler.schedulers.asyncio import AsyncIOScheduler
     from apscheduler.triggers.cron import CronTrigger
-    from src.exchange_rate.scheduler import run_daily_rate_fetch
     from src.budget.jobs import run_daily_budget_materialization
+    from src.exchange_rate.scheduler import run_daily_rate_fetch
     from src.notification.scheduler import (
         run_daily_notification_checks,
         run_notification_cleanup,

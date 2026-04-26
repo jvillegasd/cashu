@@ -19,8 +19,8 @@ from src.budget.models import Budget, BudgetPeriod
 from src.budget.repositories import BudgetPeriodRepository
 from src.budget.service import get_budget_settings
 from src.tenant.models import Tenant
-from tests.conftest import TestUnitOfWork
 
+from tests.conftest import TestUnitOfWork
 
 # ---------------------------------------------------------------------------
 # Materialization
@@ -122,7 +122,9 @@ async def test_delete_transaction_reverts_allocation_activity(
     assert resp.status_code == 204
 
     summary = await integration_client.get("/budgets/summary?month=2026-04-01")
-    cats = [c for c in summary.json()["categories"] if c["category"]["id"] == category_id]
+    cats = [
+        c for c in summary.json()["categories"] if c["category"]["id"] == category_id
+    ]
     assert cats[0]["totals"]["activity"] == pytest.approx(0)
 
 
@@ -377,7 +379,5 @@ async def test_period_repo_does_not_leak_across_tenants(_test_session, tenant_id
     await _test_session.flush()
 
     repo = BudgetPeriodRepository(_test_session, tenant_id=tenant_id)
-    assert (
-        await repo.find_by_start(other_budget.id, date(2026, 4, 1))
-    ) is None
+    assert (await repo.find_by_start(other_budget.id, date(2026, 4, 1))) is None
     assert (await repo.find_covering(other_budget.id, date(2026, 4, 15))) is None

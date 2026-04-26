@@ -63,7 +63,7 @@ async def ensure_budget_categories(
             budget.id, active_only=False
         )
     }
-    rows = [
+    rows: list[dict[str, object]] = [
         {"budget_id": budget.id, "category_id": category.id, "display_order": idx}
         for idx, category in enumerate(category_result.items)
         if category.id not in existing_ids
