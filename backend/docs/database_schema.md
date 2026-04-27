@@ -228,20 +228,78 @@ Recurring financial commitments (subscriptions, bills). Extends `TenantableBase`
 
 ### `budget`
 
-Monthly budget allocation per category. Table name: `budget`. Extends `TenantableBase`.
+One row per tenant. Owns period configuration, base-income mode, and the active currency. See [`budgets.md`](budgets.md) for the full system reference.
 
 | Column | Type | Constraints |
 |---|---|---|
 | `id` | BigInteger | PK |
-| `tenant_id` | Integer | FK `tenant.id`, NOT NULL, indexed |
-| `month` | Date | NOT NULL |
-| `budgeted` | Numeric(19,4) | NOT NULL, default 0 |
-| `activity` | Numeric(19,4) | NOT NULL, default 0 |
-| `available` | Numeric(19,4) | NOT NULL, default 0 |
-| `category_id` | Integer | FK `category.id`, NOT NULL |
+| `tenant_id` | Integer | FK `tenant.id`, NOT NULL, unique partial index where `deleted_at IS NULL` |
+| `name` | String(120) | NOT NULL, default `"Cashu"` |
+| `period_type` | String(20) | NOT NULL, default `"monthly"` (`"monthly"` \| `"days"`) |
+| `period_anchor` | Date | nullable; required when `period_type = "days"` |
+| `period_interval` | Integer | NOT NULL, default 1 |
+| `base_income_mode` | String(20) | NOT NULL, default `"expected"` (`"expected"` \| `"current"` \| `"larger"`) |
+| `starts_on` | Date | NOT NULL — earliest period this budget materializes |
+| `primary_currency` | String(3) | NOT NULL, default `"USD"` (denormalized from `user_setting` at create time) |
 | `created_at` | DateTime(tz) | NOT NULL, default `now()` |
 | `updated_at` | DateTime(tz) | nullable |
 | `deleted_at` | DateTime(tz) | nullable, indexed |
+
+### `budget_category`
+
+Membership row joining a `budget` to a tenant `category`, plus per-category rollover settings.
+
+| Column | Type | Constraints |
+|---|---|---|
+| `id` | BigInteger | PK |
+| `budget_id` | Integer | FK `budget.id`, ON DELETE CASCADE, NOT NULL |
+| `category_id` | Integer | FK `category.id`, ON DELETE CASCADE, NOT NULL |
+| `rollover_type` | String(20) | NOT NULL, default `"none"` (`"none"` \| `"enabled"`) |
+| `rollover_start_period_id` | Integer | FK `budget_period.id`, ON DELETE SET NULL, nullable |
+| `display_order` | Integer | NOT NULL, default 0 |
+| `is_active` | Boolean | NOT NULL, default `true` |
+| `created_at` | DateTime(tz) | NOT NULL, default `now()` |
+| `updated_at` | DateTime(tz) | nullable |
+| `deleted_at` | DateTime(tz) | nullable, indexed |
+
+Unique partial index on `(budget_id, category_id) WHERE deleted_at IS NULL`. Tenant scoping flows through `budget_id → budget.tenant_id`.
+
+### `budget_period`
+
+A materialized period for a budget. The daily `run_daily_budget_materialization` job keeps a rolling 12-past + 12-future window of these rows; `materialization.get_or_create_period` lazy-creates rows outside the window.
+
+| Column | Type | Constraints |
+|---|---|---|
+| `id` | BigInteger | PK |
+| `budget_id` | Integer | FK `budget.id`, ON DELETE CASCADE, NOT NULL |
+| `period_start` | Date | NOT NULL — inclusive |
+| `period_end` | Date | NOT NULL — inclusive |
+| `created_at` | DateTime(tz) | NOT NULL, default `now()` |
+| `updated_at` | DateTime(tz) | nullable |
+| `deleted_at` | DateTime(tz) | nullable, indexed |
+
+Unique partial index on `(budget_id, period_start) WHERE deleted_at IS NULL`; covering index on `(budget_id, period_start)` for range scans.
+
+### `budget_category_allocation`
+
+The workhorse table — one row per `(budget_period, budget_category)`. Activity is stored, written by transaction-side hooks in `src/budget/transaction_hooks.py`. `available` is a Postgres `GENERATED` column and is never written by application code.
+
+| Column | Type | Constraints |
+|---|---|---|
+| `id` | BigInteger | PK |
+| `budget_period_id` | Integer | FK `budget_period.id`, ON DELETE CASCADE, NOT NULL |
+| `budget_category_id` | Integer | FK `budget_category.id`, ON DELETE CASCADE, NOT NULL |
+| `budgeted` | Numeric(19,4) | NOT NULL, default 0 |
+| `activity` | Numeric(19,4) | NOT NULL, default 0 |
+| `recurring_activity` | Numeric(19,4) | NOT NULL, default 0 |
+| `other_activity` | Numeric(19,4) | NOT NULL, default 0 |
+| `carryover_in` | Numeric(19,4) | NOT NULL, default 0 |
+| `available` | Numeric(19,4) | **GENERATED** `budgeted + activity + carryover_in`, persisted |
+| `created_at` | DateTime(tz) | NOT NULL, default `now()` |
+| `updated_at` | DateTime(tz) | nullable |
+| `deleted_at` | DateTime(tz) | nullable, indexed |
+
+Unique partial index on `(budget_period_id, budget_category_id) WHERE deleted_at IS NULL`; covering index on `(budget_category_id, budget_period_id)`.
 
 ## Entity Relationships
 
@@ -253,7 +311,7 @@ Tenant (1) ──< CategoryGroup (many)
 Tenant (1) ──< Category (many)
 Tenant (1) ──< Transaction (many)
 Tenant (1) ──< RecurrentTransaction (many)
-Tenant (1) ──< Budget (many)
+Tenant (1) ──o Budget (exactly one)
 
 SecurityRole (1) ──< AuthUser (many)
 SecurityRole (1) ──< SecurityRolePermission (many)
@@ -265,5 +323,10 @@ CategoryGroup (1) ──< Category (many)
 Account (1) ──< Transaction (many)
 Category (1) ──< Transaction (many)
 RecurrentTransaction (1) ──< Transaction (many)
-Category (1) ──< Budget (many)
+
+Budget (1) ──< BudgetCategory (many)
+Budget (1) ──< BudgetPeriod (many)
+Category (1) ──< BudgetCategory (many)
+BudgetCategory (1) ──< BudgetCategoryAllocation (many)
+BudgetPeriod (1) ──< BudgetCategoryAllocation (many)
 ```

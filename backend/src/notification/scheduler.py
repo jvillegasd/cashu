@@ -118,7 +118,7 @@ async def _check_payment_reminders(uow: "UnitOfWork", user_id: int) -> None:
 
 async def _check_budget_alerts(uow: "UnitOfWork", user_id: int) -> None:
     """Create notifications for overspent categories and utilization thresholds."""
-    from src.budget_allocation.service import get_budget_summary
+    from src.budget.service import get_budget_summary
 
     today = date.today()
     month = today.replace(day=1)

@@ -28,15 +28,13 @@ async def create_category(data: CategoryCreateIn, uow: IUnitOfWork):
 
 async def update_category(category_id: int, data: CategoryUpdateIn, uow: IUnitOfWork):
     """Update a category and clear any stale rollover snapshots."""
-    from src.budget_allocation.service import invalidate_carryover_for_categories
+    from src.budget.service import invalidate_carryover_for_categories
 
     category = await uow.categories.update_by_id(
         category_id, **data.model_dump(exclude_unset=True)
     )
 
     rollover_sensitive_fields = {
-        "rollover_type",
-        "rollover_start_month",
         "hidden",
         "treat_as_income",
         "category_group_id",
@@ -49,7 +47,7 @@ async def update_category(category_id: int, data: CategoryUpdateIn, uow: IUnitOf
 
 async def delete_category(category_id: int, uow: IUnitOfWork):
     """Delete a category and drop derived rollover snapshots."""
-    from src.budget_allocation.service import invalidate_carryover_for_categories
+    from src.budget.service import invalidate_carryover_for_categories
 
     category = await uow.categories.get_by_id(category_id)
     await invalidate_carryover_for_categories(uow, [category.id])
@@ -66,7 +64,7 @@ async def update_category_group(
     group_id: int, data: CategoryGroupUpdateIn, uow: IUnitOfWork
 ):
     """Update a category group and invalidate affected member snapshots."""
-    from src.budget_allocation.service import invalidate_carryover_for_categories
+    from src.budget.service import invalidate_carryover_for_categories
 
     group = await uow.category_groups.update_by_id(
         group_id, **data.model_dump(exclude_unset=True)
@@ -81,7 +79,7 @@ async def update_category_group(
 
 async def delete_category_group(group_id: int, uow: IUnitOfWork):
     """Delete a category group and invalidate member category snapshots."""
-    from src.budget_allocation.service import invalidate_carryover_for_categories
+    from src.budget.service import invalidate_carryover_for_categories
 
     categories = await uow.categories.find_all(filters=_group_filter(group_id))
     await invalidate_carryover_for_categories(

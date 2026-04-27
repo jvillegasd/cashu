@@ -254,30 +254,38 @@ export function useTransactions(filters) {
 
 ## Budget Business Logic
 
-### Data Flow
-The budget page uses a single API call: `GET /budgets/summary?month=YYYY-MM-DD`
-- **Hook**: `useBudgetsForDisplay(month, baseIncome)` in `hooks/use-budgets.ts`
-- Splits categories into `budgetInflow` / `budgetOutflow` groups
-- Computes `available` per row (formula depends on inflow vs outflow and baseIncome setting)
+The frontend talks to a budget domain that owns its own data model on the backend (one `Budget` per tenant; period and base-income config live there, not on `user_setting`). The full reference is `backend/docs/budgets.md`. Frontend-relevant facts:
 
-### Stored vs Computed
-- **Stored** (in `budget` table): `budgeted` (the user's allocation per category/month)
-- **Computed** (from transactions): `activity`, `recurring_activity`, `other_activity`
-- **Computed** (frontend): `available = budgeted + activity` (for outflow); inflow uses Base Income setting
+### Data Flow
+The budget page uses a single API call: `GET /budgets/summary?month=YYYY-MM-DD`.
+
+- **Hook**: `useBudgetsForDisplay(month, baseIncome)` in `hooks/use-budgets.ts`.
+- Splits categories into `budgetInflow` / `budgetOutflow` groups.
+- For outflow rows the `available` returned by the server is authoritative (it is a Postgres `GENERATED` column, `budgeted + activity + carryover_in`).
+- For inflow rows the displayed "Budgetable" is recomputed locally from `baseIncome` (see below).
+
+### Server-side vs frontend
+- **Stored on `budget_category_allocation`**: `budgeted`, `activity`, `recurring_activity`, `other_activity`, `carryover_in`. Activity is written by transaction-side hooks on the backend in the same DB transaction as the transaction write.
+- **Generated on the server**: `available = budgeted + activity + carryover_in`. The frontend should not recompute outflow `available`.
+- **Recomputed on the frontend**: only the inflow "Budgetable" column under each Base Income mode and the sidebar "Remaining to Assign".
 
 ### Inline Budget Editing
-- Categories without a budget record show with `id: null` and `$0.00` budgeted
-- On blur: `id` exists → `PUT /budgets/{id}` (update); `id` is null → `POST /budgets` (upsert create)
-- `pendingCreates` ref prevents duplicate CREATEs for the same category
-- State derived from props on each render (not stale `useState`)
+- Categories without an allocation render with `id: null` and `$0.00`.
+- On blur: `id` exists → `PUT /budgets/{id}` (update); `id` is null → `POST /budgets` (upsert).
+- `pendingCreates` ref prevents duplicate POSTs for the same category during rapid editing.
+- Form state is derived from props on each render (no stale `useState`).
 
 ### Base Income Setting (`baseIncome`)
-Controls how inflow "Budgetable" column is computed:
+Stored on `Budget.base_income_mode` server-side; surfaced through `useUserSettings` for backwards compatibility. Controls how inflow "Budgetable" is computed:
+
 - `"expected"`: `available = budgeted` (the expected amount typed by user)
 - `"current"`: `available = activity` (actual income received)
 - `"larger"`: `available = Math.max(budgeted, activity)`
 
-Also affects sidebar "Remaining to Assign" = `totalInflowAvailable + totalOutflow`
+Also affects sidebar "Remaining to Assign" = `totalInflowAvailable + totalOutflow`.
+
+### Carryover (rollover)
+Configured per `BudgetCategory` on the backend. The frontend just reads `carryover` from each row and `general_pool_carryover` at the top level of `BudgetSummaryOut` and renders them — propagation happens server-side whenever `budgeted`, `activity`, or `carryover_in` upstream changes.
 
 ## Design Mockups
 

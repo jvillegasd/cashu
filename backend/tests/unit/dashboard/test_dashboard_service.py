@@ -2,7 +2,7 @@
 
 from datetime import date
 
-from src.budget_allocation.periods import get_period_boundaries
+from src.budget.periods import get_period_boundaries
 
 # ---------------------------------------------------------------------------
 # get_period_boundaries (monthly) — replacing former _month_range tests

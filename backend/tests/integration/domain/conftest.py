@@ -7,7 +7,12 @@ import pytest_asyncio
 from src.account.models import Account
 from src.auth.models import AuthUser, UserSetting
 from src.auth.security import hash_password
-from src.budget_allocation.models import Budget
+from src.budget.models import (
+    Budget,
+    BudgetCategory,
+    BudgetCategoryAllocation,
+    BudgetPeriod,
+)
 from src.category.models import Category, CategoryGroup
 from src.recurrent.models import RecurrentTransaction
 from src.security.models import (
@@ -295,12 +300,35 @@ async def dashboard_test_data(domain_test_data, _test_session):
 
     # Budget allocation for Rent category in March
     budget = Budget(
-        month=date(2024, 3, 1),
-        budgeted=1500,
-        category_id=expense_cat_id,
         tenant_id=tid,
+        name="Cashu",
+        period_type="monthly",
+        period_interval=1,
+        base_income_mode="expected",
+        starts_on=date(2024, 3, 1),
+        primary_currency="USD",
     )
     _test_session.add(budget)
+    await _test_session.flush()
+    budget_period = BudgetPeriod(
+        budget_id=budget.id,
+        period_start=date(2024, 3, 1),
+        period_end=date(2024, 3, 31),
+    )
+    _test_session.add(budget_period)
+    await _test_session.flush()
+    budget_category = BudgetCategory(
+        budget_id=budget.id,
+        category_id=expense_cat_id,
+    )
+    _test_session.add(budget_category)
+    await _test_session.flush()
+    allocation = BudgetCategoryAllocation(
+        budget_period_id=budget_period.id,
+        budget_category_id=budget_category.id,
+        budgeted=1500,
+    )
+    _test_session.add(allocation)
     await _test_session.flush()
 
     return {

@@ -1,9 +1,8 @@
 """Category domain database models."""
 
-from datetime import date
 from typing import Optional
 
-from sqlalchemy import Boolean, Date, ForeignKey, Index, Integer, String
+from sqlalchemy import Boolean, ForeignKey, Index, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from src.tenant.models import TenantableBase
 
@@ -41,12 +40,6 @@ class Category(TenantableBase):
     hidden: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     category_group_id: Mapped[Optional[int]] = mapped_column(
         Integer, ForeignKey("category_group.id"), nullable=True
-    )
-    rollover_type: Mapped[str] = mapped_column(
-        String(20), nullable=False, default="none", server_default="none"
-    )
-    rollover_start_month: Mapped[Optional[date]] = mapped_column(
-        Date, nullable=True, default=None
     )
 
     category_group: Mapped[Optional["CategoryGroup"]] = relationship(

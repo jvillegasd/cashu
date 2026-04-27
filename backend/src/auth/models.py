@@ -119,9 +119,6 @@ class UserSetting(Base):
     currency_locale: Mapped[str] = mapped_column(
         String(10), nullable=False, default="en-US"
     )
-    base_income: Mapped[str] = mapped_column(
-        String(20), nullable=False, default="expected"
-    )
     theme: Mapped[str] = mapped_column(String(10), nullable=False, default="system")
     notify_payment_reminders: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=True

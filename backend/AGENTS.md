@@ -65,10 +65,14 @@ uv run pytest -m integration
 
 ## Budget Rules
 
-- `budget` stores `budgeted`; `activity` and `available` are computed.
-- `POST /budgets` is an upsert.
-- `GET /budgets/summary` is the canonical budget page endpoint.
-- Base income behavior depends on `user_setting.base_income`.
+- One `Budget` per tenant owns period config and `base_income_mode`. Period and base-income settings are **not** on `user_setting`.
+- `BudgetCategory` is the membership/rollover row, `BudgetPeriod` is the materialized period, `BudgetCategoryAllocation` holds the per-period × per-category numbers.
+- `available` is a Postgres `GENERATED` column on the allocation row (`budgeted + activity + carryover_in`). Never assign to it.
+- `activity` is **stored**, not recomputed. `transaction.service.{create,update,delete}_transaction` calls hooks in `src/budget/transaction_hooks.py` inside the same DB transaction.
+- Carryover is propagated forward by `propagate_carryover_forward` whenever an upstream allocation's `budgeted`, `activity`, or `carryover_in` changes.
+- Money is `Decimal` end-to-end internally; `Out` schemas use `float` only at the JSON boundary.
+- `POST /budgets` is an upsert. `GET /budgets/summary` is the canonical budget-page endpoint and its wire format is unchanged from the pre-rewrite system.
+- Full reference: [`docs/budgets.md`](docs/budgets.md). Design rationale: [`docs/specs/budget-system-rewrite/plan.md`](docs/specs/budget-system-rewrite/plan.md).
 
 ## Docs
 

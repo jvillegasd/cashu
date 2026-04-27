@@ -186,7 +186,7 @@ class TestCheckBudgetAlerts:
     ):
         summary = SimpleNamespace(categories=categories)
         with patch(
-            "src.budget_allocation.service.get_budget_summary",
+            "src.budget.service.get_budget_summary",
             new_callable=AsyncMock,
             return_value=summary,
         ):
@@ -302,7 +302,7 @@ class TestCheckBudgetAlerts:
         cat = _make_budget_category(15, "Groceries", False, budgeted=500, activity=-425)
         summary = SimpleNamespace(categories=[cat])
         with patch(
-            "src.budget_allocation.service.get_budget_summary",
+            "src.budget.service.get_budget_summary",
             new_callable=AsyncMock,
             return_value=summary,
         ):

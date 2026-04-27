@@ -85,5 +85,5 @@ Create backend endpoints that aggregate data from existing domains to serve the 
 
 ## Dependencies
 
-- Existing domains: `transaction`, `account`, `budget_allocation`, `recurrent`, `category`
+- Existing domains: `transaction`, `account`, `budget`, `recurrent`, `category`
 - All dashboard endpoints are read-only aggregations — no new models or migrations needed

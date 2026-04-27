@@ -12,7 +12,7 @@ from src.audit.constants import AuditAction
 from src.audit.schemas import AuditEventIn
 from src.audit.service import log_audit_event
 from src.auth.schemas import UserOut, UserSettingOut
-from src.budget_allocation.schemas import BudgetOut
+from src.budget.schemas import BudgetOut
 from src.category.schemas import CategoryGroupOut
 from src.data_privacy.exceptions import ErasurePasswordMismatch
 from src.data_privacy.schemas import ExportCategories, ExportProfile
@@ -62,6 +62,9 @@ async def erase_user_data(
     # Hard delete all tenant-scoped data in FK dependency order
     await uow.recurrent_payments.hard_delete_all()
     await uow.transactions.hard_delete_all()
+    await uow.budget_category_allocations.hard_delete_all()
+    await uow.budget_categories.hard_delete_all()
+    await uow.budget_periods.hard_delete_all()
     await uow.budgets.hard_delete_all()
     await uow.recurrent_transactions.hard_delete_all()
     await uow.categories.hard_delete_all()
@@ -122,9 +125,20 @@ async def export_user_data(
         ],
     )
 
-    budgets_result = await uow.budgets.find_all(pagination=all_results)
+    budgets_result = await uow.budget_category_allocations.find_all(
+        pagination=all_results
+    )
     budgets = [
-        BudgetOut.model_validate(b, from_attributes=True) for b in budgets_result.items
+        BudgetOut(
+            id=b.id,
+            month=b.budget_period.period_start,
+            budgeted=float(b.budgeted),
+            activity=float(b.activity),
+            category_id=b.budget_category.category_id,
+            created_at=b.created_at,
+            updated_at=b.updated_at,
+        )
+        for b in budgets_result.items
     ]
 
     recurrents_result = await uow.recurrent_transactions.find_all(

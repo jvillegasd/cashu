@@ -235,8 +235,17 @@ async def send_tenant_invitation_email(
 
 async def get_tenant_settings(tenant_id: int, uow: IUnitOfWork) -> TenantSettingsOut:
     """Return the tenant's budget configuration."""
+    from src.budget.service import get_budget_settings
+
     tenant = await uow.tenants.get_by_id(tenant_id)
-    return TenantSettingsOut.model_validate(tenant)
+    budget = await get_budget_settings(uow)
+    return TenantSettingsOut(
+        id=tenant.id,
+        name=tenant.name,
+        budget_period_type=budget.period_type,
+        budget_period_anchor=budget.period_anchor,
+        budget_period_interval=budget.period_interval,
+    )
 
 
 async def update_tenant_settings(
@@ -244,16 +253,14 @@ async def update_tenant_settings(
     data: TenantSettingsUpdateIn,
     uow: IUnitOfWork,
 ) -> TenantSettingsOut:
-    """Update tenant period config and clear stale carryover/pool snapshots.
+    """Compatibility wrapper for budget period settings."""
+    from src.budget.schemas import BudgetSettingsUpdateIn
+    from src.budget.service import update_budget_settings
 
-    Period config is the grid that snapshot ``period_start`` keys are
-    aligned to. Changing it invalidates every cached snapshot for this
-    tenant; both will be lazily rebuilt on the next summary read.
-    """
     update_data = data.model_dump(exclude_none=True, exclude_unset=True)
     if update_data:
-        await uow.tenants.update_by_id(tenant_id, **update_data)
-        await uow.carryovers.delete_all_for_tenant()
-        await uow.budget_pool_balances.delete_all_for_tenant()
-    tenant = await uow.tenants.get_by_id(tenant_id)
-    return TenantSettingsOut.model_validate(tenant)
+        mapped = {
+            key.replace("budget_", "", 1): value for key, value in update_data.items()
+        }
+        await update_budget_settings(BudgetSettingsUpdateIn(**mapped), uow)
+    return await get_tenant_settings(tenant_id, uow)

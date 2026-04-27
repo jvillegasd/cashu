@@ -64,7 +64,7 @@ src/<domain>/
 - `src/category/` — Categories and category groups with nested relationships
 - `src/transaction/` — Financial transactions with account/category/recurrent FKs
 - `src/recurrent/` — Recurring transactions (subscriptions, bills)
-- `src/budget_allocation/` — Monthly budget allocations per category. Only `budgeted` is stored; `activity` is computed from transactions, `available` is computed on the frontend. Summary endpoint (`GET /budgets/summary`) returns per-category data with activity split (recurring vs other). Create endpoint is an upsert (idempotent). Unique constraint: `(month, category_id, tenant_id)`
+- `src/budget/` — One `Budget` per tenant owns period config and primary currency. `BudgetCategory` is the membership/rollover row, `BudgetPeriod` materializes a single period (e.g. one row per month), and `BudgetCategoryAllocation` holds the per-period × per-category numbers. `available` is a PostgreSQL `GENERATED` column. Activity is **stored** and kept current via transaction-side hooks; carryover is propagated eagerly into later periods.
 
 ## Commands
 
@@ -94,30 +94,49 @@ alembic downgrade -1
 ## Budget Business Logic
 
 ### Data Model
-- `budget` table stores only `month`, `budgeted`, `category_id`, `tenant_id`
-- `activity` and `available` are **never stored** — always computed
-- One budget per category per month per tenant (unique constraint)
-- Create endpoint (`POST /budgets`) is an **upsert**: updates if exists, creates if not
+Four entities (see `src/budget/models.py`):
+- `budget` — one row per tenant, owns `period_type` (`monthly` / `days`), `period_anchor`, `period_interval`, `base_income_mode`, and `primary_currency`. Unique partial index on `tenant_id` (active rows).
+- `budget_category` — membership row joining `budget` to `category`, plus `rollover_type` (`none` / `enabled`) and `rollover_start_period_id`.
+- `budget_period` — a materialized period for a budget; `period_start` / `period_end`. Unique partial index on `(budget_id, period_start)` (active rows).
+- `budget_category_allocation` — the workhorse, one row per `(period, category)`. Stores `budgeted`, `activity`, `recurring_activity`, `other_activity`, `carryover_in` as `Numeric(19, 4)`. **`available` is a PostgreSQL `Computed` column (`budgeted + activity + carryover_in`, persisted)** — never assign to it directly.
 
-### Computed Fields
-- **activity**: Sum of transactions for a category in a month, computed via `TransactionRepository.sum_by_categories_in_month()`
-- **recurring_activity**: Transactions where `recurrent_id IS NOT NULL`
-- **other_activity**: Transactions where `recurrent_id IS NULL`
-- **available**: `budgeted + activity` (computed on frontend). Since expenses are negative, this gives `1500 + (-1500) = 0`
+### Materialization
+- **Rolling window**: `materialize_window` materializes 12 past + current + 12 future periods per budget. Wired into the daily APScheduler job via `src/budget/jobs.run_daily_budget_materialization`.
+- **Lazy fallback**: `get_or_create_period` materializes on demand for any reference date outside the window. `BudgetPeriodRepository.insert_if_missing` uses `INSERT … ON CONFLICT DO NOTHING` so concurrent requests for the same period don't trip the unique partial index.
+- **Category bootstrap**: `ensure_budget_categories` inserts a `budget_category` row for every tenant category that doesn't yet have one (also via `ON CONFLICT DO NOTHING`).
 
-### Summary Endpoint (`GET /budgets/summary?month=`)
-Returns everything the budget page needs in one call:
-- `totals.inflow/outflow`: aggregated budgeted, activity, available, recurring/other split
-- `categories[]`: per-category `{ category: { id, name, group_*, is_income }, totals: { budget_id, budgeted, activity, available, recurring_activity, other_activity } }`
-- Hidden categories/groups are excluded at query level (`find_visible()`, `find_ungrouped_visible()`)
+### Transaction hooks
+`src/budget/transaction_hooks.py` provides three entry points called inside the same `UnitOfWork` as the transaction write — atomicity is guaranteed:
+- `apply_transaction(uow, txn)` — after create
+- `revert_transaction(uow, txn)` — before delete
+- `reapply_transaction(uow, old, new)` — on update (revert old + apply new; handles category swaps)
 
-### Base Income Setting
-User setting (`user_setting.base_income`, enum: `expected`/`current`/`larger`) controls how inflow Budgetable is computed:
-- `expected`: Budgetable = budgeted amount
-- `current`: Budgetable = actual income activity
-- `larger`: Budgetable = max(budgeted, activity)
+Each hook resolves the budget, lazily materializes the covering period, finds the matching allocation, increments `activity` (and either `recurring_activity` or `other_activity` based on `recurrent_id`), and propagates carryover forward.
 
-This also affects the sidebar's "Remaining to Assign" calculation.
+### Carryover (`src/budget/carryover.py`)
+- When `rollover_type = 'enabled'`, period N+1's `carryover_in` mirrors period N's `available`. Both surplus and overspend roll forward.
+- Periods strictly before `rollover_start_period_id` are forced to `carryover_in = 0`.
+- `propagate_carryover_forward` short-circuits as soon as a downstream allocation already has the expected `carryover_in`.
+
+### Money handling
+- Monetary fields are `Decimal` end-to-end (model annotations, In schemas, service arithmetic, transaction-hook plumbing).
+- `Out` schemas remain `float` so the wire format is unchanged. The conversion happens only at the projection boundary in `_to_budget_out` and the summary builder.
+
+### Endpoints (key ones)
+- `GET /budgets/summary?month=…` — single-call summary: per-category numbers, inflow/outflow totals, `general_pool_carryover`. Hidden categories/groups are excluded.
+- `POST /budgets` — upsert one allocation row for `(month, category)` with a budgeted amount.
+- `POST /budgets/move` — move budgeted amount between two non-income categories within the same period (uses `pg_advisory_xact_lock` via `uow.toctou_lock`).
+- `POST /budgets/copy` — copy budgeted amounts between periods.
+- `GET /budgets/suggestions?month=…&category_id=…` — previous-period budget/activity, 3-month average, projected recurring, `left_to_budget`.
+- `GET /budget` / `PUT /budget` — settings (period_type, period_anchor, period_interval, base_income_mode).
+- `POST /budget/reconcile?period_start=…` — recomputes `activity` totals from raw transactions for a period and propagates carryover.
+- `GET / POST / PUT / DELETE /budget/categories[/{id}]` — manage `budget_category` rows including rollover settings.
+
+### Base Income mode
+`Budget.base_income_mode` (`expected` / `current` / `larger`) controls how inflow available is derived for the suggestions endpoint and the sidebar "Remaining to Assign":
+- `expected`: budgeted amount
+- `current`: actual income activity
+- `larger`: max(budgeted, activity)
 
 ## Coding Standards
 

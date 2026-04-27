@@ -1,6 +1,6 @@
 from datetime import date, timedelta
 
-from src.budget_allocation.periods import get_period_boundaries
+from src.budget.periods import get_period_boundaries
 from src.dashboard.schemas import (
     BreakdownItemOut,
     BreakdownOut,
@@ -84,7 +84,9 @@ async def get_spending_breakdown(
     )
 
     # Get all budgets for the month as a flat map (no pagination needed)
-    budget_by_category = await uow.budgets.get_budgeted_by_category(first_day)
+    budget_by_category = await uow.budget_category_allocations.get_budgeted_by_category(
+        first_day
+    )
 
     income_items: list[BreakdownItemOut] = []
     expense_items: list[BreakdownItemOut] = []

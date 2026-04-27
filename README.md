@@ -54,7 +54,7 @@ cashu/
 - **RBAC** with permission-based authorization
 - **Alembic** for database migrations
 - **Django-inspired filtering** with `?field[operator]=value` query syntax
-- Domains: `auth`, `tenant`, `security`, `account`, `category`, `transaction`, `recurrent`, `budget_allocation`
+- Domains: `auth`, `tenant`, `security`, `account`, `category`, `transaction`, `recurrent`, `budget`
 
 ### Frontend
 
@@ -170,7 +170,7 @@ cashu/
 │   │   ├── category/        # Categories & groups
 │   │   ├── transaction/     # Transactions
 │   │   ├── recurrent/       # Recurring transactions
-│   │   └── budget_allocation/ # Budget management
+│   │   └── budget/             # Budget, periods, allocations, rollover
 │   ├── alembic/             # Database migrations
 │   ├── tests/               # Unit & integration tests
 │   └── seeds/               # Database seeders
