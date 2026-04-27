@@ -101,7 +101,7 @@ def patch_jobs(monkeypatch):
             return _tenant_uow_cm(get_by_id_side_effect)
 
         monkeypatch.setattr(jobs, "UnitOfWork", uow_factory)
-        monkeypatch.setattr(jobs, "materialize_window", materialize_side_effect)
+        monkeypatch.setattr(jobs, "materialize_window_sql", materialize_side_effect)
         monkeypatch.setattr(
             jobs,
             "materialization_window_right_edge",

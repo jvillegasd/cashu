@@ -7,7 +7,7 @@ from datetime import date
 from sqlalchemy import select
 from src.budget.materialization import (
     materialization_window_right_edge,
-    materialize_window,
+    materialize_window_sql,
 )
 from src.budget.models import Budget
 from src.settings import settings
@@ -40,7 +40,7 @@ async def _materialize_one(
                 and budget.last_extended_through >= right_edge
             ):
                 return
-            await materialize_window(uow, budget, today)
+            await materialize_window_sql(uow, budget, today)
             budget.last_extended_through = right_edge
             await uow.session.flush()
 

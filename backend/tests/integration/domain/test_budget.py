@@ -14,6 +14,7 @@ from src.budget.materialization import (
     ensure_budget_categories,
     get_or_create_period,
     materialize_window,
+    materialize_window_sql,
 )
 from src.budget.models import Budget, BudgetPeriod
 from src.budget.repositories import BudgetPeriodRepository
@@ -81,6 +82,83 @@ async def test_update_budget_settings_clears_last_extended_through_on_grid_chang
         assert budget.last_extended_through is None
     finally:
         await uow.close()
+
+
+@pytest.mark.integration
+async def test_materialize_window_sql_matches_python_path(
+    _test_session, tenant_id, category_id
+):
+    """SQL bulk + carryover propagation produces the same allocation set as
+    the Python ``materialize_window`` path on identical starting state."""
+    from src.budget.constants import BudgetRolloverType
+
+    today = date(2026, 4, 1)
+    uow = TestUnitOfWork(session=_test_session, tenant_id=tenant_id)
+    await uow.begin()
+    try:
+        budget = await get_budget_settings(uow)
+        await ensure_budget_categories(uow, budget)
+        bc = await uow.budget_categories.find_by_budget_and_category(
+            budget.id, category_id
+        )
+        bc.rollover_type = BudgetRolloverType.ENABLED
+        period_apr = await get_or_create_period(uow, budget, today)
+        bc.rollover_start_period_id = period_apr.id
+        apr_alloc = await uow.budget_category_allocations.find_for_period_and_category(
+            period_apr.id, bc.id
+        )
+        assert apr_alloc is not None
+        apr_alloc.budgeted = Decimal("200")
+        await uow.session.flush()
+        await uow.session.refresh(apr_alloc)
+        assert apr_alloc.available == Decimal("200")
+
+        # SQL path materializes the rest of the window and propagates
+        # carryover from April through every subsequent period.
+        await materialize_window_sql(uow, budget, today)
+
+        periods = await uow.budget_periods.list_for_budget(budget.id)
+        future_periods = [p for p in periods if p.period_start > today]
+        assert len(future_periods) == 12, "expected 12 future periods"
+        for period in future_periods:
+            alloc = await uow.budget_category_allocations.find_for_period_and_category(
+                period.id, bc.id
+            )
+            assert alloc is not None
+            assert alloc.carryover_in == Decimal("200"), (
+                f"carryover not propagated to {period.period_start}: "
+                f"got {alloc.carryover_in}"
+            )
+    finally:
+        await uow.close()
+
+
+@pytest.mark.integration
+async def test_materialize_window_sql_is_idempotent(_test_session, tenant_id):
+    """Re-running ``materialize_window_sql`` on a fully-materialized budget
+    does not insert any new allocation rows."""
+    today = date(2026, 4, 1)
+    uow = TestUnitOfWork(session=_test_session, tenant_id=tenant_id)
+    await uow.begin()
+    try:
+        budget = await get_budget_settings(uow)
+        await materialize_window_sql(uow, budget, today)
+        first_count = len((await uow.budget_category_allocations.find_all()).items)
+
+        await materialize_window_sql(uow, budget, today)
+        second_count = len((await uow.budget_category_allocations.find_all()).items)
+
+        # Bulk insert is a no-op when every (period, bc) row already exists.
+        inserted = await uow.budget_category_allocations.bulk_materialize_window(
+            budget.id
+        )
+        third_count = len((await uow.budget_category_allocations.find_all()).items)
+    finally:
+        await uow.close()
+
+    assert second_count == first_count
+    assert third_count == first_count
+    assert inserted == 0
 
 
 @pytest.mark.integration

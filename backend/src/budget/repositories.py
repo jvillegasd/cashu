@@ -6,7 +6,7 @@ from datetime import date
 from decimal import Decimal
 from typing import TYPE_CHECKING
 
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, func, select, text, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -615,6 +615,42 @@ class BudgetCategoryAllocationRepository(BaseRepository[BudgetCategoryAllocation
         )
         await self._session.execute(stmt)
         await self._session.flush()
+
+    async def bulk_materialize_window(self, budget_id: int) -> int:
+        """Insert any missing ``(budget_period, budget_category)`` allocation
+        rows for ``budget_id`` in a single SQL statement.
+
+        New rows land with the column default ``carryover_in = 0``. The cron
+        path (``materialize_window_sql``) follows up with
+        ``propagate_carryover_forward`` for each rollover-enabled
+        ``budget_category`` to walk the chain and stamp the correct
+        carryover. We deliberately do *not* compute carryover inside the SQL
+        — a single CTE+LAG would only propagate one period deep before
+        running into the frozen pre-INSERT snapshot, leaving a chain hole
+        that ``propagate_carryover_forward``'s early-break would then
+        misinterpret as "already converged."
+
+        Returns the number of allocation rows inserted."""
+        stmt = text(
+            """
+            INSERT INTO budget_category_allocation (
+                budget_period_id, budget_category_id
+            )
+            SELECT bp.id, bc.id
+            FROM budget_period bp
+            CROSS JOIN budget_category bc
+            WHERE bp.budget_id = :budget_id
+              AND bp.deleted_at IS NULL
+              AND bc.budget_id = :budget_id
+              AND bc.deleted_at IS NULL
+              AND bc.is_active = true
+            ON CONFLICT (budget_period_id, budget_category_id)
+                WHERE deleted_at IS NULL DO NOTHING
+            """
+        )
+        result = await self._session.execute(stmt, {"budget_id": budget_id})
+        await self._session.flush()
+        return result.rowcount or 0
 
     async def find_all(
         self,
