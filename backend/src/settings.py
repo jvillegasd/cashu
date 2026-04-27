@@ -38,6 +38,12 @@ class Settings(BaseSettings):
     DB_POOL_SIZE: int = 20
     DB_MAX_OVERFLOW: int = 30
 
+    # Concurrency cap for the nightly budget materialization fan-out. Pinned
+    # well under ``DB_POOL_SIZE`` so concurrent tenant workers can't starve
+    # the request path of connections. Raise after benchmarking against the
+    # actual pool budget.
+    BUDGET_MATERIALIZATION_CONCURRENCY: int = 10
+
     # When ``True``, audit context resolution honors the ``X-Forwarded-For``
     # and ``X-Real-IP`` request headers when determining the client IP. This
     # is the right behavior behind a trusted reverse proxy (Nginx, an ALB,

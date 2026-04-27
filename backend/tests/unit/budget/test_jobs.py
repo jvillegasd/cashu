@@ -1,0 +1,146 @@
+"""Unit tests for the daily budget materialization job — fan-out, semaphore,
+per-tenant error isolation."""
+
+import asyncio
+import logging
+from unittest.mock import AsyncMock, MagicMock
+
+import pytest
+
+
+class _ConcurrencyTracker:
+    """Records the high-water mark of concurrently running workers."""
+
+    def __init__(self) -> None:
+        self.in_flight = 0
+        self.max_in_flight = 0
+
+    async def hit(self, *, delay: float = 0.02) -> None:
+        self.in_flight += 1
+        self.max_in_flight = max(self.max_in_flight, self.in_flight)
+        try:
+            await asyncio.sleep(delay)
+        finally:
+            self.in_flight -= 1
+
+
+def _outer_uow_cm(rows: list[tuple[int, int]]):
+    """Async-context-manager mock for the outer (no-tenant) UoW that selects
+    active budgets."""
+    cm = MagicMock()
+    uow = MagicMock()
+    result = MagicMock()
+    result.all = MagicMock(return_value=rows)
+    uow.session = MagicMock()
+    uow.session.execute = AsyncMock(return_value=result)
+    cm.__aenter__ = AsyncMock(return_value=uow)
+    cm.__aexit__ = AsyncMock(return_value=None)
+    return cm
+
+
+def _tenant_uow_cm(get_by_id_side_effect):
+    cm = MagicMock()
+    uow = MagicMock()
+    uow.budgets = MagicMock()
+    uow.budgets.get_by_id = AsyncMock(side_effect=get_by_id_side_effect)
+    cm.__aenter__ = AsyncMock(return_value=uow)
+    cm.__aexit__ = AsyncMock(return_value=None)
+    return cm
+
+
+@pytest.fixture
+def patch_jobs(monkeypatch):
+    """Patch ``UnitOfWork`` and ``materialize_window`` inside src.budget.jobs."""
+    import src.budget.jobs as jobs
+
+    def _setup(
+        rows: list[tuple[int, int]],
+        materialize_side_effect,
+        get_by_id_side_effect=None,
+    ):
+        if get_by_id_side_effect is None:
+
+            def get_by_id_side_effect(budget_id: int):  # noqa: E306
+                marker = MagicMock()
+                marker.id = budget_id
+                return marker
+
+        def uow_factory(*_args, **kwargs):
+            if kwargs.get("tenant_id") is None:
+                return _outer_uow_cm(rows)
+            return _tenant_uow_cm(get_by_id_side_effect)
+
+        monkeypatch.setattr(jobs, "UnitOfWork", uow_factory)
+        monkeypatch.setattr(jobs, "materialize_window", materialize_side_effect)
+
+    return _setup
+
+
+async def test_run_daily_caps_concurrency(monkeypatch, patch_jobs):
+    """Active budgets are processed at most CONCURRENCY at a time."""
+    monkeypatch.setattr(
+        "src.budget.jobs.settings.BUDGET_MATERIALIZATION_CONCURRENCY", 3
+    )
+    tracker = _ConcurrencyTracker()
+
+    async def materialize(_uow, _budget, _today):
+        await tracker.hit()
+
+    rows = [(i, i * 100) for i in range(1, 11)]
+    patch_jobs(rows, materialize)
+
+    from src.budget.jobs import run_daily_budget_materialization
+
+    await run_daily_budget_materialization()
+
+    assert tracker.max_in_flight == 3
+
+
+async def test_run_daily_isolates_per_tenant_failures(monkeypatch, patch_jobs, caplog):
+    """A single tenant's failure is logged and does not abort the rest."""
+    monkeypatch.setattr(
+        "src.budget.jobs.settings.BUDGET_MATERIALIZATION_CONCURRENCY", 5
+    )
+    completed: list[int] = []
+
+    async def materialize(_uow, budget, _today):
+        completed.append(budget.id)
+
+    def get_by_id(budget_id: int):
+        if budget_id == 2:
+            raise RuntimeError("tenant 2 boom")
+        marker = MagicMock()
+        marker.id = budget_id
+        return marker
+
+    rows = [(1, 100), (2, 200), (3, 300), (4, 400)]
+    patch_jobs(rows, materialize, get_by_id_side_effect=get_by_id)
+
+    caplog.set_level(logging.ERROR, logger="src.budget.jobs")
+    from src.budget.jobs import run_daily_budget_materialization
+
+    await run_daily_budget_materialization()
+
+    assert sorted(completed) == [1, 3, 4]
+
+    error_records = [r for r in caplog.records if r.levelno >= logging.ERROR]
+    assert len(error_records) == 1
+    message = error_records[0].getMessage()
+    assert "budget_id=2" in message
+    assert "tenant_id=200" in message
+
+
+async def test_run_daily_no_budgets_is_a_noop(monkeypatch, patch_jobs):
+    """An empty budget set returns cleanly without invoking workers."""
+    monkeypatch.setattr(
+        "src.budget.jobs.settings.BUDGET_MATERIALIZATION_CONCURRENCY", 5
+    )
+
+    async def materialize(*_args):
+        raise AssertionError("materialize_window should not be called")
+
+    patch_jobs([], materialize)
+
+    from src.budget.jobs import run_daily_budget_materialization
+
+    await run_daily_budget_materialization()
