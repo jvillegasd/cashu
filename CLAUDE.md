@@ -19,10 +19,10 @@ When working on a specific side of the stack, defer to the subfolder's CLAUDE.md
 
 ## Project Overview
 
-- **Backend**: Multi-tenant FastAPI with JWT auth, RBAC, tenant isolation, repository pattern, Unit of Work, Django-inspired filtering, and pagination. Domains: auth, tenant, security, account, category, transaction, recurrent, budget_allocation — all with full CRUD endpoints.
+- **Backend**: Multi-tenant FastAPI with JWT auth, RBAC, tenant isolation, repository pattern, Unit of Work, Django-inspired filtering, and pagination. Domains: auth, tenant, security, account, category, transaction, recurrent, budget — all with full CRUD endpoints.
 - **Frontend**: Next.js 15 App Router wired to the backend API via TanStack Query hooks. Pages: Dashboard, Transactions, Accounts, Budgets, Recurrent, Categories, Settings, Login, Register. Design follows the "Architectural Ledger" system. Full i18n support (EN/ES) via react-i18next.
-- **User Settings**: Per-user preferences (language, budget name, currencies, base income) stored in `user_setting` table, synced via `UserSettingsProvider`.
-- **Budget System**: Only `budgeted` is stored per category/month. `activity` is computed from transactions (split by recurring vs other). `available` is computed on the frontend. Base Income setting controls inflow budgetable calculation. Summary endpoint provides all data in one call.
+- **User Settings**: Per-user preferences (language, currencies) stored in `user_setting` table, synced via `UserSettingsProvider`. Period and base-income config live on `Budget`, not `user_setting`.
+- **Budget System**: One `Budget` per tenant owns period config and base-income mode. `BudgetPeriod` and `BudgetCategoryAllocation` are materialized in a rolling 12-past + 12-future window. `activity` is stored on the allocation row and updated by transaction-side hooks; `available` is a Postgres `GENERATED` column. Carryover propagates forward eagerly. `GET /budgets/summary` returns everything the budget page needs in one call. Full reference: [`backend/docs/budgets.md`](backend/docs/budgets.md).
 - **Design mockups**: 27 HTML references in `stitch_budget_expense_tracker/` (not part of the build).
 
 ## Full Stack Commands

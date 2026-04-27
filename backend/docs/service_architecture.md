@@ -19,7 +19,7 @@ src/<domain>/
 
 **Infrastructure domains:** `auth`, `tenant`, `security`.
 
-**Budget & expense domains (tenantable):** `account`, `category`, `transaction`, `recurrent`, `budget_allocation`.
+**Budget & expense domains (tenantable):** `account`, `category`, `transaction`, `recurrent`, `budget`.
 
 ## Request Lifecycle
 
