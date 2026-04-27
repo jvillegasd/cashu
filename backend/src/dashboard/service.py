@@ -84,7 +84,7 @@ async def get_spending_breakdown(
     )
 
     # Get all budgets for the month as a flat map (no pagination needed)
-    budget_by_category = await uow.budget_allocations.get_budgeted_by_category(
+    budget_by_category = await uow.budget_category_allocations.get_budgeted_by_category(
         first_day
     )
 

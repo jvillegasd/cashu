@@ -18,6 +18,13 @@ from sqlalchemy import (
 )
 from sqlalchemy import text as sa_text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
+from src.auth.constants import BudgetPeriodType
+from src.budget.constants import (
+    DEFAULT_BUDGET_NAME,
+    DEFAULT_PRIMARY_CURRENCY,
+    BudgetBaseIncomeMode,
+    BudgetRolloverType,
+)
 from src.models import Base
 from src.tenant.models import TenantableBase
 
@@ -38,20 +45,31 @@ class Budget(TenantableBase):
         ),
     )
 
-    name: Mapped[str] = mapped_column(String(120), nullable=False, default="Cashu")
+    name: Mapped[str] = mapped_column(
+        String(120), nullable=False, default=DEFAULT_BUDGET_NAME
+    )
     period_type: Mapped[str] = mapped_column(
-        String(20), nullable=False, default="monthly", server_default="monthly"
+        String(20),
+        nullable=False,
+        default=BudgetPeriodType.MONTHLY.value,
+        server_default=BudgetPeriodType.MONTHLY.value,
     )
     period_anchor: Mapped[date | None] = mapped_column(Date, nullable=True)
     period_interval: Mapped[int] = mapped_column(
         Integer, nullable=False, default=1, server_default="1"
     )
     base_income_mode: Mapped[str] = mapped_column(
-        String(20), nullable=False, default="expected", server_default="expected"
+        String(20),
+        nullable=False,
+        default=BudgetBaseIncomeMode.EXPECTED.value,
+        server_default=BudgetBaseIncomeMode.EXPECTED.value,
     )
     starts_on: Mapped[date] = mapped_column(Date, nullable=False)
     primary_currency: Mapped[str] = mapped_column(
-        String(3), nullable=False, default="USD", server_default="USD"
+        String(3),
+        nullable=False,
+        default=DEFAULT_PRIMARY_CURRENCY,
+        server_default=DEFAULT_PRIMARY_CURRENCY,
     )
 
     categories: Mapped[list["BudgetCategory"]] = relationship(
@@ -84,7 +102,10 @@ class BudgetCategory(Base):
         Integer, ForeignKey("category.id", ondelete="CASCADE"), nullable=False
     )
     rollover_type: Mapped[str] = mapped_column(
-        String(20), nullable=False, default="none", server_default="none"
+        String(20),
+        nullable=False,
+        default=BudgetRolloverType.NONE.value,
+        server_default=BudgetRolloverType.NONE.value,
     )
     rollover_start_period_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("budget_period.id", ondelete="SET NULL"), nullable=True

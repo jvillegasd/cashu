@@ -23,14 +23,14 @@ async def propagate_carryover_forward(
     if budget_category.rollover_type != BudgetRolloverType.ENABLED:
         return
 
-    current = await uow.budget_allocations.find_for_period_and_category(
+    current = await uow.budget_category_allocations.find_for_period_and_category(
         from_period_id, budget_category_id
     )
     if current is None:
         return
 
     current_period = await uow.budget_periods.get_by_id(from_period_id)
-    later_allocations = await uow.budget_allocations.next_for_category(
+    later_allocations = await uow.budget_category_allocations.next_for_category(
         budget_category_id, current_period.period_start
     )
     carryover: Decimal = current.available

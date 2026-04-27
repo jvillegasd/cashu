@@ -44,14 +44,14 @@ async def _apply_delta(uow: IUnitOfWork, txn: Transaction, multiplier: int) -> N
         return
 
     period = await get_or_create_period(uow, budget, txn.date)
-    allocation = await uow.budget_allocations.find_for_period_and_category(
+    allocation = await uow.budget_category_allocations.find_for_period_and_category(
         period.id, budget_category.id
     )
     if allocation is None:
         return
 
     amount = await _converted_amount(uow, txn, budget.primary_currency)
-    allocation = await uow.budget_allocations.increment_activity(
+    allocation = await uow.budget_category_allocations.increment_activity(
         allocation.id,
         amount * multiplier,
         is_recurring=txn.recurrent_id is not None,

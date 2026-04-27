@@ -101,7 +101,7 @@ async def get_month_activity(
     user: UserOut = Depends(verified_user),
 ):
     _, period = await service.ensure_period_for_month(month, uow, user.id)
-    allocations = await uow.budget_allocations.list_for_period(period.id)
+    allocations = await uow.budget_category_allocations.list_for_period(period.id)
     return {
         allocation.budget_category.category_id: float(allocation.activity)
         for allocation in allocations

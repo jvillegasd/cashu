@@ -110,7 +110,9 @@ class UnitOfWork(IUnitOfWork):
         self._budgets: BudgetRepository | None = None
         self._budget_categories: BudgetCategoryRepository | None = None
         self._budget_periods: BudgetPeriodRepository | None = None
-        self._budget_allocations: BudgetCategoryAllocationRepository | None = None
+        self._budget_category_allocations: BudgetCategoryAllocationRepository | None = (
+            None
+        )
         self._notifications: NotificationRepository | None = None
 
     @property
@@ -290,16 +292,16 @@ class UnitOfWork(IUnitOfWork):
         return self._budget_periods
 
     @property
-    def budget_allocations(self) -> BudgetCategoryAllocationRepository:
+    def budget_category_allocations(self) -> BudgetCategoryAllocationRepository:
         if self._tenant_id is None:
             raise TenantNotFound()
-        if self._budget_allocations is None:
-            self._budget_allocations = BudgetCategoryAllocationRepository(
+        if self._budget_category_allocations is None:
+            self._budget_category_allocations = BudgetCategoryAllocationRepository(
                 self.session,
                 self._tenant_id,
                 audit_context=self._audit_context,
             )
-        return self._budget_allocations
+        return self._budget_category_allocations
 
     @property
     def notifications(self) -> NotificationRepository:

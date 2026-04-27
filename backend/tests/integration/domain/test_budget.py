@@ -38,11 +38,15 @@ async def test_materialize_window_is_idempotent(_test_session, tenant_id):
         budget = await get_budget_settings(uow)
         await materialize_window(uow, budget, today)
         first_periods = await uow.budget_periods.list_for_budget(budget.id)
-        first_alloc_count = len((await uow.budget_allocations.find_all()).items)
+        first_alloc_count = len(
+            (await uow.budget_category_allocations.find_all()).items
+        )
 
         await materialize_window(uow, budget, today)
         second_periods = await uow.budget_periods.list_for_budget(budget.id)
-        second_alloc_count = len((await uow.budget_allocations.find_all()).items)
+        second_alloc_count = len(
+            (await uow.budget_category_allocations.find_all()).items
+        )
     finally:
         await uow.close()
 
@@ -337,7 +341,7 @@ async def test_carryover_propagates_into_next_period(
     uow = TestUnitOfWork(session=_test_session, tenant_id=tenant_id)
     await uow.begin()
     try:
-        may_alloc = await uow.budget_allocations.find_for_period_and_category(
+        may_alloc = await uow.budget_category_allocations.find_for_period_and_category(
             period_may.id, bc.id
         )
         assert may_alloc is not None

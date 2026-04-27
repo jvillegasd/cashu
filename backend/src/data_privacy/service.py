@@ -62,7 +62,7 @@ async def erase_user_data(
     # Hard delete all tenant-scoped data in FK dependency order
     await uow.recurrent_payments.hard_delete_all()
     await uow.transactions.hard_delete_all()
-    await uow.budget_allocations.hard_delete_all()
+    await uow.budget_category_allocations.hard_delete_all()
     await uow.budget_categories.hard_delete_all()
     await uow.budget_periods.hard_delete_all()
     await uow.budgets.hard_delete_all()
@@ -125,7 +125,9 @@ async def export_user_data(
         ],
     )
 
-    budgets_result = await uow.budget_allocations.find_all(pagination=all_results)
+    budgets_result = await uow.budget_category_allocations.find_all(
+        pagination=all_results
+    )
     budgets = [
         BudgetOut(
             id=b.id,

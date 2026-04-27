@@ -275,8 +275,8 @@ class IUnitOfWork(ABC):
 
     @property
     @abstractmethod
-    def budget_allocations(self) -> BudgetCategoryAllocationRepository:
-        """Lazy-loaded repository for budget allocation rows."""
+    def budget_category_allocations(self) -> BudgetCategoryAllocationRepository:
+        """Lazy-loaded repository for `budget_category_allocation` rows."""
         pass
 
     @property

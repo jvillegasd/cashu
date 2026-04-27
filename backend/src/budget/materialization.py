@@ -93,7 +93,7 @@ async def materialize_allocations_for_category(
     carryover_in: Decimal = ZERO
     allocations_by_period = {
         alloc.budget_period_id: alloc
-        for alloc in await uow.budget_allocations.list_for_budget_category(
+        for alloc in await uow.budget_category_allocations.list_for_budget_category(
             budget_category.id
         )
     }
@@ -116,7 +116,7 @@ async def materialize_allocations_for_category(
             }
         )
         carryover_in = ZERO
-    await uow.budget_allocations.bulk_insert_missing(rows)
+    await uow.budget_category_allocations.bulk_insert_missing(rows)
 
 
 async def materialize_period(
@@ -133,7 +133,7 @@ async def materialize_period(
     rows: list[dict[str, object]] = []
     previous = await uow.budget_periods.previous_period(budget.id, period_start)
     for budget_category in budget_categories:
-        existing = await uow.budget_allocations.find_for_period_and_category(
+        existing = await uow.budget_category_allocations.find_for_period_and_category(
             period.id, budget_category.id
         )
         if existing is not None:
@@ -144,8 +144,10 @@ async def materialize_period(
             and budget_category.rollover_start_period_id is not None
             and previous is not None
         ):
-            prev_alloc = await uow.budget_allocations.find_for_period_and_category(
-                previous.id, budget_category.id
+            prev_alloc = (
+                await uow.budget_category_allocations.find_for_period_and_category(
+                    previous.id, budget_category.id
+                )
             )
             if prev_alloc is not None:
                 carryover_in = prev_alloc.available
@@ -156,7 +158,7 @@ async def materialize_period(
                 "carryover_in": carryover_in,
             }
         )
-    await uow.budget_allocations.bulk_insert_missing(rows)
+    await uow.budget_category_allocations.bulk_insert_missing(rows)
     return period
 
 

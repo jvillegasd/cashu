@@ -4,8 +4,14 @@ from datetime import date
 from decimal import Decimal
 from typing import Any, Iterable, List, NamedTuple
 
+from src.auth.constants import BudgetPeriodType
 from src.budget.carryover import propagate_carryover_forward
-from src.budget.constants import BudgetBaseIncomeMode, BudgetRolloverType
+from src.budget.constants import (
+    DEFAULT_BUDGET_NAME,
+    DEFAULT_PRIMARY_CURRENCY,
+    BudgetBaseIncomeMode,
+    BudgetRolloverType,
+)
 from src.budget.exceptions import (
     BudgetCategoryNotFound,
     MoveBudgetIncomeCategory,
@@ -44,8 +50,8 @@ async def get_budget_settings(uow: IUnitOfWork, user_id: int | None = None) -> B
     if existing is not None:
         return existing
 
-    primary_currency = "USD"
-    budget_name = "Cashu"
+    primary_currency = DEFAULT_PRIMARY_CURRENCY
+    budget_name = DEFAULT_BUDGET_NAME
     if user_id is not None:
         settings = await uow.user_settings.get_or_create_by_user_id(user_id)
         primary_currency = settings.primary_currency
@@ -55,9 +61,9 @@ async def get_budget_settings(uow: IUnitOfWork, user_id: int | None = None) -> B
     starts_on, _ = get_period_boundaries(today)
     return await uow.budgets.create(
         name=budget_name,
-        period_type="monthly",
+        period_type=BudgetPeriodType.MONTHLY.value,
         period_interval=1,
-        base_income_mode=BudgetBaseIncomeMode.EXPECTED,
+        base_income_mode=BudgetBaseIncomeMode.EXPECTED.value,
         starts_on=starts_on,
         primary_currency=primary_currency,
     )
@@ -136,7 +142,7 @@ async def list_budget_allocations(
     user_id: int | None = None,
 ) -> list[BudgetOut]:
     _, period = await ensure_period_for_month(month, uow, user_id)
-    allocations = await uow.budget_allocations.list_for_period(period.id)
+    allocations = await uow.budget_category_allocations.list_for_period(period.id)
     return [_to_budget_out(allocation) for allocation in allocations]
 
 
@@ -158,13 +164,13 @@ async def upsert_budget(
         )
         periods = await uow.budget_periods.list_for_budget(budget.id)
         await materialize_allocations_for_category(uow, budget_category, periods)
-    allocation = await uow.budget_allocations.find_for_period_and_category(
+    allocation = await uow.budget_category_allocations.find_for_period_and_category(
         period.id, budget_category.id
     )
     created = allocation is None
     if allocation is None:
         await materialize_period(uow, budget, period.period_start, period.period_end)
-        allocation = await uow.budget_allocations.find_for_period_and_category(
+        allocation = await uow.budget_category_allocations.find_for_period_and_category(
             period.id, budget_category.id
         )
     if allocation is None:
@@ -181,7 +187,7 @@ async def update_budget_by_id(
     budgeted: Decimal | None,
     uow: IUnitOfWork,
 ) -> BudgetCategoryAllocation:
-    allocation = await uow.budget_allocations.get_by_id(allocation_id)
+    allocation = await uow.budget_category_allocations.get_by_id(allocation_id)
     if budgeted is None:
         return allocation
     allocation.budgeted = budgeted
@@ -197,7 +203,7 @@ async def delete_budget_by_id(
     allocation_id: int,
     uow: IUnitOfWork,
 ) -> BudgetCategoryAllocation:
-    allocation = await uow.budget_allocations.get_by_id(allocation_id)
+    allocation = await uow.budget_category_allocations.get_by_id(allocation_id)
     allocation.budgeted = Decimal("0")
     await uow.session.flush()
     await uow.session.refresh(allocation)
@@ -213,7 +219,7 @@ async def clear_budgets_for_period(
     user_id: int | None = None,
 ) -> int:
     _, period = await ensure_period_for_month(month, uow, user_id)
-    allocations = await uow.budget_allocations.list_for_period(period.id)
+    allocations = await uow.budget_category_allocations.list_for_period(period.id)
     zero = Decimal("0")
     changed = 0
     for allocation in allocations:
@@ -236,10 +242,12 @@ async def copy_budget(
         data.source_month, uow, user_id
     )
     target_period = await get_or_create_period(uow, budget, data.target_month)
-    source = await uow.budget_allocations.list_for_period(source_period.id)
+    source = await uow.budget_category_allocations.list_for_period(source_period.id)
     target_by_category = {
         allocation.budget_category_id: allocation
-        for allocation in await uow.budget_allocations.list_for_period(target_period.id)
+        for allocation in await uow.budget_category_allocations.list_for_period(
+            target_period.id
+        )
     }
     zero = Decimal("0")
     for source_allocation in source:
@@ -279,10 +287,10 @@ async def move_budget(
         raise BudgetCategoryNotFound()
     if _is_income_category(from_bc.category) or _is_income_category(to_bc.category):
         raise MoveBudgetIncomeCategory()
-    from_alloc = await uow.budget_allocations.find_for_period_and_category(
+    from_alloc = await uow.budget_category_allocations.find_for_period_and_category(
         period.id, from_bc.id, for_update=True
     )
-    to_alloc = await uow.budget_allocations.find_for_period_and_category(
+    to_alloc = await uow.budget_category_allocations.find_for_period_and_category(
         period.id, to_bc.id, for_update=True
     )
     if from_alloc is None or to_alloc is None:
@@ -313,7 +321,7 @@ async def get_budget_summary(
     interval: int = 1,
 ) -> BudgetSummaryOut:
     budget, period = await ensure_period_for_month(month, uow)
-    allocations = await uow.budget_allocations.list_for_period(period.id)
+    allocations = await uow.budget_category_allocations.list_for_period(period.id)
     categories: list[BudgetSummaryCategory] = []
     inflow_totals = BudgetSummaryTotals()
     outflow_totals = BudgetSummaryTotals()
@@ -404,7 +412,7 @@ async def get_budget_suggestions(
     prev_budgeted: float | None = None
     prev_activity: float | None = None
     if prev_period is not None:
-        prev_alloc = await uow.budget_allocations.find_for_period_and_category(
+        prev_alloc = await uow.budget_category_allocations.find_for_period_and_category(
             prev_period.id, budget_category.id
         )
         if prev_alloc is not None:
@@ -416,8 +424,10 @@ async def get_budget_suggestions(
     for _ in range(3):
         cursor_period = await uow.budget_periods.find_by_start(budget.id, cursor)
         if cursor_period is not None:
-            allocation = await uow.budget_allocations.find_for_period_and_category(
-                cursor_period.id, budget_category.id
+            allocation = (
+                await uow.budget_category_allocations.find_for_period_and_category(
+                    cursor_period.id, budget_category.id
+                )
             )
             if allocation is not None:
                 activity_values.append(abs(float(allocation.activity)))
@@ -425,7 +435,7 @@ async def get_budget_suggestions(
             cursor, -1, budget.period_type, budget.period_anchor, budget.period_interval
         )
 
-    current = await uow.budget_allocations.find_for_period_and_category(
+    current = await uow.budget_category_allocations.find_for_period_and_category(
         period.id, budget_category.id
     )
     recurring_total = abs(float(current.recurring_activity)) if current else None
@@ -512,7 +522,7 @@ async def update_budget_category(
     budget_category = await uow.budget_categories.update_by_id(
         budget_category_id, **update_data
     )
-    allocations = await uow.budget_allocations.list_for_budget_category(
+    allocations = await uow.budget_category_allocations.list_for_budget_category(
         budget_category.id
     )
     if allocations:
@@ -540,7 +550,7 @@ async def invalidate_carryover_for_categories(
     for budget_category in await uow.budget_categories.list_by_category_ids(
         budget.id, sorted(set(category_ids))
     ):
-        allocations = await uow.budget_allocations.list_for_budget_category(
+        allocations = await uow.budget_category_allocations.list_for_budget_category(
             budget_category.id
         )
         if allocations:
@@ -557,7 +567,7 @@ async def reconcile_period(
     period = await uow.budget_periods.find_by_start(budget.id, period_start)
     if period is None:
         period = await get_or_create_period(uow, budget, period_start)
-    allocations = await uow.budget_allocations.list_for_period(period.id)
+    allocations = await uow.budget_category_allocations.list_for_period(period.id)
     category_ids = [
         allocation.budget_category.category_id for allocation in allocations
     ]
@@ -578,7 +588,7 @@ async def reconcile_period(
         )
         for category_id in category_ids
     }
-    await uow.budget_allocations.reset_activity_for_period(period.id, totals)
+    await uow.budget_category_allocations.reset_activity_for_period(period.id, totals)
     for allocation in allocations:
         await propagate_carryover_forward(
             uow, allocation.budget_category_id, allocation.budget_period_id
