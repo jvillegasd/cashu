@@ -71,6 +71,12 @@ class Budget(TenantableBase):
         default=DEFAULT_PRIMARY_CURRENCY,
         server_default=DEFAULT_PRIMARY_CURRENCY,
     )
+    # Right edge of the materialized rolling window. The nightly cron skips
+    # tenants whose ``last_extended_through`` already covers the current
+    # right-edge, turning the steady-state run into a SELECT-only no-op.
+    # Cleared on period-grid changes (period_type/anchor/interval) so the
+    # next cron re-materializes against the new grid.
+    last_extended_through: Mapped[date | None] = mapped_column(Date, nullable=True)
 
     categories: Mapped[list["BudgetCategory"]] = relationship(
         "BudgetCategory", back_populates="budget", lazy="selectin"

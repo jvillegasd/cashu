@@ -98,6 +98,11 @@ async def update_budget_settings(
     if before_grid != after_grid:
         await uow.budget_periods.delete_future_empty(budget.id, date.today())
         await materialize_window(uow, budget, date.today())
+        # The window is now sized for the new grid; clear the marker so the
+        # nightly cron re-stamps it (and re-runs materialize_window if the
+        # new right edge is further out than the old one).
+        budget.last_extended_through = None
+        await uow.session.flush()
     return budget
 
 
