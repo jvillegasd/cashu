@@ -17,7 +17,8 @@ from src.budget.materialization import (
 )
 from src.budget.models import Budget, BudgetPeriod
 from src.budget.repositories import BudgetPeriodRepository
-from src.budget.service import get_budget_settings
+from src.budget.schemas import BudgetSettingsUpdateIn
+from src.budget.service import get_budget_settings, update_budget_settings
 from src.tenant.models import Tenant
 
 from tests.conftest import TestUnitOfWork
@@ -52,6 +53,34 @@ async def test_materialize_window_is_idempotent(_test_session, tenant_id):
 
     assert len(second_periods) == len(first_periods)
     assert second_alloc_count == first_alloc_count
+
+
+@pytest.mark.integration
+async def test_update_budget_settings_clears_last_extended_through_on_grid_change(
+    _test_session, tenant_id
+):
+    """Changing period_type/anchor/interval clears the cron's right-edge marker
+    so the next nightly run re-materializes against the new grid."""
+    today = date(2026, 4, 1)
+    uow = TestUnitOfWork(session=_test_session, tenant_id=tenant_id)
+    await uow.begin()
+    try:
+        budget = await get_budget_settings(uow)
+        await materialize_window(uow, budget, today)
+        budget.last_extended_through = date(2027, 4, 30)
+        await uow.session.flush()
+
+        # No grid change → marker is preserved.
+        await update_budget_settings(BudgetSettingsUpdateIn(name="Renamed"), uow)
+        await uow.session.refresh(budget)
+        assert budget.last_extended_through == date(2027, 4, 30)
+
+        # Grid change (interval 1 → 2) → marker cleared, next cron re-stamps.
+        await update_budget_settings(BudgetSettingsUpdateIn(period_interval=2), uow)
+        await uow.session.refresh(budget)
+        assert budget.last_extended_through is None
+    finally:
+        await uow.close()
 
 
 @pytest.mark.integration

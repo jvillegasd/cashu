@@ -5,7 +5,10 @@ import logging
 from datetime import date
 
 from sqlalchemy import select
-from src.budget.materialization import materialize_window
+from src.budget.materialization import (
+    materialization_window_right_edge,
+    materialize_window,
+)
 from src.budget.models import Budget
 from src.settings import settings
 from src.unit_of_work import UnitOfWork
@@ -24,11 +27,22 @@ async def _materialize_one(
     today: date,
     sem: asyncio.Semaphore,
 ) -> None:
-    """Materialize the rolling window for a single tenant, gated by ``sem``."""
+    """Materialize the rolling window for a single tenant, gated by ``sem``.
+
+    Tenants whose ``last_extended_through`` already covers the current right
+    edge are no-ops — the column is checked before any allocation work runs."""
     async with sem:
         async with UnitOfWork(tenant_id=tenant_id) as uow:
             budget = await uow.budgets.get_by_id(budget_id)
+            right_edge = materialization_window_right_edge(today, budget)
+            if (
+                budget.last_extended_through is not None
+                and budget.last_extended_through >= right_edge
+            ):
+                return
             await materialize_window(uow, budget, today)
+            budget.last_extended_through = right_edge
+            await uow.session.flush()
 
 
 async def run_daily_budget_materialization() -> None:

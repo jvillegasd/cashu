@@ -50,6 +50,14 @@ def materialization_window(
     return periods
 
 
+def materialization_window_right_edge(today: date, budget: Budget) -> date:
+    """Return ``period_end`` of the last future period in the rolling window.
+
+    The nightly cron uses this to short-circuit tenants whose stored
+    ``last_extended_through`` already covers the right edge."""
+    return materialization_window(today, budget)[-1][1]
+
+
 async def ensure_budget_categories(
     uow: IUnitOfWork, budget: Budget
 ) -> list[BudgetCategory]:

@@ -3,9 +3,15 @@ per-tenant error isolation."""
 
 import asyncio
 import logging
+from datetime import date
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+
+# Sentinel right-edge used by the patched ``materialization_window_right_edge``
+# in unit tests. The skip-already-current test gives a single budget a
+# matching ``last_extended_through`` to exercise the early-return branch.
+RIGHT_EDGE_SENTINEL = date(2099, 12, 31)
 
 
 class _ConcurrencyTracker:
@@ -58,6 +64,8 @@ def _tenant_uow_cm(get_by_id_side_effect):
     uow = MagicMock()
     uow.budgets = MagicMock()
     uow.budgets.get_by_id = AsyncMock(side_effect=get_by_id_side_effect)
+    uow.session = MagicMock()
+    uow.session.flush = AsyncMock(return_value=None)
     cm.__aenter__ = AsyncMock(return_value=uow)
     cm.__aexit__ = AsyncMock(return_value=None)
     return cm
@@ -82,6 +90,7 @@ def patch_jobs(monkeypatch):
             def get_by_id_side_effect(budget_id: int):  # noqa: E306
                 marker = MagicMock()
                 marker.id = budget_id
+                marker.last_extended_through = None
                 return marker
 
         outer_cm, stream_result = _outer_uow_cm(rows, partition_size)
@@ -93,6 +102,11 @@ def patch_jobs(monkeypatch):
 
         monkeypatch.setattr(jobs, "UnitOfWork", uow_factory)
         monkeypatch.setattr(jobs, "materialize_window", materialize_side_effect)
+        monkeypatch.setattr(
+            jobs,
+            "materialization_window_right_edge",
+            lambda _today, _budget: RIGHT_EDGE_SENTINEL,
+        )
         return stream_result
 
     return _setup
@@ -133,6 +147,7 @@ async def test_run_daily_isolates_per_tenant_failures(monkeypatch, patch_jobs, c
             raise RuntimeError("tenant 2 boom")
         marker = MagicMock()
         marker.id = budget_id
+        marker.last_extended_through = None
         return marker
 
     rows = [(1, 100), (2, 200), (3, 300), (4, 400)]
@@ -188,3 +203,44 @@ async def test_run_daily_iterates_partitions(monkeypatch, patch_jobs):
     assert len(completed) == 1200
     assert sorted(completed) == [i for i in range(1, 1201)]
     assert stream.partition_count == 12
+
+
+async def test_run_daily_skips_already_current_tenants(monkeypatch, patch_jobs):
+    """Budgets whose ``last_extended_through`` covers the right edge are
+    skipped; eligible budgets run materialize_window and get stamped."""
+    monkeypatch.setattr(
+        "src.budget.jobs.settings.BUDGET_MATERIALIZATION_CONCURRENCY", 5
+    )
+
+    completed: list[int] = []
+    stamped: dict[int, date] = {}
+
+    async def materialize(_uow, budget, _today):
+        completed.append(budget.id)
+
+    budgets: dict[int, MagicMock] = {}
+
+    def get_by_id(budget_id: int):
+        marker = MagicMock()
+        marker.id = budget_id
+        # Tenant 2 is already current; the other two are stale.
+        marker.last_extended_through = RIGHT_EDGE_SENTINEL if budget_id == 2 else None
+        budgets[budget_id] = marker
+        return marker
+
+    rows = [(1, 100), (2, 200), (3, 300)]
+    patch_jobs(rows, materialize, get_by_id_side_effect=get_by_id)
+
+    from src.budget.jobs import run_daily_budget_materialization
+
+    await run_daily_budget_materialization()
+
+    # The already-current tenant short-circuits before materialize_window.
+    assert sorted(completed) == [1, 3]
+
+    # And the eligible tenants are stamped with the right edge for next run.
+    for stale_id in (1, 3):
+        stamped[stale_id] = budgets[stale_id].last_extended_through
+    assert stamped == {1: RIGHT_EDGE_SENTINEL, 3: RIGHT_EDGE_SENTINEL}
+    # The current one stays at the same value (no overwrite).
+    assert budgets[2].last_extended_through == RIGHT_EDGE_SENTINEL
