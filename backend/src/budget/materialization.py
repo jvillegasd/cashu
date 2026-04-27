@@ -3,6 +3,7 @@
 from datetime import date
 from decimal import Decimal
 
+from src.budget.carryover import propagate_carryover_forward
 from src.budget.constants import BudgetRolloverType
 from src.budget.models import Budget, BudgetCategory, BudgetPeriod
 from src.budget.periods import get_adjacent_period, get_period_boundaries
@@ -192,3 +193,34 @@ async def materialize_window(uow: IUnitOfWork, budget: Budget, today: date) -> N
         if period_start < budget.starts_on:
             continue
         await materialize_period(uow, budget, period_start, period_end)
+
+
+async def materialize_window_sql(uow: IUnitOfWork, budget: Budget, today: date) -> None:
+    """Bulk materialization for the cron path.
+
+    Inserts missing periods one by one (Python — ``generate_series`` doesn't
+    fit the ``days`` period type), then bulk-inserts every missing
+    ``(period, category)`` allocation via a single SQL statement. The bulk
+    insert leaves ``carryover_in`` at its zero default; we then walk
+    ``propagate_carryover_forward`` once per rollover-enabled
+    ``budget_category`` to stamp the chain. In steady state the SQL is a
+    no-op (ON CONFLICT) and the propagation walk early-breaks at the first
+    already-correct row, so this stays cheap."""
+    for period_start, period_end in materialization_window(today, budget):
+        if period_start < budget.starts_on:
+            continue
+        await uow.budget_periods.insert_if_missing(budget.id, period_start, period_end)
+    budget_categories = await ensure_budget_categories(uow, budget)
+    await uow.budget_category_allocations.bulk_materialize_window(budget.id)
+
+    rollover_categories = [
+        bc for bc in budget_categories if bc.rollover_type == BudgetRolloverType.ENABLED
+    ]
+    if not rollover_categories:
+        return
+    periods = await uow.budget_periods.list_for_budget(budget.id)
+    if not periods:
+        return
+    earliest_period_id = periods[0].id
+    for budget_category in rollover_categories:
+        await propagate_carryover_forward(uow, budget_category.id, earliest_period_id)
