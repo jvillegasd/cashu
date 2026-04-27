@@ -12,6 +12,11 @@ from src.unit_of_work import UnitOfWork
 
 logger = logging.getLogger(__name__)
 
+# Cursor-side fetch chunk for the tenant stream. Bounds memory: at any
+# moment we only hold ``PARTITION_SIZE`` budget rows in flight, regardless
+# of total tenant count.
+PARTITION_SIZE = 500
+
 
 async def _materialize_one(
     budget_id: int,
@@ -32,26 +37,27 @@ async def run_daily_budget_materialization() -> None:
     sem = asyncio.Semaphore(settings.BUDGET_MATERIALIZATION_CONCURRENCY)
 
     async with UnitOfWork() as uow:
-        result = await uow.session.execute(
-            select(Budget.id, Budget.tenant_id).where(Budget.deleted_at.is_(None))
+        result = await uow.session.stream(
+            select(Budget.id, Budget.tenant_id)
+            .where(Budget.deleted_at.is_(None))
+            .execution_options(yield_per=PARTITION_SIZE)
         )
-        rows: list[tuple[int, int]] = [(r[0], r[1]) for r in result.all()]
-
-    if not rows:
-        return
-
-    outcomes = await asyncio.gather(
-        *(_materialize_one(b_id, t_id, today, sem) for b_id, t_id in rows),
-        return_exceptions=True,
-    )
-    for (b_id, t_id), outcome in zip(rows, outcomes, strict=True):
-        if isinstance(outcome, BaseException):
-            logger.error(
-                "budget materialization failed (budget_id=%s, tenant_id=%s)",
-                b_id,
-                t_id,
-                exc_info=outcome,
+        async for partition in result.partitions():
+            rows: list[tuple[int, int]] = [(r[0], r[1]) for r in partition]
+            if not rows:
+                continue
+            outcomes = await asyncio.gather(
+                *(_materialize_one(b_id, t_id, today, sem) for b_id, t_id in rows),
+                return_exceptions=True,
             )
+            for (b_id, t_id), outcome in zip(rows, outcomes, strict=True):
+                if isinstance(outcome, BaseException):
+                    logger.error(
+                        "budget materialization failed (budget_id=%s, tenant_id=%s)",
+                        b_id,
+                        t_id,
+                        exc_info=outcome,
+                    )
 
 
 if __name__ == "__main__":

@@ -24,18 +24,33 @@ class _ConcurrencyTracker:
             self.in_flight -= 1
 
 
-def _outer_uow_cm(rows: list[tuple[int, int]]):
-    """Async-context-manager mock for the outer (no-tenant) UoW that selects
-    active budgets."""
+class _StreamResult:
+    """Stand-in for an SQLAlchemy ``AsyncResult`` whose ``partitions()`` is
+    an async generator yielding row chunks of ``size``."""
+
+    def __init__(self, rows: list[tuple[int, int]], size: int) -> None:
+        self._rows = rows
+        self._size = size
+        self.partition_count = 0
+
+    async def partitions(self):
+        for i in range(0, len(self._rows), self._size):
+            self.partition_count += 1
+            yield self._rows[i : i + self._size]
+
+
+def _outer_uow_cm(rows: list[tuple[int, int]], partition_size: int) -> tuple:
+    """Async-context-manager mock for the outer (no-tenant) UoW. Returns the
+    context-manager and the underlying ``_StreamResult`` so tests can assert
+    on partition iteration."""
     cm = MagicMock()
     uow = MagicMock()
-    result = MagicMock()
-    result.all = MagicMock(return_value=rows)
+    stream_result = _StreamResult(rows, partition_size)
     uow.session = MagicMock()
-    uow.session.execute = AsyncMock(return_value=result)
+    uow.session.stream = AsyncMock(return_value=stream_result)
     cm.__aenter__ = AsyncMock(return_value=uow)
     cm.__aexit__ = AsyncMock(return_value=None)
-    return cm
+    return cm, stream_result
 
 
 def _tenant_uow_cm(get_by_id_side_effect):
@@ -50,14 +65,18 @@ def _tenant_uow_cm(get_by_id_side_effect):
 
 @pytest.fixture
 def patch_jobs(monkeypatch):
-    """Patch ``UnitOfWork`` and ``materialize_window`` inside src.budget.jobs."""
+    """Patch ``UnitOfWork`` and ``materialize_window`` inside src.budget.jobs.
+
+    Returns a setup callable that itself returns the ``_StreamResult`` so the
+    test can assert on partition iteration."""
     import src.budget.jobs as jobs
 
     def _setup(
         rows: list[tuple[int, int]],
         materialize_side_effect,
         get_by_id_side_effect=None,
-    ):
+        partition_size: int = jobs.PARTITION_SIZE,
+    ) -> _StreamResult:
         if get_by_id_side_effect is None:
 
             def get_by_id_side_effect(budget_id: int):  # noqa: E306
@@ -65,13 +84,16 @@ def patch_jobs(monkeypatch):
                 marker.id = budget_id
                 return marker
 
+        outer_cm, stream_result = _outer_uow_cm(rows, partition_size)
+
         def uow_factory(*_args, **kwargs):
             if kwargs.get("tenant_id") is None:
-                return _outer_uow_cm(rows)
+                return outer_cm
             return _tenant_uow_cm(get_by_id_side_effect)
 
         monkeypatch.setattr(jobs, "UnitOfWork", uow_factory)
         monkeypatch.setattr(jobs, "materialize_window", materialize_side_effect)
+        return stream_result
 
     return _setup
 
@@ -144,3 +166,25 @@ async def test_run_daily_no_budgets_is_a_noop(monkeypatch, patch_jobs):
     from src.budget.jobs import run_daily_budget_materialization
 
     await run_daily_budget_materialization()
+
+
+async def test_run_daily_iterates_partitions(monkeypatch, patch_jobs):
+    """All tenants across N partitions are processed exactly once."""
+    monkeypatch.setattr(
+        "src.budget.jobs.settings.BUDGET_MATERIALIZATION_CONCURRENCY", 5
+    )
+    completed: list[int] = []
+
+    async def materialize(_uow, budget, _today):
+        completed.append(budget.id)
+
+    rows = [(i, i * 100) for i in range(1, 1201)]  # 1200 tenants
+    stream = patch_jobs(rows, materialize, partition_size=100)
+
+    from src.budget.jobs import run_daily_budget_materialization
+
+    await run_daily_budget_materialization()
+
+    assert len(completed) == 1200
+    assert sorted(completed) == [i for i in range(1, 1201)]
+    assert stream.partition_count == 12
