@@ -190,6 +190,12 @@ def upgrade() -> None:
         postgresql_where=sa.text("deleted_at IS NULL"),
     )
 
+    # Seed one Budget per active tenant so the first request to /budget
+    # doesn't 404. LATERAL picks a single deterministic user (lowest id)
+    # to copy budget_name and primary_currency from; LEFT JOIN ... ON true
+    # keeps tenants without users or settings, with COALESCE supplying
+    # defaults. Periods and allocations are intentionally not seeded —
+    # the daily materialization job and lazy first-touch handle those.
     op.execute(
         """
         INSERT INTO budget (
