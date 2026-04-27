@@ -130,13 +130,24 @@ async def materialize_period(
         budget.id, period_start, period_end
     )
     budget_categories = await ensure_budget_categories(uow, budget)
-    rows: list[dict[str, object]] = []
+    existing_bc_ids = {
+        alloc.budget_category_id
+        for alloc in await uow.budget_category_allocations.list_for_period(period.id)
+    }
     previous = await uow.budget_periods.previous_period(budget.id, period_start)
+    prev_available_by_bc: dict[int, Decimal] = (
+        {
+            alloc.budget_category_id: alloc.available
+            for alloc in await uow.budget_category_allocations.list_for_period(
+                previous.id
+            )
+        }
+        if previous is not None
+        else {}
+    )
+    rows: list[dict[str, object]] = []
     for budget_category in budget_categories:
-        existing = await uow.budget_category_allocations.find_for_period_and_category(
-            period.id, budget_category.id
-        )
-        if existing is not None:
+        if budget_category.id in existing_bc_ids:
             continue
         carryover_in: Decimal = ZERO
         if (
@@ -144,13 +155,7 @@ async def materialize_period(
             and budget_category.rollover_start_period_id is not None
             and previous is not None
         ):
-            prev_alloc = (
-                await uow.budget_category_allocations.find_for_period_and_category(
-                    previous.id, budget_category.id
-                )
-            )
-            if prev_alloc is not None:
-                carryover_in = prev_alloc.available
+            carryover_in = prev_available_by_bc.get(budget_category.id, ZERO)
         rows.append(
             {
                 "budget_period_id": period.id,
