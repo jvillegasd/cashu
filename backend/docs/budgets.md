@@ -56,6 +56,7 @@ erDiagram
         string base_income_mode "expected|current|larger"
         date starts_on
         string primary_currency
+        date last_extended_through "cron right-edge marker, nullable"
     }
     BUDGET_CATEGORY {
         bigint id PK
@@ -106,6 +107,7 @@ One row per tenant. Owns period and base-income config.
 | `base_income_mode` | VARCHAR(20) | `"expected"` / `"current"` / `"larger"` |
 | `starts_on` | DATE | Earliest period this budget materializes |
 | `primary_currency` | VARCHAR(3) | Denormalized from `user_setting` at create time |
+| `last_extended_through` | DATE NULL | Right edge of the last materialized window. The nightly cron skips tenants whose marker already covers the current right-edge; null means "never stamped, materialize the full window on next run". Cleared on period-grid changes |
 
 ### `budget_category`
 
@@ -216,7 +218,73 @@ gantt
 
 ## Materialization
 
-A rolling **12 past + current + 12 future periods** are kept materialized at all times. The `daily_budget_materialization` job (registered with the existing scheduler in `src/main.py`, defined in `src/budget/jobs.py`) walks each active Budget and inserts any missing rows. Running it twice is a no-op.
+A rolling **12 past + current + 12 future periods** are kept materialized at all times. There are two materialization entry points and one lazy fallback:
+
+| Function | File | Caller | Path |
+|----------|------|--------|------|
+| `materialize_period(uow, budget, period_start, period_end)` | `materialization.py` | Lazy first-touch, request-time grid changes | Python — single period |
+| `materialize_window(uow, budget, today)` | `materialization.py` | `update_budget_settings` (request path) | Python — 25× `materialize_period` |
+| `materialize_window_sql(uow, budget, today)` | `materialization.py` | The nightly cron only | Periods inserted in Python loop, allocations via one bulk SQL statement, then `propagate_carryover_forward` per rollover-enabled bc |
+
+The cron is an **optimization, not a correctness requirement**. Every materialization path uses `INSERT … ON CONFLICT DO NOTHING` on the partial unique index `(budget_period_id, budget_category_id) WHERE deleted_at IS NULL`, so two concurrent first-touch writes for the same period (request + cron, or two parallel requests) don't trip the index.
+
+### Daily cron
+
+`run_daily_budget_materialization` (`src/budget/jobs.py`) is registered with the FastAPI lifespan scheduler and runs once a day. It is async and bounded-concurrent:
+
+```mermaid
+flowchart TB
+    A["session.stream(SELECT id, tenant_id) yield_per=500"] --> B[async for partition]
+    B --> C["asyncio.gather (semaphore = BUDGET_MATERIALIZATION_CONCURRENCY)"]
+    C -->|N concurrent workers| D["_materialize_one(budget_id, tenant_id)"]
+    D --> E["UnitOfWork(tenant_id) → get_by_id(budget)"]
+    E --> F{last_extended_through<br/>≥ right_edge?}
+    F -- yes --> SKIP[return — no work]
+    F -- no --> G[insert_if_missing for each window period]
+    G --> H["bulk_materialize_window — one INSERT … SELECT … ON CONFLICT"]
+    H --> I[propagate_carryover_forward<br/>per rollover-enabled budget_category]
+    I --> J[stamp last_extended_through = right_edge]
+```
+
+Per-tenant exceptions are captured by `return_exceptions=True` and logged with `budget_id` / `tenant_id`; siblings are unaffected. Memory stays flat at the partition size (500 rows) regardless of total tenant count.
+
+Tunables (in `src/settings.py`):
+
+| Setting | Default | Notes |
+|---------|---------|-------|
+| `BUDGET_MATERIALIZATION_CONCURRENCY` | `10` | Pinned well under `DB_POOL_SIZE=20`. Worker UoWs each hold one connection while materializing |
+| `PARTITION_SIZE` | `500` (in `jobs.py`) | Cursor-side fetch chunk; bounds memory at any tenant count |
+
+### `last_extended_through` — the right-edge marker
+
+After a successful materialization, the worker stamps `budget.last_extended_through` with `materialization_window_right_edge(today, budget)` (the `period_end` of the last future period). On subsequent runs the worker compares the stored marker against the current right edge and short-circuits if the window is already current. The result: in steady state the cron is `SELECT id, tenant_id` + a `get_by_id` per tenant, and that's it.
+
+Reset semantics:
+- **Cleared by `update_budget_settings` when the grid changes** (`period_type` / `period_anchor` / `period_interval`). Non-grid updates (name, base income mode) preserve the marker.
+- **Untouched by the lazy first-touch path**. `get_or_create_period` materializes a single off-window period; it deliberately doesn't claim the marker because the rest of the window may still be missing.
+- **Null on existing rows after the migration**. The first cron run materializes the full window and stamps the column; no backfill is needed.
+
+### Bulk SQL path (cron internals)
+
+`BudgetCategoryAllocationRepository.bulk_materialize_window(budget_id) -> int` runs:
+
+```sql
+INSERT INTO budget_category_allocation (budget_period_id, budget_category_id)
+SELECT bp.id, bc.id
+FROM budget_period bp
+CROSS JOIN budget_category bc
+WHERE bp.budget_id = :budget_id
+  AND bp.deleted_at IS NULL
+  AND bc.budget_id = :budget_id
+  AND bc.deleted_at IS NULL
+  AND bc.is_active = true
+ON CONFLICT (budget_period_id, budget_category_id)
+    WHERE deleted_at IS NULL DO NOTHING;
+```
+
+Returns the number of rows actually inserted. New rows land with the column default `carryover_in = 0`; the cron follows up with `propagate_carryover_forward` per rollover-enabled budget_category to walk the chain.
+
+The simpler shape is intentional. A CTE+`LAG()` approach can only see the pre-INSERT snapshot of `prev_available`, so on a fresh window May correctly gets `carryover_in = April.available` but June's lookup goes through `previous_period_id = May.id`, finds nothing in the snapshot, and lands at `0`. The propagation walk then sees May's value match what it would write and **breaks early**, never reaching June. Insert-with-zero-then-propagate is correct, idempotent, and a no-op in steady state.
 
 ### Lazy first-touch fallback
 
@@ -225,9 +293,7 @@ If a request needs a period outside the materialized window, the service calls `
 1. Looks up an existing `budget_period` covering the date.
 2. If absent, snaps to the period boundary and uses `BudgetPeriodRepository.insert_if_missing` (`INSERT … ON CONFLICT DO NOTHING`) to materialize the row, then re-selects.
 3. Calls `ensure_budget_categories` to populate any new `budget_category` rows for tenant categories that don't yet have one (also via `ON CONFLICT DO NOTHING` on the unique partial index).
-4. Bulk-inserts allocation rows for the period across all active categories.
-
-The cron is an optimization, not a correctness requirement. The race-safe `INSERT … ON CONFLICT` ensures that two concurrent first-touch writes for the same period don't trip the unique index.
+4. Bulk-inserts allocation rows for the period across all active categories with their proper `carryover_in` values.
 
 ### Adding a category to the budget
 
@@ -238,7 +304,8 @@ Inserting a new `budget_category` (via `service.create_budget_category` or impli
 When `PUT /budget` changes any of `period_type` / `period_anchor` / `period_interval`:
 
 1. `BudgetPeriodRepository.delete_future_empty(budget_id, today)` soft-deletes future periods whose allocations are all zeros.
-2. `materialize_window` rebuilds the future side of the window with the new boundaries.
+2. `materialize_window` (the Python path) rebuilds the future side of the window with the new boundaries.
+3. `budget.last_extended_through` is reset to `None` so the next cron run re-materializes against the new grid.
 
 Past periods are preserved as historical record.
 
@@ -425,13 +492,13 @@ Inline editing semantics:
 | Layer | File | Responsibility |
 |-------|------|----------------|
 | Models | `src/budget/models.py` | `Budget`, `BudgetCategory`, `BudgetPeriod`, `BudgetCategoryAllocation` |
-| Repos | `src/budget/repositories.py` | Tenant-scoped queries; `insert_if_missing` (period) and `bulk_insert_missing` (category, allocation) for race-safe materialization |
-| Service | `src/budget/service.py` | `get_budget_settings`, `get_tenant_period_config`, `update_budget_settings`, `upsert_budget`, `move_budget`, `copy_budget`, `clear_budgets_for_period`, `get_budget_summary`, `get_budget_suggestions`, `reconcile_period`, `invalidate_carryover_for_categories` |
-| Materialization | `src/budget/materialization.py` | `materialization_window`, `ensure_budget_categories`, `materialize_period`, `materialize_window`, `get_or_create_period`, `materialize_allocations_for_category` |
+| Repos | `src/budget/repositories.py` | Tenant-scoped queries; `insert_if_missing` (period), `bulk_insert_missing` (category, allocation) and `bulk_materialize_window` (allocation, cron-only `INSERT … SELECT … ON CONFLICT`) for race-safe materialization |
+| Service | `src/budget/service.py` | `get_budget_settings`, `get_tenant_period_config`, `update_budget_settings` (clears `last_extended_through` on grid changes), `upsert_budget`, `move_budget`, `copy_budget`, `clear_budgets_for_period`, `get_budget_summary`, `get_budget_suggestions`, `reconcile_period`, `invalidate_carryover_for_categories` |
+| Materialization | `src/budget/materialization.py` | `materialization_window`, `materialization_window_right_edge`, `ensure_budget_categories`, `materialize_period`, `materialize_window` (Python, request paths), `materialize_window_sql` (bulk SQL, cron path), `get_or_create_period`, `materialize_allocations_for_category` |
 | Carryover | `src/budget/carryover.py` | `propagate_carryover_forward` |
 | Hooks | `src/budget/transaction_hooks.py` | `apply_transaction`, `revert_transaction`, `reapply_transaction` |
 | Periods | `src/budget/periods.py` | `get_period_boundaries`, `get_adjacent_period`, `list_periods_for_year` |
-| Job | `src/budget/jobs.py` | `run_daily_budget_materialization` |
+| Job | `src/budget/jobs.py` | `run_daily_budget_materialization` (streams tenants, fans out under a semaphore, skips already-current via `last_extended_through`); `_materialize_one`; `PARTITION_SIZE` |
 | Router | `src/budget/router.py` | All endpoints listed above |
 | Schemas | `src/budget/schemas.py` | All In/Out shapes, period-boundary validators, RolloverType regex |
 | Constants | `src/budget/constants.py` | RBAC permissions, `BudgetRolloverType`, `BudgetBaseIncomeMode` |
@@ -443,8 +510,26 @@ Inline editing semantics:
 
 | Path | Coverage |
 |------|----------|
-| `tests/integration/domain/test_budget.py` | Materialization idempotency and race-safety, transaction-hook apply/revert/reapply (including category swap), carryover propagation, `move_budget` invariants, `BudgetPeriodRepository` tenant isolation |
+| `tests/unit/budget/test_jobs.py` | Cron fan-out: semaphore concurrency cap, partition iteration, per-tenant failure isolation, `last_extended_through` skip path |
+| `tests/integration/domain/test_budget.py` | Python `materialize_window` idempotency and race-safety, SQL `materialize_window_sql` carryover propagation through the window and idempotency, transaction-hook apply/revert/reapply (including category swap), carryover propagation, `move_budget` invariants, `update_budget_settings` clearing `last_extended_through` on grid changes, `BudgetPeriodRepository` tenant isolation |
 | `tests/integration/domain/test_dashboard.py` | Dashboard endpoints that read `budget_category_allocation.budgeted` via `get_budgeted_by_category` |
 | `tests/integration/audit/test_audit_instrumentation.py` | Budget writes emit audit log rows |
 
-The rewrite migration is `backend/alembic/versions/2026-04-26_recreate_budget_system.py` (revision `7d2f1b9a6c43`) — drops the old `budget` table, creates the four new tables, and bootstraps one `Budget` row per tenant.
+### Migrations
+
+| File | Revision | Effect |
+|------|----------|--------|
+| `2026-04-26_recreate_budget_system.py` | `7d2f1b9a6c43` | Drops the old `budget` table, creates the four new tables, bootstraps one `Budget` row per tenant |
+| `2026-04-26_add_last_extended_through_to_budget.py` | `3176049e9438` | Adds nullable `Budget.last_extended_through DATE` for the cron right-edge marker. No backfill — null on existing rows means "next cron stamps it" |
+
+### Scaling history
+
+The cron path was rewritten across four PRs in the `budget-jobs-scaling` plan ([`specs/budget-jobs-scaling/plan.md`](specs/budget-jobs-scaling/plan.md)):
+
+| Change | Optimizes | Where it lives |
+|--------|-----------|----------------|
+| Batch the per-period allocation lookup | `materialize_period`'s inner SELECTs | `materialization.py` |
+| Bound-concurrent tenant fan-out | The outer serial loop | `jobs.py` (`asyncio.gather` + `Semaphore`) |
+| Stream tenants with `yield_per` | Memory while iterating | `jobs.py` (`session.stream` + `partitions()`) |
+| `last_extended_through` skip | Doing the work at all in steady state | `Budget` model, `jobs.py`, `service.update_budget_settings` |
+| SQL-only allocation insert | The per-tenant inner loop | `repositories.bulk_materialize_window`, `materialization.materialize_window_sql` |
